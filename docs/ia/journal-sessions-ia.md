@@ -15,7 +15,7 @@
 - Arborescence du dépôt (frameworks / apps / docs) respectant la règle d'or.
 - CLAUDE.md (instructions projet), CONTRIBUTING.md (workflow Git), modèles de tickets et de PR.
 - Règles du jeu v0 avec 18 ambiguïtés repérées et des propositions de résolution.
-- Backlog de 73 tickets (critères d'acceptation, vérification, dépendances, taille, priorité MoSCoW) généré par script dans GitHub Issues + GitHub Projects (statut, sprint, priorité, taille, partie du sujet).
+- Backlog de 84 tickets (critères d'acceptation, vérification, dépendances, taille, priorité MoSCoW) généré par script dans GitHub Issues + GitHub Projects (statut, sprint, priorité, taille, partie du sujet).
 - Tableau des sprints, roadmap (Gantt), matrice de traçabilité des exigences, EXPLICATIONS.md.
 
 **Corrections apportées / points de vigilance** :

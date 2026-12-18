@@ -1,0 +1,136 @@
+# Matrice de traçabilité : sujet → livrable → sprint
+
+> Chaque exigence du sujet est reliée au livrable qui la prouve et au sprint qui la produit. À cocher au fil du projet. Les identifiants de tickets renvoient à [BACKLOG.md](BACKLOG.md).
+
+## Partie A — Conception (Sprint 0)
+
+| Exigence | Livrable | Ticket | ✓ |
+|---|---|---|---|
+| A1 Règles complètes (but, mise en place, tour, actions, victoire, égalité, déconnexion, abandon) | docs/conception/regles-du-jeu.md | S0-03 | ☐ |
+| A1 Parcours joueurs complets | docs/conception/parcours.md | S0-04 | ☐ |
+| A1 ≥ 3 parcours détaillés et visualisés | idem (séquences Mermaid) | S0-04 | ☐ |
+| A1 Machine à états partie + tour | docs/conception/machines-a-etats.md | S0-05 | ☐ |
+| A1 ≥ 15 user stories MoSCoW + critères | docs/conception/user-stories.md | S0-06 | ☐ |
+| A1 Analyse des risques + parades | docs/conception/risques.md | S0-07 | ☐ |
+| A2 PHP : cycle de requête + UML ≥ 15 classes | docs/architecture/nyx-php.md | S0-12 | ☐ |
+| A2 JS : cycle de rendu + flux de données | docs/architecture/nyx-js.md | S0-13 | ☐ |
+| A2 SASS : architecture, nommage, tokens | docs/architecture/nyx-sass.md | S0-14 | ☐ |
+| A2 Synchronisation (protocole, fréquence, versions, perte de connexion) | docs/architecture/synchronisation.md | S0-15 | ☐ |
+| A2 ≥ 5 ADR (vDOM, synchro, auth, DI, SASS, no code) | docs/adr/ | S0-16 | ☐ |
+| A2 Blocs réutilisables + ajout sans refonte | docs/conception/README.md | S0-21 | ☐ |
+| A2 Arborescence framework / jeu | README.md | — | ☑ |
+| A3 MCD + MLD 3FN ≥ 8 tables | docs/donnees/ | S0-08 | ☐ |
+| A3 Dictionnaire des données | docs/donnees/dictionnaire.md | S0-08 | ☐ |
+| A3 Registre RGPD + validation des champs | docs/donnees/registre-rgpd.md | S0-09 | ☐ |
+| A3 Stratégie de concurrence | docs/donnees/concurrence.md | S0-10 | ☐ |
+| A3 OpenAPI 3 ≥ 15 endpoints, erreur unique, codes HTTP | docs/api/openapi.yaml | S0-11 | ☐ |
+| A4 Maquettes BF puis HF, 6 écrans, mobile + ordinateur | docs/maquettes/ | S0-19, S1-15 | ☐ |
+| A4 Charte (logo, palette, typo, icônes) + ajustements a11y | docs/maquettes/charte.md | S0-17 | ☐ |
+| A4 Inventaire ≥ 12 composants | docs/maquettes/composants.md | S0-18 | ☐ |
+| A4 Accessibilité dès la conception | maquettes annotées | S0-19 | ☐ |
+
+## Partie B — Développement
+
+| Exigence | Preuve | Ticket(s) | ✓ |
+|---|---|---|---|
+| B1 PHP 8.2+, strict, PSR-4, SOLID, interfaces/abstraites/traits | frameworks/nyx-php | S1-02…08 | ☐ |
+| B1 Point d'entrée unique, Request/Response, JSON, erreur unique | idem | S1-02 | ☐ |
+| B1 Routeur (méthodes, params typés, groupes, 404/405) | idem | S1-03 | ☐ |
+| B1 Corps JSON, CORS, auth, rate limit | idem | S1-05 | ☐ |
+| B1 Conteneur DI autowiring (Reflection) | idem | S1-04 | ☐ |
+| B1 Exceptions centralisées, .env, validation ≥ 8 règles | idem | S1-02, S1-06 | ☐ |
+| B1 ≥ 4 patrons documentés dans le code | idem | S1-02…08 | ☐ |
+| B1 CLI ≥ 3 commandes | bin/nyx | S1-08 | ☐ |
+| B2 PDO, préparées, query builder, Repository, hydratation | nyx-php/Database | S1-07 | ☐ |
+| B2 Migrations + seed (≥ 50 joueurs, ≥ 1 000 parties) | apps/ludo/api | S2-01 | ☐ |
+| B2 Transactions, aucune action perdue / doublée | idem | S2-08 | ☐ |
+| B2 3 requêtes optimisées (EXPLAIN avant/après) | docs/qualite/optimisation-sql.md | S3-15 | ☐ |
+| B2 Vue SQL + agrégation avancée | migration | S3-06 | ☐ |
+| B3 JS natif ES6 modules, aucune lib | frameworks/nyx-js | S1-09…13 | ☐ |
+| B3 Composants : props, état, cycle de vie, nettoyage | idem | S1-10 | ☐ |
+| B3 DOM virtuel (pas de reconstruction totale) | idem | S1-09 | ☐ |
+| B3 Actions async + échappement XSS | idem | S1-09, S1-10 | ☐ |
+| B3 Routeur History (params, gardes, 404) | idem | S1-11 | ☐ |
+| B3 Client HTTP Promises (délai, retries, erreurs, chargement) | idem | S1-12 | ☐ |
+| B3 type_checker v3 (props + constructeurs) | idem | S1-13 | ☐ |
+| B3 Mini-app < 300 lignes | apps/todo-demo | S2-11 | ☐ |
+| B4 Comptes, profil, hash, jetons à durée limitée | jeu | S2-02, S2-03 | ☐ |
+| B4 Salon continu, filtres, public/privé, en ligne | jeu | S2-04 | ☐ |
+| B4 Salle d'attente, prêt, hôte, transfert | jeu | S2-05 | ☐ |
+| B4 Serveur arbitre, actions illégales refusées et journalisées | jeu | S2-07, S2-08 | ☐ |
+| B4 ≥ 3 joueurs, minuteur, scores, annonces, déconnexion | jeu | S2-09, S3-04 | ☐ |
+| B4 Chat (rate limit, filtrage) | jeu | S3-05 | ☐ |
+| B4 Fin, classement, stats, revanche, historique, classement général | jeu | S3-06 | ☐ |
+| B4 ≥ 4 écrans auto-actualisés + ≥ 5 interactions locales | jeu | S2-04…09 | ☐ |
+| B4 Utilisable en 3G lente, aucune action en double | jeu | S2-09, S3-16 | ☐ |
+| Angle A ≥ 3 types d'actions | jeu | S2-07, S3-02, S3-03 | ☐ |
+| Angle A aperçu client revérifié serveur | jeu | S2-09 | ☐ |
+| Angle A délai par tour + action auto | jeu | S3-04 | ☐ |
+| Angle A rejeu pas à pas depuis la BDD | jeu | S3-07 | ☐ |
+| B5 SASS maison, tokens en maps → CSS custom props | frameworks/nyx-sass | S1-14 | ☐ |
+| B5 ≥ 5 mixins (dont breakpoints), ≥ 3 fonctions, utilitaires en boucles | idem | S1-14 | ☐ |
+| B5 Grille responsive + ≥ 12 composants BEM | idem | S2-10 | ☐ |
+| B5 Thèmes clair/sombre, reduced motion, 2 supports | idem | S1-14, S4-04 | ☐ |
+| B5 Guide de style | page de doc | S4-05 | ☐ |
+| B6 Clavier, focus visible, ordre logique | jeu | S2-09 | ☐ |
+| B6 ARIA live sans rafale | nyx-js | S3-09 | ☐ |
+| B6 Gestion du focus par le framework | nyx-js | S1-11, S3-09 | ☐ |
+| B6 Contrastes, pas la couleur seule, formulaires | jeu | S0-17, S2-02 | ☐ |
+| B6 Audit RGAA 5 écrans + NVDA + taux + plan | docs/accessibilite | S4-04 | ☐ |
+| B7 Grille de choix no code (≥ 5 critères, ≥ 2 plateformes) + ADR | docs/adr/007 | S0-16 | ☐ |
+| B7 Webhooks HMAC ≥ 3 événements + routes admin à clé dédiée | API | S2-12 | ☐ |
+| B7 ≥ 2 automatisations (déclencheur, condition, action) | nocode/ | S3-10, S3-11 | ☐ |
+| B7 Outil interne + note d'amélioration | nocode/, docs/nocode | S3-12 | ☐ |
+| B7 Mesure de sobriété | docs/nocode | S3-11 | ☐ |
+| B7 ≥ 2 mécanismes de sécurité de l'intégration | API + n8n | S2-12 | ☐ |
+| B8 Brique d'IA utile + fonctionnement démontré | API | S3-13 | ☐ |
+| B8 Erreur / lenteur / indisponibilité + coût mesuré | docs | S3-13 | ☐ |
+| B8 Service tiers, aucun secret côté client | API | S3-13 | ☐ |
+| B8 RGPD : minimisation, information, conservation, export, suppression | API + docs | S3-14 | ☐ |
+
+## Partie C — Qualité
+
+| Exigence | Preuve | Ticket(s) | ✓ |
+|---|---|---|---|
+| Q1 Stratégie de tests par types, reliée aux cas d'usage et risques | docs/qualite/strategie-tests.md | S0-20 | ☐ |
+| Q1 Cahiers au format unique | docs/qualite/cahiers/ | S4-01 | ☐ |
+| Q1 15 cas PHP + 15 cas JS + 15 cas de règles | idem | S4-01 | ☐ |
+| Q1 ≥ 5 scénarios de recette (≥ 2 no code) | docs/qualite/recette.md | S4-02 | ☐ |
+| Q1 Campagne à chaque fin de sprint | revues de sprint | S1-16, S2-13, S3-16 | ☐ |
+| Q1 Protocole d'anomalies + suivi | CONTRIBUTING.md § 6 | S4-02 | ☐ |
+| Q1 Sécurité (préparées, échappement, rate limit, droits) | audit | S4-03 | ☐ |
+| Q1 Lancement en une commande | docker-compose.yml | S1-01 | ☐ |
+| Q2 Dépôt unique en dossiers distincts | arborescence | — | ☑ |
+| Q2 Workflow Git documenté, main protégée, PR, Conventional Commits | CONTRIBUTING.md | — | ☑ |
+| Q2 Tickets liés aux PR | « Closes #n » | tous | ☐ |
+| Q2 ≥ 3 tags par framework + CHANGELOG | tags | S1-16, S2-13, S3-16, S4-08 | ☐ |
+| Q3 Fichier d'instructions IA versionné | CLAUDE.md | — | ☑ |
+| Q3 Journal ≥ 5 sessions d'IA | docs/ia/journal-sessions-ia.md | R-02 | ☐ |
+| Q3 Comparaison IA / sans IA | docs/ia/comparaison.md | S4-09 | ☐ |
+| Q3 Cœur des frameworks expliqué ligne par ligne | EXPLICATIONS.md + oral | S5-01 | ☐ |
+| Q4 Doc utilisateur par profils, 2 formats, accessible | docs/utilisateur | S4-07 | ☐ |
+| Q4 Support d'accompagnement 10 min | docs/utilisateur | S4-07 | ☐ |
+
+## Organisation
+
+| Exigence | Preuve | ✓ |
+|---|---|---|
+| Méthode agile, backlog, revues, rétros dans un outil | GitHub Projects + docs/pilotage/revues | ☐ |
+| Journal de contribution hebdomadaire | docs/pilotage/journal-contribution.md | ☐ |
+| Note de positionnement (3-5 p) | dossier | ☐ |
+| Aucun secret, .env.example | .gitignore, .env.example | ☑ |
+| Déclaration d'usage de l'IA | docs/ia/declaration-usage.md | ☐ |
+
+## Les 9 rendus du 19/01/2027
+
+| # | Rendu | Ticket | ✓ |
+|---|---|---|---|
+| 1 | Dossier de conception et de développement (PDF 25-40 p) | S4-11 | ☐ |
+| 2 | Dépôt de code (lecture) | — | ☐ |
+| 3 | Solution fonctionnelle (une commande + 4 comptes de test) | S4-13 | ☐ |
+| 4 | Documentation des frameworks + OpenAPI | S4-06 | ☐ |
+| 5 | Rapport qualité et accessibilité (PDF) | S4-10 | ☐ |
+| 6 | Outils no code (accès + exports) | S3-10…12 | ☐ |
+| 7 | Documentation utilisateur + support d'accompagnement | S4-07 | ☐ |
+| 8 | Outil de pilotage (lien en lecture) | — | ☐ |
+| 9 | Support de soutenance (PDF) + vidéo ≤ 3 min | S4-12 | ☐ |

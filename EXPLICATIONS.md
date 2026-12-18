@@ -1,0 +1,383 @@
+# EXPLICATIONS — Comprendre tout le projet
+
+> Ce fichier est ton **cours personnel** sur le projet. Il est mis à jour à **chaque session** : tout ce qui est fait y est expliqué (le quoi, le pourquoi, le comment).
+> Objectif final : pouvoir tout expliquer seul devant le jury, y compris le cœur des frameworks ligne par ligne (exigence Q3).
+
+## Historique des mises à jour
+
+| Date | Session | Sections ajoutées / modifiées |
+|---|---|---|
+| 18/12/2026 | 1 — Analyse et pilotage | Création : §1 à §9 |
+
+## Sommaire
+
+1. [Le projet en une page](#1-le-projet-en-une-page)
+2. [Comment tu es évalué](#2-comment-tu-es-évalué)
+3. [Le jeu et ce qu'on a dû adapter](#3-le-jeu-et-ce-quon-a-dû-adapter)
+4. [Architecture globale](#4-architecture-globale)
+5. [Les techniques expliquées](#5-les-techniques-expliquées)
+6. [Les sprints expliqués](#6-les-sprints-expliqués)
+7. [Utiliser le pilotage GitHub au quotidien](#7-utiliser-le-pilotage-github-au-quotidien)
+8. [Les skills d'assistant et quand les utiliser](#8-les-skills-dassistant-et-quand-les-utiliser)
+9. [Glossaire et questions probables du jury](#9-glossaire-et-questions-probables-du-jury)
+
+---
+
+## 1. Le projet en une page
+
+**Ce qu'on te demande** : jouer le rôle de l'équipe technique d'un studio de jeux web qui refuse les frameworks tiers. Tu dois :
+
+1. **Concevoir** : règles du jeu, parcours des joueurs, architecture de **trois frameworks maison**, base de données, contrat d'API, maquettes.
+2. **Développer** les trois frameworks, **génériques** et documentés :
+   - un framework **PHP** orienté objet qui fait une **API JSON** (comme un mini-Symfony) ;
+   - un framework **JavaScript** avec **DOM virtuel** et gestion d'état (comme un mini-React) ;
+   - un framework **SASS** (comme un mini-Bootstrap, mais à toi).
+3. **Construire le jeu** avec ces frameworks : multijoueur en ligne, sans **aucun** rechargement de page, accessible, robuste.
+4. **Outiller le studio** en **no code** (n8n) : automatisations et outil interne branchés sur l'API du jeu par webhooks.
+5. **Prouver la qualité** : tests, audit d'accessibilité RGAA, documentation, Git propre, usage de l'IA tracé.
+
+**La règle d'or** : *le framework ne connaît pas le jeu.* Dans `frameworks/`, il ne doit y avoir aucun mot comme « pion », « plateau », « joueur », « partie ». Pourquoi ? Parce qu'un framework est fait pour être réutilisé sur d'autres projets. La mini-application `apps/todo-demo` le prouve : elle utilise les mêmes frameworks pour faire tout autre chose.
+
+**Ton contexte particulier** :
+- Tu es **seul** (le sujet prévoit 3-4 personnes). Il faut le faire valider (ticket S0-01) et **prioriser sans pitié** (MoSCoW).
+- On est le **18/12/2026** et le dépôt est le **19/01/2027** : 32 jours. Le sujet prévoit 13 semaines. D'où des **sprints d'une semaine**.
+
+---
+
+## 2. Comment tu es évalué
+
+Il y a **deux évaluations différentes**, c'est important de ne pas les confondre.
+
+### 2.1 La note académique (/20)
+- 40 % contrôles continus (selon chaque matière) + 60 % « partiel » = le projet.
+- Le projet : **/15 pour les fonctionnalités principales** (parties A, B, C ensemble) + **/5 pour les fonctionnalités supplémentaires** (bonus).
+- Pour le bonus : 2-3 fonctionnalités **justifiées et abouties** valent mieux que 6 ébauches. On vise : **middlewares + répartiteur d'événements** (on en a besoin de toute façon pour les webhooks : S1-05) et, si le temps le permet, un **joueur virtuel** (S3-17).
+
+### 2.2 La validation RNCP (Acquis / Non acquis)
+- Le 26/01 : 10 min de présentation (non notée), puis **20 min d'oral individuel** avec un jury de professionnels.
+- Chaque compétence (A2.1.C1 → A2.6.C3) est jugée **Acquis** ou **Non acquis**. **Un seul « Non acquis » invalide tout le bloc.** Il faut donc couvrir **toutes** les compétences, même au niveau minimum, plutôt qu'en sublimer quelques-unes.
+- L'oral comprend : une démonstration commentée, des questions sur l'amélioration d'une solution grâce au no code, et un **jeu de rôles** où tu animes une séance d'accompagnement (le jury joue des utilisateurs).
+
+| Compétence | Ce que le jury vérifie | Où on le prouve |
+|---|---|---|
+| A2.1.C1 Architecture de données | ≥ 3 entités justifiées, relations visibles, structure évolutive | MCD/MLD, dictionnaire (S0-08) |
+| A2.1.C2 Parcours utilisateurs | ≥ 2 séquences visualisées, enchaînement fluide | Parcours + diagrammes (S0-04) |
+| A2.1.C3 Architecture fonctionnelle | Blocs réutilisables, ajout sans refonte | Frameworks + mini-app |
+| A2.2.C1 Composants | Formulaires/affichages/navigation reliés aux bonnes données | Le jeu |
+| A2.2.C2 Automatiser | Déclencheur + condition + action, gains, sobriété | n8n (S3-10, S3-11) |
+| A2.3.C1 Services tiers | Intégration stable, format exploité, RGPD | IA + n8n (S3-13) |
+| A2.3.C2 Sécuriser les échanges | ≥ 2 mécanismes (auth, logs, contrôle d'accès) | HMAC, clé admin, journaux (S2-12) |
+| A2.4.C1 Interfaces accessibles | 2 supports, ≥ 2 critères d'accessibilité | Audit RGAA (S4-04) |
+| A2.4.C2 Environnement graphique | Cohérence avec la charte, ajustements de lisibilité | Charte + guide de style |
+| A2.5.C1 Améliorer grâce au no code | Pistes réalistes, effets sur les utilisateurs (SST, handicap) | Note d'amélioration (S3-12) |
+| A2.5.C2 IA | Besoin réel, fonctionnement établi | Modération IA (S3-13) |
+| A2.6.C1 Stratégie de tests | Par types, ≥ 2 scénarios complets, protocole d'anomalies | Q1 (S0-20, S4-01, S4-02) |
+| A2.6.C2 Documentation utilisateur | Par profils, 2 formats, accessible, progressive | Q4 (S4-07) |
+| A2.6.C3 Animer une session | Posture, exemples concrets, découverte progressive | Jeu de rôles (S5-02) |
+
+### 2.3 Les 9 rendus du 19/01
+Dossier PDF (25-40 p), dépôt de code, solution qui se lance en une commande avec 4 comptes de test, doc des frameworks + OpenAPI, rapport qualité/accessibilité, outils no code, doc utilisateur + support d'accompagnement, outil de pilotage, support de soutenance + vidéo ≤ 3 min. La liste à cocher est dans [docs/pilotage/EXIGENCES.md](docs/pilotage/EXIGENCES.md).
+
+---
+
+## 3. Le jeu et ce qu'on a dû adapter
+
+**Ludo: Realm of Shadows** = un Ludo (petits chevaux) où chaque joueur a 4 **personnages différents** (Cheval, Chevalier, Mage, Voleur) avec un **passif** et une **capacité**, des **cartes** (bonus, sabotage, pièges) et une phase spéciale, le **Tour Nocturne**.
+
+**Pourquoi c'est un bon choix pour l'angle A (tour par tour)** :
+- plusieurs types d'actions (piocher, jouer une carte, poser un piège, utiliser une capacité, lancer, déplacer) → le minimum « 3 types d'actions » est largement couvert ;
+- un état partagé riche (positions, mains, pièges, phase jour/nuit) → bon terrain pour la synchronisation et les transactions ;
+- des aléas (dé, pioche) → intéressant pour le rejeu (voir §5.19).
+
+**Ce que le sujet nous oblige à changer** (détails dans [docs/conception/regles-du-jeu.md](docs/conception/regles-du-jeu.md)) :
+- **3 à 4 joueurs** (plus de partie à 2) ;
+- un **minuteur par tour** avec **action automatique** quand il expire ;
+- le **serveur tire le dé** et décide de tout : le client n'envoie que des *intentions* ;
+- chaque aléa est **enregistré** pour pouvoir rejouer la partie à l'identique ;
+- la main d'un joueur ne doit **jamais** être envoyée aux autres (sécurité) ;
+- les cas particuliers (égalité, déconnexion, abandon) doivent être écrits.
+
+Les règles d'origine contiennent **18 ambiguïtés** (ex. : « adjacent », c'est quoi ? que se passe-t-il si on atterrit sur le Chevalier avec un 4 ?). Les trancher est la première tâche du Sprint 0 : un moteur de règles ne peut pas coder une règle floue.
+
+---
+
+## 4. Architecture globale
+
+### 4.1 Le dépôt (monorepo)
+
+```
+frameworks/nyx-php    ← générique : ne connaît pas le jeu
+frameworks/nyx-js     ← générique
+frameworks/nyx-sass   ← générique
+apps/ludo/api         ← le jeu côté serveur, utilise nyx-php
+apps/ludo/web         ← le jeu côté navigateur, utilise nyx-js + nyx-sass
+apps/todo-demo        ← preuve que les frameworks sont génériques
+nocode/               ← exports des scénarios n8n
+docs/                 ← tout le dossier
+```
+
+Un seul dépôt, mais des dossiers strictement séparés : c'est exactement ce que le sujet demande (Q2), et chaque framework a son propre CHANGELOG et ses propres tags (`php-v0.1.0`, `js-v0.1.0`…).
+
+### 4.2 Les services qui tournent (Docker Compose)
+
+```
+ Navigateur ──HTTP──▶ nginx :8080 ──┬── fichiers statiques (HTML, JS, CSS compilé)
+                                    └── /api/* ──▶ php-fpm (apps/ludo/api/public/index.php)
+                                                     │
+                                                     ├──▶ PostgreSQL (données)
+                                                     ├──▶ API Claude (modération IA)
+                                                     └──▶ n8n (webhooks signés) ──▶ routes /admin de l'API
+```
+
+- **nginx** sert le front et transmet `/api` à PHP. Le front et l'API sont sur la même origine → moins de soucis de CORS (on implémente quand même CORS, c'est demandé).
+- **php-fpm** exécute PHP. Chaque requête HTTP = un script qui démarre, répond, et meurt : PHP ne garde rien en mémoire entre deux requêtes. **Tout l'état du jeu est donc en base de données.**
+- **PostgreSQL** : la source de vérité.
+- **n8n** : la plateforme no code, dans le même Docker Compose (gratuit, auto-hébergé).
+- **sass** : un conteneur qui compile le SASS en CSS (le seul outil de build autorisé).
+
+### 4.3 Le trajet d'une action de jeu (à savoir raconter)
+
+1. Le joueur appuie sur Entrée sur un pion surligné (aperçu calculé **localement**).
+2. nyx-js envoie `POST /api/games/42/actions` avec `{type: "move", piece: "knight", version: 17}` + une clé d'idempotence.
+3. nginx → php-fpm → `index.php` (point d'entrée unique) → Kernel → middlewares (JSON, CORS, auth, limite de débit) → Router → `GameActionController`.
+4. Le contrôleur ouvre une **transaction**, **verrouille** la partie (`SELECT … FOR UPDATE`), vérifie la version (17 = version actuelle ?), vérifie que c'est son tour et que le coup est légal (**moteur de règles**), applique, enregistre le coup, incrémente la version (18), valide la transaction.
+5. Le répartiteur d'événements émet `move.played` → (éventuellement) webhook.
+6. Réponse JSON avec le nouvel état. Les autres joueurs le récupèrent à leur prochaine interrogation (`GET /state?since=17` → reçoivent la version 18).
+7. nyx-js met à jour l'état → nouveau DOM virtuel → diff → **seuls les nœuds modifiés** changent → annonce ARIA : « Bechir déplace son Chevalier de 4 cases ».
+
+---
+
+## 5. Les techniques expliquées
+
+> Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
+
+### 5.1 Front Controller et cycle d'une requête PHP
+**Idée** : une seule porte d'entrée (`public/index.php`) pour toutes les URL. nginx redirige tout vers ce fichier. Avantage : un seul endroit pour la sécurité, les erreurs, la configuration.
+```php
+<?php declare(strict_types=1);
+require __DIR__ . '/../../../../vendor/autoload.php';        // PSR-4 : Nyx\ et Ludo\
+$app = Ludo\Bootstrap::createApp();                           // conteneur + routes + middlewares
+$response = $app->handle(Nyx\Http\Request::fromGlobals());    // Request = objet, pas de $_POST partout
+$response->send();                                             // toujours du JSON
+```
+**Patron** : *Front Controller*. **À dire au jury** : « toutes les requêtes passent par le Kernel, ce qui me permet de centraliser l'authentification et la gestion des erreurs ».
+
+### 5.2 Routeur
+Associe `méthode + chemin` → contrôleur. On transforme `/games/{id:int}` en expression régulière `#^/games/(?P<id>\d+)$#`, on convertit `id` en `int`.
+- Le chemin existe mais pas pour cette méthode → **405** + en-tête `Allow: GET, POST`.
+- Le chemin n'existe pas → **404**.
+- **Groupes** : `/api/games/...` partagent un préfixe et des middlewares (ex. auth).
+
+### 5.3 Conteneur d'injection de dépendances (DI) + Reflection
+**Problème** : `GameController` a besoin de `GameRepository`, qui a besoin de `Database`, qui a besoin de `Config`… Les créer à la main partout est pénible et rigide.
+**Solution** : un conteneur qui lit la signature du constructeur grâce à l'**API Reflection** et crée les dépendances tout seul (*autowiring*).
+```php
+$ref = new ReflectionClass($class);
+$params = $ref->getConstructor()?->getParameters() ?? [];
+$args = array_map(fn(ReflectionParameter $p) => $this->get($p->getType()->getName()), $params);
+return $ref->newInstanceArgs($args);
+```
+On lie aussi des **interfaces** à des implémentations (`TokenVerifier` → `DbTokenVerifier`) : c'est le **D** de SOLID (dépendre d'abstractions).
+
+### 5.4 Middlewares (chaîne de responsabilité)
+Des « couches d'oignon » autour du contrôleur. Chacune peut agir avant/après, ou couper court.
+```
+Requête → [Corps JSON] → [CORS] → [Limite de débit] → [Auth] → Contrôleur → Réponse
+```
+Si l'auth échoue, le middleware Auth renvoie 401 sans jamais appeler le contrôleur. **Patron** : *Chain of Responsibility*. C'est aussi un **bonus** du sujet.
+
+### 5.5 Répartiteur d'événements (Observer) et webhooks signés HMAC
+- Le jeu émet des événements (`game.finished`, `message.reported`, `user.registered`) sans savoir qui les écoute. Un écouteur `WebhookListener` les envoie à n8n. **Patron** : *Observer*. On peut ajouter un écouteur sans toucher au code du jeu → « ajout sans refonte » (A2.1.C3).
+- **HMAC** : on signe le corps du message avec un secret partagé : `hash_hmac('sha256', $timestamp . '.' . $body, $secret)`. n8n recalcule la signature : si elle diffère, le message est faux ou modifié. L'horodatage empêche de rejouer un vieux message.
+
+### 5.6 PDO, requêtes préparées, Query Builder, Repository, hydratation
+- **Requête préparée** : le SQL et les valeurs voyagent séparément → **injection SQL impossible**. `$stmt = $pdo->prepare('SELECT * FROM users WHERE email = :email'); $stmt->execute(['email' => $email]);`
+- **Query Builder** : construire le SQL avec des méthodes (`->select()->where('status', '=', 'open')->orderBy(...)`), qui génèrent toujours des paramètres liés.
+- **Repository** : une classe par entité qui cache le SQL (`UserRepository::findByEmail()`). Le contrôleur ne voit jamais de SQL. **Patron** : *Repository*.
+- **Hydratation** : transformer une ligne SQL (tableau) en objet typé (`User`).
+
+### 5.7 Transactions et concurrence
+**Le problème** : deux joueurs (ou deux onglets, ou un double clic) envoient une action en même temps. Sans précaution, les deux lisent « version 17 », les deux écrivent → une action perdue ou appliquée deux fois.
+**Notre parade en 3 couches** :
+1. **Transaction + verrou pessimiste** : `BEGIN; SELECT … FROM games WHERE id = 42 FOR UPDATE;` → la 2e requête **attend** que la 1re ait fini.
+2. **Numéro de version** : le client envoie la version qu'il a vue. Si elle n'est plus la bonne → **409 Conflict**, le client recharge l'état.
+3. **Clé d'idempotence** : chaque action a un identifiant unique ; si elle arrive deux fois (nouvelle tentative réseau), la 2e est ignorée.
+
+### 5.8 Authentification par jetons opaques
+À la connexion, le serveur génère `bin2hex(random_bytes(32))`, en stocke le **hash** (sha256) en base avec une date d'expiration, et renvoie le jeton au client. À chaque requête : `Authorization: Bearer <jeton>` → on hache, on cherche en base, on vérifie l'expiration. Déconnexion = suppression en base (révocation immédiate, ce qu'un JWT ne permet pas simplement). Les mots de passe : `password_hash()` / `password_verify()` (bcrypt/argon2, salage automatique).
+
+### 5.9 Limitation du débit (rate limiting)
+Compter les requêtes par utilisateur (ou IP) sur une fenêtre de temps ; au-delà → **429 Too Many Requests** + `Retry-After`. Protège contre le spam du chat et les scripts de triche.
+
+### 5.10 DOM virtuel et algorithme de diff
+**Idée** : modifier le vrai DOM coûte cher. On décrit l'interface en objets JS légers (`{tag:'li', props:{}, children:[...]}`), on compare l'ancienne et la nouvelle version, et on n'applique que les différences.
+```js
+const vnode = h('button', { class: 'nyx-button', onClick: roll }, 'Lancer le dé');
+```
+Règles du diff : type différent → on remplace ; même type → on met à jour les attributs puis on compare les enfants ; listes → on apparie les enfants par **clé** (`key`) pour ne pas tout recréer quand un élément est inséré au milieu. Le texte est toujours inséré via `textContent` → les données d'un joueur ne peuvent pas injecter de HTML (**protection XSS**).
+
+### 5.11 Composants et cycle de vie
+Un composant = props (données reçues) + état local + `render()`. Cycle : **montage** (`onMount` : abonnements, minuteurs) → **mises à jour** (`setState` → nouveau rendu) → **démontage** (`onUnmount`). Le framework retient les écouteurs et minuteurs enregistrés pour les **nettoyer automatiquement** : sinon, un minuteur continue de tourner sur une page quittée (fuite mémoire, appels réseau fantômes).
+
+### 5.12 Store (état global)
+Un objet central (utilisateur connecté, partie en cours) avec `getState()`, `dispatch(action)`, `subscribe(fn)`. Les composants s'abonnent à la partie qui les concerne. Les **actions asynchrones** (appel API) passent par des états `pending → success | error` → on peut afficher un chargement.
+
+### 5.13 Routeur côté client (API History)
+`history.pushState()` change l'URL sans recharger ; `popstate` gère précédent/suivant. Routes avec paramètres (`/parties/:id`), **gardes** (si non connecté → redirection vers `/connexion`), page 404. Pour l'accessibilité : après chaque navigation, le focus va sur le `<h1>` de la nouvelle page et `document.title` change (sinon un lecteur d'écran ne sait pas que la page a changé).
+
+### 5.14 Client HTTP à base de Promises
+Surcouche de `fetch` : **délai maximal** (`AbortController`), **nouvelles tentatives** avec attente croissante (seulement sur erreur réseau ou 5xx, jamais sur 4xx), erreurs normalisées, jeton ajouté automatiquement, états de chargement exposés.
+
+### 5.15 type_checker
+Vérifie au lancement que les props d'un composant ont le bon type : `{ name: T.string, score: T.number.optional, players: T.arrayOf(T.shape({...})) }`. En cas d'erreur, un message clair en mode développement. ⚠️ Le sujet parle d'une « version 3 minimum » qui vient du cours de JS : **retrouve le support de cours** pour respecter le format attendu.
+
+### 5.16 Synchronisation : interrogation courte adaptative + version
+Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation courte, longue, ou SSE.
+- **Choix proposé** : interrogation courte avec numéro de version : `GET /games/42/state?since=17`. Si rien n'a changé → **304** (réponse vide, quasi gratuite). Sinon → nouvel état.
+- **Adaptative** : toutes les 1 s quand il se passe des choses, 2-3 s en attente, **arrêt quand l'onglet est masqué** (API Page Visibility), reprise immédiate au retour. C'est explicitement demandé par la matière JS (« sobriété des échanges »).
+- **Pourquoi pas l'interrogation longue ?** Avec PHP-FPM, chaque connexion en attente bloque un processus PHP → peu de joueurs simultanés. **Pourquoi pas SSE ?** Même problème + tampon de nginx à configurer. On le justifiera dans l'ADR-002.
+
+### 5.17 SASS : tokens, maps, propriétés personnalisées, mixins, fonctions, BEM, ITCSS
+- **Tokens** = les valeurs de base du design (couleurs, tailles, espacements) dans des **maps** SASS : `$spacing: (1: 0.25rem, 2: 0.5rem, 4: 1rem);`
+- **Exposés en propriétés CSS** (`--nyx-space-4: 1rem;`) générées par une boucle `@each` → changeables à l'exécution, donc **thème clair/sombre** en changeant juste les variables.
+- **Mixin** = bloc réutilisable (`@include breakpoint(md) { … }`, `@include focus-ring;`). **Fonction** = calcule une valeur (`rem(24)` → `1.5rem`).
+- **BEM** : `.nyx-card` (bloc), `.nyx-card__title` (élément), `.nyx-card--highlight` (modificateur).
+- **ITCSS** : ordre des couches du plus général au plus spécifique (settings → tools → generic → elements → objects → components → utilities) → moins de conflits de spécificité.
+- **Ta règle perso** : tout en `rem`, jamais de `px`.
+
+### 5.18 Accessibilité (RGAA)
+- **Clavier** : tout doit être faisable sans souris. Le plateau est une grille où l'on se déplace avec les flèches, Entrée pour sélectionner.
+- **Focus visible** : un contour bien visible (`:focus-visible`), jamais `outline: none` sans alternative.
+- **Pas la couleur seule** : chaque joueur a une couleur **+ une forme + une lettre** (un daltonien doit pouvoir jouer).
+- **ARIA live** : une zone `aria-live="polite"` où on écrit « C'est au tour de Lina » → le lecteur d'écran le lit. « **Sans rafale** » : une file d'attente qui regroupe les annonces (sinon NVDA lit 10 messages d'affilée).
+- **Test réel** avec **NVDA** (gratuit, Windows).
+
+### 5.19 Moteur de règles, serveur arbitre, aperçu client, rejeu
+- **Le serveur est l'arbitre** : le client peut être modifié (console du navigateur), donc on ne lui fait jamais confiance. Toute action est revalidée côté serveur ; une action illégale → refusée + **journalisée** (table `action_logs`).
+- **Aperçu côté client** (angle A) : après le lancer, le client calcule localement les coups possibles pour les surligner (réactivité, interaction locale). Le serveur les **revérifie**. Les deux utilisent la même logique (écrite deux fois, PHP et JS, testée avec les mêmes cas).
+- **Rejeu** : on stocke chaque coup **avec son résultat aléatoire** (valeur du dé, carte piochée). Pour rejouer, on part de l'état initial et on réapplique les coups dans l'ordre, sans jamais retirer au hasard. C'est le principe de l'**event sourcing**.
+
+### 5.20 No code avec n8n
+n8n est un outil d'automatisation visuel (comme Zapier/Make) qu'on peut auto-héberger. Un scénario = **déclencheur** (webhook reçu, horaire) → **condition** (IF) → **action** (appel HTTP, e-mail…).
+- Automatisation 1 : *message signalé 3 fois* → masquage automatique via la route admin + alerte au modérateur.
+- Automatisation 2 : *chaque lundi* → récapitulatif des parties de la semaine envoyé à l'équipe.
+- **Sobriété** : on réagit à des événements (webhooks) au lieu d'interroger l'API toutes les minutes ; on n'envoie que les données nécessaires.
+- **Outil interne** : une interface de modération qui remplace « regarder la base à la main + tableur ». La note d'amélioration doit parler des effets humains : moins d'exposition des modérateurs aux messages pénibles (SST), accessibilité de l'outil.
+
+### 5.21 Brique d'IA
+**Besoin réel** : modérer le chat (insultes, harcèlement) sans exposer un humain à chaque message. L'API PHP appelle l'API Claude (modèle léger, rapide et peu coûteux) avec **seulement** le texte et un pseudonyme (minimisation RGPD). On documente : que se passe-t-il si l'IA ne répond pas en 5 s ? (→ le message passe en file de modération humaine), le coût par message, le volume. **La clé d'API reste côté serveur**, jamais dans le JS.
+
+### 5.22 RGPD
+Registre des traitements (quelle donnée, pourquoi, combien de temps, qui la reçoit), minimisation (aucun e-mail vers l'IA ou n8n), information des joueurs, **export** de ses données et **suppression** de son compte (l'historique des parties est anonymisé pour rester cohérent).
+
+### 5.23 Git, SemVer, CHANGELOG
+- Une branche par ticket, une PR par branche, `Closes #12` dans la PR → le ticket se ferme et passe en « Terminé ».
+- **Conventional Commits** : `feat(nyx-php): ajoute le routeur (#12)`.
+- **SemVer** : `MAJEUR.MINEUR.CORRECTIF`. On publie v0.1.0 → v0.2.0 → v0.3.0 → v1.0.0 pour chaque framework (≥ 3 tags exigés).
+- **Revue en solo** : checklist + relecture à froid + relecture assistée par un agent, tracées dans la PR (voir [CONTRIBUTING.md](CONTRIBUTING.md)).
+
+---
+
+## 6. Les sprints expliqués
+
+> Dates, objectifs et tickets : [docs/pilotage/SPRINTS.md](docs/pilotage/SPRINTS.md) et [BACKLOG.md](docs/pilotage/BACKLOG.md).
+
+### Sprint 0 — Conception (18/12 → 23/12)
+**Pourquoi d'abord la conception ?** Le sujet l'impose (Étape 2 seulement après le Go/No-Go J3), et surtout : coder un moteur de règles sur des règles floues, ou une API sans contrat, mène à tout réécrire.
+**Ce que tu produis** : règles v1, fiche studio/jeu, parcours + 3 séquences, machines à états, 15+ user stories, risques, MCD/MLD + dictionnaire, registre RGPD, stratégie de concurrence, OpenAPI, architecture des 3 frameworks, 8 ADR, charte, inventaire des composants, maquettes basse fidélité, stratégie de tests.
+**Astuce de rythme** : tout en **Markdown + Mermaid** (diagrammes en texte rendus par GitHub) → rapide à écrire, versionné, réutilisable tel quel dans le PDF final.
+**Ordre conseillé** : règles (tout en dépend) → machines à états → données → API → architecture/ADR → charte/maquettes.
+**Piège** : vouloir des maquettes parfaites. La basse fidélité suffit au J3 ; la haute fidélité est au Sprint 1.
+**Fini quand** : la checklist J1/J2/J3 de EXIGENCES.md est cochée et la revue du sprint est écrite.
+
+### Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12)
+**Pourquoi** : le jeu ne peut être construit qu'avec les frameworks ; et la v0.1.0 doit être publiée à la fin du premier sprint de développement.
+**Ce que tu produis** : Docker en une commande ; nyx-php (noyau, routeur, DI, middlewares, validation, DAL, CLI) ; nyx-js (vDOM, composants, store, routeur, client HTTP, type_checker) ; nyx-sass (tokens, mixins, fonctions, thèmes) ; CI ; 3 tags.
+**Méthode** : petits incréments testés (skill `incremental-implementation` + `test-driven-development`) : écrire le cas de test, le faire passer, valider, committer.
+**Piège** : sur-concevoir. Le framework doit couvrir **les besoins du jeu + les exigences du sujet**, pas plus.
+**Fini quand** : CI verte, 3 tags v0.1.0, revue écrite.
+
+### Sprint 2 — Tranche verticale jouable (31/12 → 06/01)
+**Pourquoi « vertical »** : plutôt que faire toute la BDD, puis toute l'API, puis toute l'UI, on livre un **parcours complet** qui marche de bout en bout : s'inscrire → salon → salle d'attente → partie de Ludo classique à 3. Ça réduit le risque : à la fin du sprint, on a un jeu jouable.
+**Le cœur** : le moteur de règles (pur, testable) + les actions transactionnelles + la synchronisation.
+**Fini quand** : une partie complète est jouée à 3 navigateurs sans rechargement ; v0.2.0.
+
+### Sprint 3 — Jeu complet, no code et IA (07/01 → 12/01)
+**Pourquoi maintenant** : on enrichit un jeu qui marche déjà (personnages, cartes, minuteur, nuit, chat, fin, rejeu), puis on branche l'écosystème (n8n, IA, RGPD).
+**Priorités** : Must d'abord (minuteur/action auto, rejeu, chat, fin de partie, n8n, IA). Le Tour Nocturne est *Could* : il passe en dernier.
+**Fini quand** : démo J4 réalisée (3 navigateurs + une automatisation déclenchée) ; v0.3.0.
+
+### Sprint 4 — Stabilisation et rendus (13/01 → 19/01)
+**Pourquoi un sprint entier** : les rendus écrits (dossier 25-40 p, rapport qualité, audit RGAA, docs, vidéo) prennent beaucoup de temps. Code gelé (v1.0.0) le 17/01, les 18 et 19 servent de tampon.
+**Skills utiles** : Strix pour l'audit de sécurité, `accessibility-engineering` pour l'audit, `pdf`/`pptx` pour les documents.
+
+### Sprint 5 — Soutenance (20/01 → 26/01)
+Réviser le cœur des frameworks ligne par ligne, répéter la présentation, simuler le jeu de rôles d'accompagnement.
+
+---
+
+## 7. Utiliser le pilotage GitHub au quotidien
+
+Le tableau GitHub Projects « Ludo Solo Run — Pilotage » a :
+- **Kanban** (vue par statut) : Backlog → À faire → En cours → En revue → Terminé.
+- **Sprints** (vue tableau groupée par le champ « Sprint ») : le tableau des sprints.
+- **Roadmap** (vue calendrier sur le champ « Sprint ») : la feuille de route.
+- Des champs pour filtrer : **Priorité** (Must/Should/Could), **Taille** (XS→L), **Partie** du sujet (A1…Q4).
+
+**Ta routine** :
+1. Début de sprint : passer les tickets du sprint de « Backlog » à « À faire ».
+2. Prendre un ticket → « En cours » → `git switch -c feat/<n°>-<slug>`.
+3. PR ouverte → « En revue ». PR fusionnée avec `Closes #n` → « Terminé » automatiquement (avec le workflow intégré du projet activé).
+4. Fin de sprint : revue + rétro dans `docs/pilotage/revues/sprint-N.md`.
+
+Chaque ticket contient : description, critères d'acceptation, vérification, dépendances (relation « bloqué par »), skills utiles.
+
+---
+
+## 8. Les skills d'assistant et quand les utiliser
+
+| Skill | Ce qu'il fait | Quand dans ce projet |
+|---|---|---|
+| `planning-and-task-breakdown` | Découpe en tâches vérifiables | Fait : backlog ; à chaque début de sprint |
+| `spec-driven-development` | Spécifier avant de coder | S0 : règles, user stories |
+| `interview-me` / `idea-refine` | T'interroge pour clarifier une idée | S0 : trancher les ambiguïtés des règles |
+| `documentation-and-adrs` | Rédiger des ADR et des docs | S0 : ADR ; S4 : docs |
+| `api-and-interface-design` | Concevoir des API stables | S0 : OpenAPI ; S1 : interfaces PHP |
+| `ui-ux-pro-max`, `frontend-design` | Palettes, typographies, styles, UX | S0 : charte ; S1 : maquettes HF ; S2 : composants |
+| `design:design-system`, `design:accessibility-review` | Design system, audit WCAG | S0/S2 : composants ; S4 : audit |
+| `incremental-implementation`, `test-driven-development` | Petits incréments testés | S1 → S3 |
+| `source-driven-development` + `find-docs` | Vérifier dans la doc officielle (PHP, Sass, MDN) | S1 → S3 |
+| `frontend-ui-engineering`, `accessibility-engineering` | UI accessible et responsive | S2, S3 |
+| `security-and-hardening` | Durcir l'auth, les entrées, les intégrations | S1 → S3 |
+| `performance-optimization` | Index, EXPLAIN, réseau | S3 : optimisation SQL, synchro |
+| `claude-api` | Intégrer l'API Claude correctement | S3 : brique d'IA |
+| Skills Strix (`find-security-vulnerabilities-in-code`, `owasp-top-10-testing`, `api-security-testing`) | Audit de sécurité automatisé | S4 : audit de sécurité |
+| `git-workflow-and-versioning`, `code-review-and-quality` | Commits, PR, tags, revue | Tout le temps |
+| `ci-cd-and-automation` | GitHub Actions | S1 : CI |
+| `context-engineering` | Garder le contexte entre sessions | Fait : CLAUDE.md + SUIVI.md |
+| `pdf`, `pptx`, `docx` | Produire les documents finaux | S4 : dossier, rapport, support |
+
+---
+
+## 9. Glossaire et questions probables du jury
+
+### Glossaire
+- **ADR** (*Architecture Decision Record*) : une page qui trace une décision technique (contexte, options, choix, conséquences).
+- **MCD / MLD** : modèle conceptuel (entités et relations, sans technique) / modèle logique (tables, clés étrangères).
+- **3FN** : 3e forme normale — chaque colonne dépend de la clé, de toute la clé, et de rien d'autre que la clé (pas de redondance).
+- **Idempotence** : faire la même requête deux fois a le même effet qu'une fois.
+- **HMAC** : signature d'un message avec un secret partagé, pour prouver qu'il vient bien de nous et n'a pas été modifié.
+- **MoSCoW** : Must (indispensable), Should (important), Could (si possible), Won't (pas cette fois).
+- **XSS** : injection de script dans une page via des données affichées ; évitée par l'échappement (`textContent`).
+
+### Questions probables (à préparer au fil des sprints)
+1. Pourquoi un DOM virtuel ? Comment fonctionne ton algorithme de diff, et quel est le rôle des clés ?
+2. Comment ton conteneur résout-il les dépendances ? Que se passe-t-il en cas de dépendance circulaire ?
+3. Que se passe-t-il si deux joueurs jouent exactement en même temps ?
+4. Comment empêches-tu un joueur de tricher en appelant directement l'API ?
+5. Pourquoi l'interrogation courte plutôt que SSE ? Comment as-tu réduit la charge ?
+6. Comment rejoues-tu une partie alors que le dé est aléatoire ?
+7. Qu'apporte ton automatisation n8n au studio ? Quel impact sur les modérateurs ?
+8. Que se passe-t-il si l'API d'IA est en panne ?
+9. Comment un joueur aveugle joue-t-il à ton jeu ?
+10. Comment prouves-tu que ton framework ne connaît pas le jeu ?

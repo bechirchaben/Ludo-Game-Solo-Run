@@ -1,0 +1,64 @@
+# Ludo: Realm of Shadows — Studio Nyx
+
+> Projet semestriel S1 3A — RNCP 42200 Bloc 2 (Développement Web) — École .decode
+> Jeu de plateau multijoueur au tour par tour (**angle A**), 3 à 4 joueurs, joué dans le navigateur, sans rechargement de page.
+> Construit avec **trois frameworks maison** : `nyx-php` (API), `nyx-js` (front « mini-React ») et `nyx-sass` (design system).
+
+| | |
+|---|---|
+| **Rendus** | mardi 19 janvier 2027 |
+| **Soutenance** | mardi 26 janvier 2027 |
+| **Équipe** | Bechir Chaabane (projet réalisé en solo) |
+| **Pilotage** | [Tableau GitHub Projects](https://github.com/users/bechirchaben/projects) (Kanban, Sprints, Roadmap) |
+
+## Règle d'or
+
+**Le framework ne connaît pas le jeu.** Aucune notion de plateau, de pion, de carte, de joueur ou de tour n'apparaît dans `frameworks/`. Le jeu (`apps/ludo/`) est une application comme une autre, construite avec ces frameworks. La mini-application `apps/todo-demo/` le prouve.
+
+## Arborescence
+
+```
+frameworks/          ← code générique, réutilisable, versionné (tags php-vX.Y.Z, js-vX.Y.Z, sass-vX.Y.Z)
+  nyx-php/           ← framework PHP 8.2+ orienté objet, mode API (routeur, conteneur DI, validation, DAL, CLI)
+  nyx-js/            ← framework JS ES6 (DOM virtuel, composants, store, routeur, client HTTP, type_checker)
+  nyx-sass/          ← framework SASS (tokens, mixins, fonctions, grille, composants, thèmes)
+apps/
+  ludo/api/          ← API du jeu (construite avec nyx-php)
+  ludo/web/          ← interface du jeu (construite avec nyx-js + nyx-sass)
+  todo-demo/         ← preuve de généricité (< 300 lignes)
+nocode/              ← exports des scénarios n8n (automatisations, outil interne)
+docker/              ← images et configuration (nginx, php-fpm)
+docs/                ← conception, architecture, ADR, données, API, qualité, accessibilité, pilotage
+scripts/             ← outillage du dépôt (initialisation GitHub, etc.)
+```
+
+## Lancement (une commande)
+
+> Disponible à partir du Sprint 1.
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+| Service | URL |
+|---|---|
+| Jeu (front) | http://localhost:8080 |
+| API | http://localhost:8080/api |
+| n8n (outils internes) | http://localhost:5678 |
+
+## Documentation
+
+| Document | Contenu |
+|---|---|
+| [EXPLICATIONS.md](EXPLICATIONS.md) | Explication pédagogique détaillée du projet, de l'architecture, des techniques et de chaque sprint |
+| [docs/pilotage/SPRINTS.md](docs/pilotage/SPRINTS.md) | Tableau des sprints (objectifs, dates, livrables) |
+| [docs/pilotage/ROADMAP.md](docs/pilotage/ROADMAP.md) | Feuille de route (diagramme de Gantt) |
+| [docs/pilotage/EXIGENCES.md](docs/pilotage/EXIGENCES.md) | Matrice de traçabilité sujet → livrable → sprint |
+| [docs/pilotage/SUIVI.md](docs/pilotage/SUIVI.md) | État d'avancement, mis à jour à chaque session |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow Git, conventions de commit, revue |
+| [CLAUDE.md](CLAUDE.md) | Fichier d'instructions pour les assistants de code (livrable Q3) |
+
+## Stack
+
+PHP 8.2+ (sans framework tiers) · PostgreSQL 16 · JavaScript ES6 natif en modules · Dart Sass · Docker Compose · n8n (no code) · API Claude (brique d'IA).

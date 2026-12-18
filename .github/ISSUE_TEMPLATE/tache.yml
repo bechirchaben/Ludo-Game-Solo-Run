@@ -1,0 +1,30 @@
+name: Tâche / User story
+description: Une tâche du backlog (taille XS à L)
+labels: ["type: feature"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: "En tant que… je veux… afin de… (ou description technique)"
+    validations:
+      required: true
+  - type: textarea
+    id: criteres
+    attributes:
+      label: Critères d'acceptation
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Vérification
+      value: |
+        - [ ]
+  - type: input
+    id: partie
+    attributes:
+      label: Partie du sujet
+      placeholder: "ex. B1, A3, Q1"

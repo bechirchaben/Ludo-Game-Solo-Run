@@ -1,0 +1,28 @@
+name: Anomalie
+description: Signaler un bug (protocole de traitement des anomalies, Q1)
+labels: ["type: bug"]
+body:
+  - type: dropdown
+    id: gravite
+    attributes:
+      label: Gravité
+      options: ["Bloquante", "Majeure", "Mineure"]
+    validations:
+      required: true
+  - type: input
+    id: cas
+    attributes:
+      label: Cas de test concerné
+      placeholder: "ex. PHP-ROUT-04"
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Étapes pour reproduire
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Résultat attendu / obtenu
+    validations:
+      required: true

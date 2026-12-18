@@ -9,3 +9,6 @@
 | 18/12/2026 | Revue de code en solo : checklist + relecture différée + relecture assistée | Pas de second membre pour relire les PR | Documenté dans CONTRIBUTING.md § 5 |
 | 18/12/2026 | Le jeu se joue à **3 ou 4 joueurs** (le mode 2 joueurs d'origine est retiré) | Le sujet impose au moins 3 joueurs par partie | Adopté |
 | 18/12/2026 | Nouveau dépôt `Ludo-Game-Solo-Run` ; l'ancien dépôt de groupe `ludo-realm-of-shadows` et son tableau ne sont plus utilisés | Changement d'organisation | Adopté |
+| 18/12/2026 | Règles v1 : carte et capacité jouables **avant le lancer uniquement** | Machine à états plus petite, moins de cas de test, interface plus simple | Adopté (S0-03) |
+| 18/12/2026 | Contenu du jeu : **cœur solide + nuit légère** (nuit en priorité Could) | Garder l'identité du jeu sans risquer de ne pas finir en solo | Adopté (S0-03) |
+| 18/12/2026 | Minuteur de **30 s** par décision ; pièges **visibles** | Rythme de partie ; aperçu client exact sans information cachée | Adopté (S0-03) |

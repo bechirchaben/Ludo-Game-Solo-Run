@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 18/12/2026 (session 1) |
+| **Date de mise à jour** | 18/12/2026 (session 2) |
 | **Sprint en cours** | Sprint 0 — Conception (18/12 → 23/12) |
 | **Prochain jalon** | J1 (studio, jeu, angle A) puis J3 Go/No-Go le mer. 23/12 |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,12 +14,22 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S0-01** (#1) : écrire à l'équipe pédagogique pour valider le solo et le calendrier compressé.
-2. **S0-02** (#2) : fiche studio et jeu + problématique reformulée + angle A.
-3. **S0-03** (#3) : règles v1 : trancher les 18 ambiguïtés de `docs/conception/regles-du-jeu.md` (session d'entretien avec le skill `interview-me`).
-4. Puis S0-05 (machines à états) → S0-08 (données) → S0-11 (OpenAPI) → architecture et ADR → charte et maquettes.
+1. **S0-03** (#3) : relire et fusionner la PR `docs/3-regles-v1`, puis fermer le ticket.
+2. **S0-01** (#1) : écrire à l'équipe pédagogique pour valider le solo et le calendrier compressé.
+3. **S0-02** (#2) : fiche studio et jeu + problématique reformulée + angle A.
+4. **S0-05** (#5) : machines à états partie + tour (le tour est déjà décrit au § 4.1 des règles v1 : le passer en Mermaid).
+5. Puis S0-08 (données) → S0-11 (OpenAPI) → architecture et ADR → charte et maquettes.
 
 ## Sessions
+
+### Session 2 — 18/12/2026 — Règles v1 (S0-03)
+**Fait** :
+- Entretien (skill `interview-me`) : ambition « cœur solide + nuit légère », actions avant le lancer uniquement, minuteur 30 s, composition des paquets, synthèse validée.
+- [regles-du-jeu.md](../conception/regles-du-jeu.md) passé en **v1** : plateau numéroté (schéma 15 × 15), progression 0-56, personnages précis, machine à états du tour, ordre de calcul du dé, 9 cartes Jour (30) + 3 Sombres (12), Tour Nocturne, action automatique, absence/abandon/fin/classement, 7 cas de test, traçabilité des 18 ambiguïtés.
+- EXPLICATIONS.md § 3.1, decisions.md, EXIGENCES.md (A1 règles ☑), journal IA.
+- Branche `docs/3-regles-v1`, PR ouverte ; ticket #3 en « En cours ».
+
+**Prochaine étape** : fusionner la PR, puis S0-01 et S0-02.
 
 ### Session 1 — 18/12/2026
 **Fait** :

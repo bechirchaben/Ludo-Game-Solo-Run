@@ -1,92 +1,318 @@
 # Ludo: Realm of Shadows — Règles du jeu
 
-> **Statut : v0 (brouillon) — 18/12/2026.** La v1 complète et sans ambiguïté est l'objet du ticket Sprint 0 « Règles complètes v1 » (livrable A1, jalon J1).
-> Principe : **les exigences du sujet priment sur les règles d'origine.** Chaque adaptation est tracée en § 3.
+> **Statut : v1 (validée) — 18/12/2026.** Ticket S0-03 (#3), livrable A1, jalon J1.
+> Établie par entretien (une décision à la fois) à partir de la v0 et des 18 ambiguïtés relevées. La v0 reste consultable dans l'historique Git.
 
-## 1. Règles d'origine (résumé fidèle)
+## 0. Principes directeurs
 
-### 1.1 Mise en place
-- Plateau 4 couleurs : 52 cases de circuit, chemins de finition, zone de victoire centrale, cases sécurisées (étoiles).
-- Chaque joueur a 4 personnages uniques dans sa base : **Cheval, Chevalier, Mage, Voleur**.
-- Chaque joueur reçoit 2 cartes du **Paquet Jour**.
-- Victoire : premier joueur à amener ses 4 personnages dans la zone de victoire.
+1. **Le sujet prime sur le jeu d'origine.** Toute adaptation est tracée au § 12.
+2. **En cas de doute, la règle la plus simple et la plus déterministe.** Chaque règle doit pouvoir s'écrire comme un test automatisé.
+3. **Le serveur est l'arbitre.** Le client envoie une intention ; le serveur valide, tire les aléas et applique.
+4. **Tout aléa est tiré par le serveur et enregistré** avec le coup (dé, mélange, carte volée, pièges nocturnes, premier joueur), ce qui permet le rejeu pas à pas.
+5. **La seule information cachée est la main des joueurs** (et l'ordre des paquets). Tout le reste est visible : l'aperçu des coups côté client est donc toujours calculable.
 
-### 1.2 Personnages
-| Personnage | Passif | Capacité active |
-|---|---|---|
-| **Cheval** | *Trot* : +1 case sur un lancer impair (1, 3, 5) | *Saut d'Obstacle* : saute le premier obstacle (ennemi ou piège) sans s'arrêter ni subir d'effet |
-| **Chevalier** | *Armure Lourde* : ne peut être capturé que par un **6 exact** ou une carte de combat | *Coup de Bouclier* : repousse un ennemi adjacent de 3 cases ; si la case d'arrivée est occupée, les deux personnages retournent à leur base |
-| **Mage** | *Protection Arcanique* : sur une case sécurisée, protège les alliés à ≤ 3 cases contre cartes d'attaque et capacités | *Échange Téléporté* : échange sa position avec un personnage (allié ou ennemi) à ≤ 6 cases |
-| **Voleur** | *Marche Ombragée* : immunisé aux pièges ; non ciblable pendant le Tour Nocturne | *Vol à la Tire* : vole 1 carte au hasard à un adversaire dont un personnage est à ≤ 4 cases |
+## 1. Joueurs et matériel
 
-Une capacité active consomme l'**Action de Capacité** du tour (une seule par tour, avant ou après le lancer).
-
-### 1.3 Déroulement d'un tour
-1. **Pioche** : 1 carte (main limitée à 4).
-2. **Action** (facultative) : jouer ≤ 1 carte ET/OU activer ≤ 1 capacité.
-3. **Lancer** : dé à 6 faces. Un 6 donne un lancer supplémentaire et permet de sortir un personnage. Trois 6 consécutifs annulent le tour.
-4. **Déplacement et résolution** : appliquer dé + passifs, puis l'effet de la case (capture, case sécurisée, piège).
-
-### 1.4 Combat et cases
-- Atterrir sur un ennemi le renvoie à sa base. **Bonus de capture** : un lancer supplémentaire + une carte.
-- Case sécurisée : ni capture, ni ciblage par carte offensive.
-- **Blocage** : deux alliés sur une même case ; infranchissable par les ennemis (sauf *Saut d'Obstacle*).
-
-### 1.5 Cartes (exemples d'origine)
-| Catégorie | Cartes |
+| Élément | Règle |
 |---|---|
-| Commandement / Buffs | *Dé Pipé* (choisir son prochain lancer, 1 à 6), *Sprint Double* (rejouer un tour complet) |
-| Debuffs / Sabotage | *Lancer Maudit* (divise par 2 le prochain lancer d'un adversaire), *Poussée de Force* (recule un ennemi de 2 cases) |
-| Pièges | *Fosse Piégée* (le prochain ennemi passe son tour), *Case à Pics* (recule de 5 cases) |
-| Spéciale | *Éclipse* (déclenche le Tour Nocturne) |
-| Paquet Sombre (nuit) | *Téléportation de Masse*, *Frappe de l'Ombre*, *Pacte d'Âme* |
+| Joueurs | **3 ou 4** (le mode 2 joueurs d'origine est retiré : le sujet exige au moins 3 joueurs) |
+| Couleurs | Rouge, Vert, Jaune, Bleu, attribuées dans l'ordre d'arrivée dans le salon. Chaque couleur a aussi une **forme** et une **lettre** (R, V, J, B) pour ne jamais porter l'information par la seule couleur |
+| Ordre de jeu | Sens horaire : Rouge → Vert → Jaune → Bleu (couleurs absentes sautées). Le **premier joueur est tiré au sort** par le serveur |
+| Personnages | Chaque joueur a 4 personnages uniques, tous dans sa base au départ : **Cheval, Chevalier, Mage, Voleur** |
+| Cartes | Chaque joueur reçoit **2 cartes du Paquet Jour** au départ. Main limitée à **4 cartes** |
+| Dé | Un dé à 6 faces, tiré uniquement par le serveur |
 
-### 1.6 Tour Nocturne
-- Déclenché automatiquement tous les **5 tours complets**, ou par la carte *Éclipse*. Dure **2 tours complets**.
-- Plateau sombre et néon, pioche dans le **Paquet Sombre**, 4 cases pièges rouges activées au hasard sur les intersections (immobilisation 1 tour ou retour à la base).
-- Le Voleur devient invisible et gagne un bonus de déplacement.
+## 2. Plateau
 
-## 2. Contraintes du sujet qui s'imposent au jeu
+### 2.1 Schéma numéroté
 
-| Exigence du sujet | Conséquence sur les règles |
-|---|---|
-| « Le jeu se joue à 3 joueurs au moins dans une même partie » | **3 à 4 joueurs** (le mode 2 joueurs d'origine est retiré) |
-| Angle A : délai par tour + action automatique à expiration | Minuteur de tour (proposition : 45 s) ; à expiration, action automatique déterministe |
-| Angle A : ≥ 3 types d'actions | Piocher, jouer une carte / poser un piège, activer une capacité, lancer, déplacer |
-| Angle A : aperçu des coups côté client, revérifié côté serveur | Règles de déplacement **déterministes** et calculables sans information cachée |
-| Angle A : rejeu pas à pas depuis l'historique | Chaque aléa (dé, carte piochée, carte volée, pièges nocturnes) est **tiré par le serveur et stocké** avec le coup |
-| A1 : cas particuliers (égalité, déconnexion, abandon) | Règles à ajouter (§ 3) |
-| B4 : le serveur est l'arbitre | Le client ne tire jamais le dé ; il envoie une intention, le serveur valide et applique |
-| Q1/B4 : aucune donnée sensible renvoyée | La main d'un joueur n'est envoyée qu'à lui ; les autres ne voient que le **nombre** de cartes |
+```
+ .   .   .   .   .   .  10  11! 12   .   .   .   .   .   .
+ .   .   .   .   .   .  09  V1  13*  .   .   .   .   .   .
+ .   .  R   base .   .  08* V2  14   .   .  V   base .   .
+ .   .   .   .   .   .  07  V3  15   .   .   .   .   .   .
+ .   .   .   .   .   .  06  V4  16   .   .   .   .   .   .
+ .   .   .   .   .   .  05  V5  17!  .   .   .   .   .   .
+51  00* 01  02  03  04! ##  ##  ##  18  19  20  21* 22  23
+50! R1  R2  R3  R4  R5  ##  FIN ##  J5  J4  J3  J2  J1  24!
+49  48  47* 46  45  44  ##  ##  ##  30! 29  28  27  26* 25
+ .   .   .   .   .   .  43! B5  31   .   .   .   .   .   .
+ .   .   .   .   .   .  42  B4  32   .   .   .   .   .   .
+ .   .  B   base .   .  41  B3  33   .   .  J   base .   .
+ .   .   .   .   .   .  40  B2  34*  .   .   .   .   .   .
+ .   .   .   .   .   .  39* B1  35   .   .   .   .   .   .
+ .   .   .   .   .   .  38  37! 36   .   .   .   .   .   .
+```
 
-## 3. Points ambigus à trancher (propositions pour la v1)
+Légende : `00`–`51` cases du circuit (sens horaire) · `*` case sécurisée · `!` case candidate aux pièges nocturnes · `R1`–`R5` (etc.) chemin de finition de la couleur · `FIN` zone de victoire · `base` zone de départ. Coordonnées (ligne, colonne) de chaque case sur une grille 15 × 15 : générées par le script du ticket plateau, à reprendre telles quelles dans le code.
 
-| # | Ambiguïté | Proposition |
+### 2.2 Cases particulières
+
+| Couleur | Case de départ (sécurisée) | Étoile (sécurisée) | Dernière case du circuit | Chemin de finition |
+|---|---|---|---|---|
+| Rouge | 00 | 08 | 50 | R1 → R5 |
+| Vert | 13 | 21 | 11 | V1 → V5 |
+| Jaune | 26 | 34 | 24 | J1 → J5 |
+| Bleu | 39 | 47 | 37 | B1 → B5 |
+
+- **Cases sécurisées** : 00, 08, 13, 21, 26, 34, 39, 47.
+- **Cases candidates aux pièges nocturnes** (8) : 04, 11, 17, 24, 30, 37, 43, 50. Ce sont les 4 cases d'entrée des chemins de finition et les 4 cases qui bordent le carrefour central. Aucune n'est sécurisée.
+
+### 2.3 Progression d'un personnage
+
+La position d'un personnage est un entier `progression` propre à sa couleur, ce qui rend toutes les règles indépendantes de la couleur :
+
+| Progression | Position | Case absolue |
 |---|---|---|
-| 1 | Distance (« rayon », « adjacent », « à ≤ N cases ») | Distance comptée **le long du circuit**, dans les deux sens ; « adjacent » = distance 1. Les chemins de finition sont hors de portée des ciblages. |
-| 2 | Chevalier ciblé par un déplacement qui n'est pas un 6 | Le coup est **illégal** (le Chevalier bloque la case) ; l'aperçu client ne le propose pas. |
-| 3 | « Tour complet » (nuit, *Sprint Double*) | Un **tour de table** = chaque joueur actif a joué une fois. |
-| 4 | Ordre des phases | Machine à états : `PIOCHE → ACTION_AVANT → LANCER → DÉPLACEMENT → ACTION_APRÈS → FIN`. Carte et capacité : une de chaque par tour, à n'importe quelle phase d'action. |
-| 5 | Aucun coup légal après le lancer | Le tour passe automatiquement (annoncé aux lecteurs d'écran). |
-| 6 | Lancer supplémentaire (6, capture) | Il redémarre en phase `LANCER` sans nouvelle pioche ; trois 6 consécutifs annulent les déplacements du tour. |
-| 7 | Main pleine (4) au moment de piocher | La carte piochée est défaussée (ou le joueur choisit quelle carte défausser ; plus simple : défausse automatique de la plus ancienne). |
-| 8 | Paquet vide | La défausse est mélangée par le serveur pour reformer le paquet. |
-| 9 | Pièges nocturnes « sur les intersections » | 8 cases candidates fixes (les 4 cases d'entrée des chemins de finition + 4 cases médianes) ; le serveur en tire 4, stockées pour le rejeu. |
-| 10 | Bonus de déplacement du Voleur la nuit | +1 case sur chaque déplacement du Voleur pendant le Tour Nocturne. |
-| 11 | Cumul Trot + bonus nocturne | Seul le personnage concerné bénéficie de son passif ; pas de cumul entre personnages. |
-| 12 | Égalité | Impossible pour la 1re place (un seul joueur finit en premier). Classement des suivants : nombre de personnages arrivés, puis distance totale parcourue. |
-| 13 | Durée maximale | Limite de 40 tours de table ; au-delà, victoire au classement ci-dessus (garantit une partie de 20 à 30 min). |
-| 14 | Déconnexion | Délai de reconnexion de 60 s ; pendant ce temps, ses tours sont joués automatiquement. Après 3 tours automatiques consécutifs, le joueur est exclu (ses personnages quittent le plateau). |
-| 15 | Abandon | Le joueur quitte : ses personnages sont retirés. S'il ne reste qu'un joueur, il gagne. |
-| 16 | Action automatique à expiration | Piocher si besoin, lancer, puis déplacer le personnage **le plus avancé** qui a un coup légal ; aucune carte ni capacité. |
-| 17 | Contenu exact des paquets | À fixer en v1 : liste des cartes avec leurs effets précis et leurs quantités (ex. Paquet Jour = 30 cartes, Paquet Sombre = 15 cartes). |
-| 18 | Ciblage « invisible » du Voleur | Le Voleur reste **visible** sur le plateau (lisibilité, accessibilité) mais ne peut être la cible d'aucune carte ni capacité. |
+| −1 | Base | — |
+| 0 à 50 | Circuit | `(caseDeDépart + progression) mod 52` |
+| 51 à 55 | Chemin de finition F1 à F5 | — |
+| 56 | Zone de victoire (arrivé) | — |
 
-## 4. Périmètre MoSCoW du jeu (proposition, vu le calendrier en solo)
+### 2.4 Distances
+
+- **Distance** entre deux cases du circuit : nombre de cases le long du circuit, **dans le sens le plus court** : `min(|a − b|, 52 − |a − b|)`. « Adjacent » = distance 1.
+- **« Devant »** un personnage : dans son sens de déplacement (sens horaire), `(b − a + 52) mod 52`.
+- Les **bases, chemins de finition et la zone de victoire sont hors de portée** : un personnage qui s'y trouve ne peut ni cibler ni être ciblé, et ne compte pas pour les portées.
+
+## 3. Personnages
+
+### 3.1 Passifs (toujours actifs)
+
+| Personnage | Passif | Règle précise |
+|---|---|---|
+| **Cheval** | *Trot* | Si la valeur du dé (§ 4.4) est **impaire** (1, 3, 5), le Cheval avance d'**une case de plus** |
+| **Chevalier** | *Armure Lourde* | Il ne peut être capturé **par déplacement** que si la valeur du dé est **exactement 6**. Un autre déplacement qui finirait sur lui est **illégal**. L'Armure ne protège pas des cartes ni des capacités |
+| **Mage** | *Protection Arcanique* | Tant que le Mage est sur une **case sécurisée**, les personnages de son propriétaire à **distance ≤ 3** de lui (lui compris) ne peuvent être ciblés par aucune carte ni capacité adverse |
+| **Voleur** | *Marche Ombragée* | Immunisé contre **tous les pièges** (posés et nocturnes). Pendant le Tour Nocturne : il ne peut être ciblé par aucune carte ni capacité adverse, et avance d'**une case de plus** à chaque déplacement. Il reste visible sur le plateau |
+
+Les passifs ne se transmettent pas : chaque bonus ne s'applique qu'au personnage qui le possède.
+
+### 3.2 Capacités actives
+
+Une capacité se joue **pendant la phase Action, avant le lancer**, au plus **une par tour**. Le personnage qui l'utilise doit être sur le circuit. Pas de temps de recharge.
+
+| Personnage | Capacité | Cible et portée | Effet |
+|---|---|---|---|
+| **Cheval** | *Saut d'Obstacle* | Le Cheval lui-même | Si le joueur déplace ce Cheval à ce tour, celui-ci **ignore le premier obstacle** de son trajet : il peut franchir **un blocage adverse**, ou ne pas subir **le piège** de sa case d'arrivée. S'arrêter sur un blocage reste interdit. Sans effet si un autre personnage est déplacé |
+| **Chevalier** | *Coup de Bouclier* | Un personnage adverse **adjacent** (distance 1) au Chevalier | La cible recule de **3 cases** sur son propre trajet (progression minimum 0). Si la case d'arrivée est **occupée et non sécurisée**, la cible **et** les personnages présents retournent à leur base. Si elle est sécurisée, ils y cohabitent |
+| **Mage** | *Échange Téléporté* | N'importe quel autre personnage (allié ou adverse) sur le circuit à **distance ≤ 6** | Le Mage et la cible **échangent leurs positions**. Aucune capture ni aucun piège ne se déclenche |
+| **Voleur** | *Vol à la Tire* | Un adversaire qui a **au moins un personnage ciblable à distance ≤ 4** du Voleur et **au moins une carte** | Le serveur tire **au hasard** une carte de la main de l'adversaire et la donne au voleur. Impossible si la main du voleur est pleine |
+
+### 3.3 Personnage ciblable
+
+Un personnage adverse est **ciblable** (par une carte ou une capacité) seulement s'il remplit les 4 conditions suivantes :
+1. il est sur le circuit (progression 0 à 50) ;
+2. il n'est pas sur une case sécurisée ;
+3. il n'est pas protégé par un Mage (*Protection Arcanique*) ;
+4. ce n'est pas un Voleur pendant le Tour Nocturne.
+
+Exception : *Frappe de l'Ombre* ignore la condition 2 (§ 6.3).
+
+## 4. Déroulement d'un tour
+
+### 4.1 Machine à états
+
+```
+DÉBUT ──(tour à passer ?)── oui ──────────────────────────────▶ FIN
+  │ non
+  ▼
+PIOCHE (automatique : 1 carte si main < 4)
+  ▼
+ACTION  ⏱ 30 s — au plus 1 carte et au plus 1 capacité, puis « Lancer »
+  ▼
+LANCER (le serveur tire le dé)
+  ├── 3e six consécutif ────────────────────────────────────▶ FIN
+  ▼
+DÉPLACEMENT  ⏱ 30 s — choisir un coup légal (aucun coup légal → FIN)
+  ▼
+RÉSOLUTION (capture, piège, arrivée, victoire ?)
+  ├── lancer supplémentaire ? ── oui ──▶ LANCER  ⏱ 30 s
+  ▼ non
+FIN → joueur suivant (ou tour bonus de Sprint Double)
+```
+
+### 4.2 Les trois types d'actions (exigence de l'angle A)
+
+1. **Jouer une carte** (dont poser un piège).
+2. **Activer une capacité** de personnage.
+3. **Lancer le dé et déplacer** un personnage.
+
+### 4.3 Règles du tour
+
+- **Pioche** : au début du tour, le joueur pioche 1 carte dans le paquet en vigueur (Jour, ou Sombre la nuit). **Main pleine (4) : pas de pioche.**
+- **Action** : seulement avant le premier lancer du tour. Au plus **une carte** et **une capacité**, dans l'ordre choisi.
+- **Lancer supplémentaire** : obtenu sur un **6** ou après une **capture par déplacement**. Il ne donne **ni nouvelle pioche ni nouvelle phase Action**. Un seul lancer supplémentaire par lancer, même si un 6 et une capture ont lieu ensemble.
+- **Trois 6 consécutifs** dans le même tour : le troisième n'est pas joué et le tour se termine. Les déplacements déjà faits restent acquis.
+- **Aucun coup légal** après un lancer : le tour se termine automatiquement, et c'est annoncé aux lecteurs d'écran.
+- **Minuteur** : chaque décision attendue du joueur (phase Action, choix du déplacement, lancer supplémentaire) dispose de **30 secondes**. Le minuteur repart à zéro à chaque nouvelle décision. À expiration, le serveur joue l'action automatique (§ 8).
+
+### 4.4 Valeur du dé et distance parcourue (ordre de calcul)
+
+1. **Valeur brute** : le tirage du serveur, ou la valeur choisie avec *Dé Pipé*.
+2. **Lancer Maudit** : si le joueur est maudit, la valeur est divisée par 2, arrondie au supérieur (6 → 3, 5 → 3, 1 → 1). On obtient la **valeur du dé**.
+3. La **valeur du dé** sert à : la sortie de base (6), le lancer supplémentaire (6), le *Trot* (impair) et l'*Armure Lourde* (6 exact).
+4. **Distance parcourue** = valeur du dé + *Trot* (+1 pour le Cheval si impair) + bonus nocturne (+1 pour le Voleur la nuit).
+
+## 5. Déplacement et résolution
+
+### 5.1 Coups légaux
+
+| Situation | Règle |
+|---|---|
+| Sortie de base | Avec une valeur de dé de **6** (ou la carte *Renfort*), un personnage de la base est placé sur sa **case de départ** (progression 0). Le 6 est alors consommé par la sortie |
+| Déplacement | Un personnage du circuit ou du chemin de finition avance de la distance parcourue |
+| Arrivée | Il faut atteindre la zone de victoire (56) **exactement**. Un coup qui dépasse est illégal |
+| Blocage | **Deux personnages d'un même joueur** sur une même case du circuit forment un blocage. Un adversaire ne peut **ni le franchir ni s'y arrêter** (sauf *Saut d'Obstacle* pour le franchir). Le propriétaire peut le franchir |
+| Capacité d'une case | Au plus **2 personnages d'un même joueur** par case du circuit. Les chemins de finition et la zone de victoire n'ont pas de limite |
+| Chevalier adverse | S'arrêter sur un Chevalier adverse seul, hors case sécurisée, n'est légal qu'avec une valeur de dé de **6** |
+
+### 5.2 Résolution à l'arrivée d'un déplacement
+
+1. **Case occupée par un seul personnage adverse, non sécurisée** → **capture** : il retourne à sa base. Bonus de capture : **un lancer supplémentaire et une carte** (si la main n'est pas pleine).
+2. **Case sécurisée** : jamais de capture ; les personnages de joueurs différents y cohabitent.
+3. **Piège** : un piège se déclenche uniquement quand un personnage **termine un déplacement au dé** sur sa case. Le passage ne déclenche rien, et les autres mouvements (repoussé, échangé, téléporté) non plus.
+4. **Arrivée en zone de victoire** : si c'est le 4e personnage du joueur, la partie se termine (§ 9.3).
+
+## 6. Cartes
+
+### 6.1 Règles générales
+
+- Une carte se joue **pendant la phase Action**, au plus **une par tour**, puis va dans la défausse de son paquet.
+- Les cartes jouées sont publiques (annoncées à tous). La main d'un joueur n'est visible que par lui ; les autres voient seulement **le nombre** de cartes.
+- **Paquet vide** : le serveur mélange la défausse pour reformer le paquet (mélange enregistré). Si la défausse est vide aussi, on ne pioche pas.
+- **Pièges posés** : visibles par tous, avec leur propriétaire. Ils sont posés sur une case du circuit **libre** (sans personnage ni piège, non sécurisée) à **distance ≤ 6** d'un des personnages du poseur. Un piège se déclenche sur le **premier personnage adverse** qui termine un déplacement au dé sur sa case (jamais sur les personnages du poseur, jamais sur un Voleur), puis il est retiré.
+
+### 6.2 Paquet Jour (30 cartes)
+
+| Carte | Qté | Catégorie | Cible | Effet |
+|---|---|---|---|---|
+| *Dé Pipé* | 3 | Commandement | Soi | Le joueur choisit la valeur de son prochain lancer (1 à 6). Pas de lancer supplémentaire, même sur 6 (la sortie de base reste permise) |
+| *Sprint Double* | 2 | Commandement | Soi | À la fin de ce tour, le joueur rejoue un tour complet **sans pioche**. Ne peut pas être jouée pendant un tour bonus |
+| *Renfort* | 4 | Commandement | Un de ses personnages en base | Le place sur sa case de départ sans faire 6 (impossible si un blocage allié l'occupe déjà). Le lancer suit normalement |
+| *Lancer Maudit* | 4 | Sabotage | Un adversaire | Son **prochain lancer** est divisé par 2 (arrondi au supérieur). Une seule malédiction à la fois par joueur |
+| *Poussée de Force* | 4 | Sabotage | Un personnage adverse ciblable | Il recule de **2 cases** sur son trajet (progression minimum 0). Ciblage impossible si la case d'arrivée est occupée |
+| *Frappe* | 3 | Combat | Un personnage adverse ciblable à **≤ 3 cases devant** un de ses personnages | **Capture** : retour à la base (y compris un Chevalier). Pas de bonus de capture |
+| *Fosse Piégée* | 4 | Piège | Une case (§ 6.1) | Le personnage piégé fait **passer à son propriétaire son prochain tour** entier |
+| *Case à Pics* | 4 | Piège | Une case (§ 6.1) | Le personnage piégé **recule de 5 cases** (progression minimum 0), sans capture ni nouveau piège |
+| *Éclipse* | 2 | Spéciale | — | Le Tour Nocturne commence au **prochain tour de table**. Injouable la nuit ou si une Éclipse est déjà en attente |
+
+### 6.3 Paquet Sombre (12 cartes, pioché uniquement la nuit)
+
+| Carte | Qté | Cible | Effet |
+|---|---|---|---|
+| *Frappe de l'Ombre* | 6 | Un personnage adverse à **≤ 4 cases** d'un de ses personnages, **même sur case sécurisée** | **Capture** : retour à la base. Les autres conditions de ciblage (Mage, Voleur de nuit) s'appliquent |
+| *Téléportation de Masse* | 3 | Soi | **Tous ses personnages sur le circuit** avancent de 3 cases, sans capture ni piège. Un personnage dont la case d'arrivée serait illégale ne bouge pas |
+| *Pacte d'Âme* | 3 | Un de ses personnages sur le circuit + un personnage adverse ciblable à **≤ 6 cases** de lui | Les **deux** retournent à leur base |
+
+À la fin du Tour Nocturne, les cartes sombres encore en main sont **défaussées**.
+
+## 7. Tour Nocturne
+
+| Élément | Règle |
+|---|---|
+| Tour de table | Chaque joueur actif a joué un tour, en partant du premier joueur. Un tour bonus (*Sprint Double*) ne compte pas |
+| Déclenchement | Au début du tour de table qui suit **5 tours de table de jour consécutifs**, ou au début du tour de table qui suit une *Éclipse* |
+| Durée | **2 tours de table**. Ensuite, le compteur de tours de jour repart à 0 |
+| Pioche | Dans le **Paquet Sombre** (les cartes Jour en main restent jouables) |
+| Pièges nocturnes | Au début de la nuit, le serveur tire **4 cases** parmi les 8 candidates (§ 2.2), sauf celles qui portent déjà un piège posé. Il attribue au hasard **2 « Entrave »** (le propriétaire passe son prochain tour) et **2 « Gouffre »** (retour à la base). Ils touchent **tous les joueurs**, sauf les Voleurs, restent actifs toute la nuit (non consommés), puis disparaissent |
+| Voleur | +1 case par déplacement, non ciblable, toujours visible |
+| Affichage | Thème sombre « néon ». L'information reste portée par la forme et le texte, pas seulement par la couleur |
+
+## 8. Action automatique (expiration du minuteur)
+
+| Phase en cours | Action jouée par le serveur |
+|---|---|
+| Action | Aucune carte ni capacité ; le dé est lancé |
+| Lancer supplémentaire | Le dé est lancé |
+| Déplacement | Le coup légal du personnage **le plus avancé** (plus grande progression ; une sortie de base compte comme la moins avancée). Égalité : Cheval, puis Chevalier, puis Mage, puis Voleur |
+
+L'action automatique est **déterministe** : rejouée avec les mêmes aléas, elle donne le même résultat.
+
+## 9. Cas particuliers
+
+### 9.1 Absence et déconnexion
+
+Il n'y a pas de règle spéciale de déconnexion : le minuteur s'en charge. Un joueur absent subit l'action automatique à chaque décision. Un tour est dit **automatique** quand le joueur n'y a pris aucune décision lui-même. Après **3 tours automatiques consécutifs**, le joueur est **exclu** (traité comme un abandon). Revenir et jouer remet le compteur à 0.
+
+### 9.2 Abandon
+
+À tout moment, un joueur peut quitter la partie :
+- ses personnages et ses pièges sont retirés du plateau ;
+- ses cartes partent dans les défausses ;
+- si c'était son tour, le tour passe au joueur suivant.
+
+**S'il ne reste qu'un joueur, il gagne.** Avec 2 joueurs ou plus, la partie continue.
+
+### 9.3 Fin de partie et classement
+
+- **Victoire** : le premier joueur qui amène ses **4 personnages** en zone de victoire gagne. La partie s'arrête immédiatement.
+- **Limite de durée** : à la fin du **40e tour de table**, la partie s'arrête et le classement désigne le gagnant.
+- **Classement** (des suivants, ou de tous à la limite) :
+  1. nombre de personnages arrivés ;
+  2. somme des progressions (une base compte 0) ;
+  3. ordre de passage à partir du premier joueur.
+
+  Il n'y a donc jamais d'égalité.
+- Les joueurs qui ont abandonné ou ont été exclus sont classés derniers : le plus tôt parti est le dernier.
+
+## 10. Information visible, information cachée, aléas enregistrés
+
+| Visible par tous | Visible par son seul propriétaire | Jamais envoyé au client |
+|---|---|---|
+| Plateau, personnages, pièges posés et nocturnes, nombre de cartes de chaque joueur, cartes jouées, malédictions en cours, numéro de tour de table, phase, minuteur | Sa main ; la carte volée (voleur et volé) | Ordre des paquets |
+
+**Aléas tirés et enregistrés par le serveur** (pour le rejeu pas à pas) : premier joueur, mélange initial des deux paquets, chaque valeur de dé, chaque carte piochée, l'index de la carte volée, les cases et effets des pièges nocturnes, chaque nouveau mélange de défausse.
+
+## 11. Exemples traduits en cas de test (vérification du ticket)
+
+| # | Situation | Résultat attendu |
+|---|---|---|
+| T1 | Personnage rouge à la progression 48, valeur du dé 4 | Progression 52 = case R2 |
+| T2 | Personnage à la progression 54, valeur du dé 3 | Coup illégal (54 + 3 = 57 > 56) |
+| T3 | Cheval, valeur du dé 3 | Il avance de 4 cases |
+| T4 | Valeur du dé 4 menant sur un Chevalier vert seul, case 20 (non sécurisée) | Coup illégal ; avec un 6, capture |
+| T5 | Main de 4 cartes au début du tour | Pas de pioche ; la main reste à 4 |
+| T6 | Lancers 6, 6, 6 dans le même tour | Les deux premiers sont joués ; le 3e termine le tour sans déplacement |
+| T7 | Joueur maudit, valeur brute 6 | Valeur du dé 3 : pas de sortie de base, pas de lancer supplémentaire |
+
+## 12. Traçabilité des décisions (ambiguïtés de la v0)
+
+| # | Ambiguïté | Décision v1 | § |
+|---|---|---|---|
+| 1 | Distance, « adjacent », « à ≤ N cases » | Le long du circuit, sens le plus court ; bases et finitions hors de portée | 2.4 |
+| 2 | Chevalier visé sans 6 | Coup illégal ; l'Armure ne protège que du déplacement | 3.1, 5.1 |
+| 3 | « Tour complet » | Tour de table (chaque joueur actif joue une fois) | 7 |
+| 4 | Ordre des phases | Carte et capacité **avant le lancer uniquement** (choix de simplicité) | 4.1, 4.3 |
+| 5 | Aucun coup légal | Le tour se termine automatiquement, annoncé | 4.3 |
+| 6 | Lancer supplémentaire, 3 × 6 | Ni pioche ni action ; le 3e six termine le tour, les coups déjà faits restent | 4.3 |
+| 7 | Main pleine | Pas de pioche | 4.3 |
+| 8 | Paquet vide | Défausse remélangée par le serveur | 6.1 |
+| 9 | Pièges nocturnes | 4 parmi 8 cases candidates fixes, 2 Entrave + 2 Gouffre | 2.2, 7 |
+| 10 | Bonus nocturne du Voleur | +1 case par déplacement | 3.1, 7 |
+| 11 | Cumul des bonus | Pas de transmission entre personnages ; ordre de calcul fixé | 3.1, 4.4 |
+| 12 | Égalité | Classement à 3 critères, jamais d'égalité | 9.3 |
+| 13 | Durée maximale | 40 tours de table | 9.3 |
+| 14 | Déconnexion | Pas de règle spéciale : action automatique, exclusion après 3 tours automatiques | 9.1 |
+| 15 | Abandon | Personnages retirés ; seul restant = gagnant | 9.2 |
+| 16 | Action automatique | Lancer, puis le personnage le plus avancé ; aucune carte | 8 |
+| 17 | Contenu des paquets | Jour : 9 cartes différentes, 30 au total ; Sombre : 3 différentes, 12 au total | 6 |
+| 18 | Voleur « invisible » | Visible mais non ciblable la nuit | 3.1 |
+
+Autres décisions de l'entretien : **minuteur de 30 s** ; **pièges visibles** (pour que l'aperçu des coups côté client reste exact) ; **cartes sombres défaussées** à la fin de la nuit.
+
+## 13. Périmètre MoSCoW
 
 | Priorité | Contenu |
 |---|---|
-| **Must** | Ludo classique complet (sortie sur 6, déplacement, captures, cases sécurisées, blocages, 3×6, victoire), 4 personnages avec passifs, 3 types d'actions, minuteur + action automatique, déconnexion/abandon, rejeu |
-| **Should** | 4 capacités actives, Paquet Jour (6 à 8 cartes différentes), pièges posés |
-| **Could** | Tour Nocturne complet (Paquet Sombre, pièges environnementaux, thème néon) |
-| **Won't (cette version)** | Cartes nocturnes complexes (*Téléportation de Masse*, *Pacte d'Âme*) si le temps manque |
+| **Must** | Ludo classique complet (§ 2, § 5), 4 passifs, 3 types d'actions, minuteur et action automatique, absence, abandon, fin de partie, rejeu |
+| **Should** | 4 capacités actives, Paquet Jour complet, pièges posés |
+| **Could** (prévu au Sprint 3, premier à couper en cas de retard) | Tour Nocturne léger : Paquet Sombre (3 cartes), pièges nocturnes, bonus du Voleur, thème néon |
+| **Won't (cette version)** | Mode 2 joueurs, actions après le lancer, pièges cachés, minuteur réglable |
+
+## Historique
+
+| Version | Date | Changement |
+|---|---|---|
+| v0 | 18/12/2026 | Résumé des règles d'origine + 18 ambiguïtés |
+| v1 | 18/12/2026 | Ambiguïtés tranchées par entretien, plateau numéroté, paquets complets, cas particuliers |

@@ -7,7 +7,7 @@
 
 1. Lire [docs/pilotage/SUIVI.md](docs/pilotage/SUIVI.md) : sprint en cours, dernière session, prochaine tâche.
 2. `git status` et `git log --oneline -10` : vérifier l'état réel du dépôt.
-3. `gh project item-list <n° du projet> --owner bechirchaben` ou consulter le Kanban pour voir les tickets « En cours ».
+3. `gh project item-list 3 --owner bechirchaben --limit 200` ou consulter le Kanban pour voir les tickets « En cours ».
 4. Reprendre là où la session précédente s'est arrêtée. Ne jamais repartir de zéro.
 
 ## 2. Fin de chaque session (obligatoire)

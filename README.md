@@ -9,7 +9,7 @@
 | **Rendus** | mardi 19 janvier 2027 |
 | **Soutenance** | mardi 26 janvier 2027 |
 | **Équipe** | Bechir Chaabane (projet réalisé en solo) |
-| **Pilotage** | [Tableau GitHub Projects](https://github.com/users/bechirchaben/projects) (Kanban, Sprints, Roadmap) |
+| **Pilotage** | [Tableau GitHub Projects n°3](https://github.com/users/bechirchaben/projects/3) (Kanban, Sprints, Sprint en cours, Roadmap) |
 
 ## Règle d'or
 

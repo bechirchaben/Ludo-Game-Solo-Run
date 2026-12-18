@@ -318,10 +318,13 @@ Réviser le cœur des frameworks ligne par ligne, répéter la présentation, si
 
 ## 7. Utiliser le pilotage GitHub au quotidien
 
-Le tableau GitHub Projects « Ludo Solo Run — Pilotage » a :
+Le tableau GitHub Projects [« Ludo Solo Run — Pilotage »](https://github.com/users/bechirchaben/projects/3) a :
 - **Kanban** (vue par statut) : Backlog → À faire → En cours → En revue → Terminé.
 - **Sprints** (vue tableau groupée par le champ « Sprint ») : le tableau des sprints.
+- **Sprint en cours** (Kanban filtré sur `sprint:@current`) : ce que tu fais cette semaine, rien d'autre.
 - **Roadmap** (vue calendrier sur le champ « Sprint ») : la feuille de route.
+
+**Comment le tableau a été créé** : par le script `scripts/setup-github.mjs`, qui lit `scripts/backlog.json` (la source unique du backlog) et appelle l'API GraphQL de GitHub (création du projet, des champs, des itérations datées, des tickets) et l'API REST (labels, jalons, dépendances « bloqué par », vues). Avantage : le backlog est **versionné** dans le dépôt, et l'index lisible est généré dans `docs/pilotage/BACKLOG.md`. Les **jalons** GitHub (Milestones) reprennent les sprints avec leur date d'échéance : la page *Milestones* du dépôt montre la progression de chaque sprint en pourcentage.
 - Des champs pour filtrer : **Priorité** (Must/Should/Could), **Taille** (XS→L), **Partie** du sujet (A1…Q4).
 
 **Ta routine** :

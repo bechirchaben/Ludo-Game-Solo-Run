@@ -9,6 +9,7 @@
 |---|---|---|
 | 18/12/2026 | 1 — Analyse et pilotage | Création : §1 à §9 |
 | 18/12/2026 | 2 — Règles v1 (S0-03) | §3 : ajout de §3.1 « Les règles v1 : décisions et raisonnement » |
+| 21/12/2026 | 3 — Fiche studio et jeu (S0-02), validation (S0-01) | §3 : ajout de §3.2 « La fiche studio et jeu (jalon J1) » |
 
 ## Sommaire
 
@@ -138,6 +139,29 @@ Les règles d'origine contiennent **18 ambiguïtés** (ex. : « adjacent », c'e
 - *« Comment garantissez-vous que le client et le serveur calculent pareil ? »* → Règles déterministes, ordre de calcul fixé, mêmes cas de test exécutés en PHP et en JS.
 - *« Que se passe-t-il si un joueur ferme son onglet ? »* → Action automatique à chaque expiration, exclusion après 3 tours automatiques ; s'il ne reste qu'un joueur, il gagne.
 
+
+### 3.2 La fiche studio et jeu (jalon J1)
+
+> Document : [docs/conception/studio-et-jeu.md](docs/conception/studio-et-jeu.md). Avec les règles v1, il forme le livrable du **jalon J1** : « validation du studio, du jeu et de l'angle ».
+
+**À quoi sert cette fiche ?** Le sujet est une **mise en situation professionnelle** : tu joues l'équipe technique d'un studio. Le jury attend donc un studio et un jeu **crédibles**, qui répondent à trois questions : *pour qui ? pourquoi ce jeu ? qu'est-ce qui le distingue ?* Chaque choix technique de la suite (accessibilité, synchronisation, rejeu) doit pouvoir se rattacher à cette fiche.
+
+**Les éléments, et pourquoi ils sont là :**
+
+| Élément | Ce qu'on a écrit | Pourquoi |
+|---|---|---|
+| Valeurs du studio | Équité, accessibilité, sobriété, réutilisation | Chacune justifie une exigence du sujet : serveur arbitre, RGAA, polling sobre et no code par webhooks, règle d'or des frameworks. À l'oral, tu peux remonter de n'importe quel choix technique à une valeur |
+| Organisation en solo | Un tableau des rôles, chacun avec sa preuve dans le dépôt | Le sujet pense en équipe de 3-4. Montrer que **tous les rôles sont tenus** répond d'avance à « comment avez-vous fait seul ? » |
+| Public visé | Amis ou collègues à distance, 10 ans et plus, connaissant le Ludo | Un public précis justifie les choix : pas de tutoriel lourd (le Ludo est connu), parties courtes (pause, soirée), mobile + ordinateur |
+| Public inclus | Clavier seul, lecteur d'écran, daltonisme | L'accessibilité est pensée **dès la conception**, et non ajoutée à la fin (exigence A4) |
+| Durée de 20-30 min | Obtenue grâce au minuteur de 30 s et à la limite de 40 tours de table | Un Ludo complet à 4 dure souvent plus longtemps. La limite de tours est ce qui rend la durée **promise** tenable |
+| Rejouabilité | Personnages asymétriques, cartes, nuit, aléas, rejeu | Le sujet exige un jeu qui « ne se réduit pas à une succession de formulaires » : la fiche explique pourquoi l'état partagé évolue en continu |
+
+**La problématique reformulée.** Le sujet donne une problématique générique et demande de la **reformuler pour son studio et son jeu**. La méthode : reprendre chaque mot-clé du sujet (*génériques, robustes, documentés, fluide, équitable, accessible, sans rechargement*) et le remplacer par ce qu'il veut dire **concrètement** dans Ludo: Realm of Shadows. Par exemple, « équitable » devient « le serveur arbitre chaque coup et chaque tirage », et « accessible » devient « à la souris, au clavier ou au lecteur d'écran ».
+
+**L'angle A.** Le sujet impose de choisir entre deux angles, et ce choix n'est plus modifiable après J3. L'angle A (tour par tour) s'impose pour un Ludo, et ses **4 minimums** sont reliés dans la fiche aux paragraphes des règles qui les rendent possibles et aux tickets qui les codent. Ce tableau « exigence → règle → ticket » est la meilleure réponse à la question du jury *« comment avez-vous garanti que l'angle A est respecté ? »*.
+
+**Le point de vigilance du choix du jeu.** Le sujet dit : « deux groupes ne peuvent pas choisir le même jeu ». Ce jeu était celui de ton ancien groupe. C'est pourquoi la demande de validation à l'équipe pédagogique (ticket S0-01) le mentionne explicitement : mieux vaut poser la question maintenant qu'au J3.
 ---
 
 ## 4. Architecture globale

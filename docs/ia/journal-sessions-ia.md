@@ -49,3 +49,22 @@
 **Analyse critique** :
 - Plusieurs règles fines (Coup de Bouclier sur case sécurisée, Poussée vers une case occupée, Frappe de l'Ombre) ont été **déduites par l'IA** du principe de simplicité, sans question dédiée : à relire attentivement avant fusion, car c'est moi qui devrai les défendre.
 - L'équilibrage (quantités de cartes, portées) n'est pas testé : il faudra ajuster après les premières parties (Sprint 3).
+
+---
+
+## Session 3 — 21/12/2026 — Validation du solo (S0-01) et fiche studio et jeu (S0-02)
+
+**Objectif** : produire le livrable J1 (studio, jeu, problématique, angle A) et préparer la demande de validation à l'équipe pédagogique.
+
+**Prompt (résumé)** : « Fusionne la PR et passe aux tickets #1 et #2. »
+
+**Résultat** :
+- Fiche studio et jeu, avec une problématique reformulée à partir des mots-clés du sujet et un tableau « minimum de l'angle A → règle → ticket ».
+- Brouillon du message à l'équipe pédagogique.
+
+**Corrections apportées / points de vigilance** :
+- En relisant le texte du sujet, l'IA a relevé la clause « deux groupes ne peuvent pas choisir le même jeu » : le jeu était celui de mon ancien groupe. Le point est ajouté à la demande de validation.
+- Le projet GitHub n°3 est privé : le lien envoyé aux enseignants ne fonctionnerait pas sans changer sa visibilité.
+
+**Analyse critique** :
+- Le public visé (amis à distance, 10 ans et plus) et la durée (20-30 min) sont des **propositions** de l'IA : la durée repose sur la limite de 40 tours de table et devra être mesurée sur de vraies parties au Sprint 3.

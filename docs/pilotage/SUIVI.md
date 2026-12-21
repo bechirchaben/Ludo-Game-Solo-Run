@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 18/12/2026 (session 2) |
+| **Date de mise à jour** | 21/12/2026 (session 3) |
 | **Sprint en cours** | Sprint 0 — Conception (18/12 → 23/12) |
 | **Prochain jalon** | J1 (studio, jeu, angle A) puis J3 Go/No-Go le mer. 23/12 |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,13 +14,22 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S0-03** (#3) : relire et fusionner la PR `docs/3-regles-v1`, puis fermer le ticket.
-2. **S0-01** (#1) : écrire à l'équipe pédagogique pour valider le solo et le calendrier compressé.
-3. **S0-02** (#2) : fiche studio et jeu + problématique reformulée + angle A.
+1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
+2. **S0-02** (#2) : fusionner la PR `docs/2-studio-et-jeu`.
+3. **S0-04** (#4) : parcours joueurs + 3 séquences Mermaid.
 4. **S0-05** (#5) : machines à états partie + tour (le tour est déjà décrit au § 4.1 des règles v1 : le passer en Mermaid).
 5. Puis S0-08 (données) → S0-11 (OpenAPI) → architecture et ADR → charte et maquettes.
 
 ## Sessions
+
+### Session 3 — 21/12/2026 — Validation (S0-01) et fiche studio et jeu (S0-02)
+**Fait** :
+- PR #85 (règles v1) fusionnée ; ticket #3 fermé et passé en « Terminé ».
+- [studio-et-jeu.md](../conception/studio-et-jeu.md) : Studio Nyx (valeurs, rôles tenus en solo), fiche jeu (public, durée, supports, rejouabilité), problématique reformulée, angle A et ses 4 minimums reliés aux règles et aux tickets.
+- Brouillon du message de validation à l'équipe pédagogique (solo, sprints d'une semaine, revue en solo, **choix du jeu** déjà pris par l'ancien groupe).
+- EXPLICATIONS.md § 3.2, EXIGENCES.md, decisions.md, journal IA.
+
+**Blocage** : le projet n°3 est **privé** ; le rendre visible avant d'envoyer le lien aux enseignants.
 
 ### Session 2 — 18/12/2026 — Règles v1 (S0-03)
 **Fait** :

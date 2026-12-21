@@ -12,3 +12,4 @@
 | 18/12/2026 | Règles v1 : carte et capacité jouables **avant le lancer uniquement** | Machine à états plus petite, moins de cas de test, interface plus simple | Adopté (S0-03) |
 | 18/12/2026 | Contenu du jeu : **cœur solide + nuit légère** (nuit en priorité Could) | Garder l'identité du jeu sans risquer de ne pas finir en solo | Adopté (S0-03) |
 | 18/12/2026 | Minuteur de **30 s** par décision ; pièges **visibles** | Rythme de partie ; aperçu client exact sans information cachée | Adopté (S0-03) |
+| 21/12/2026 | **Angle A** (stratégie au tour par tour) déclaré ; public : groupes d'amis à distance, 10 ans et plus ; parties de 20 à 30 min | Le Ludo se joue chacun son tour à 3-4 ; l'angle B exige 6 joueurs et des manches simultanées | Adopté (S0-02), non modifiable après J3 |

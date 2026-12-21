@@ -187,6 +187,7 @@ Chaque ligne deviendra un test du moteur de règles et de l'API. Le format d'err
 | X15 | Rejoindre une salle pleine ou une partie déjà lancée | 409 `GAME_FULL` / `GAME_ALREADY_STARTED` |
 | X16 | Agir après avoir été exclu ou avoir abandonné | 403 `PLAYER_NOT_ACTIVE` |
 | X17 | Rejouer la même requête (même clé d'idempotence) | 200 avec le **résultat déjà calculé**, sans nouvel effet |
+| X18 | Créer ou rejoindre une partie en étant déjà dans une partie non terminée | 409 `ALREADY_IN_GAME` (ajouté par S0-10) |
 
 ## 7. Événements enregistrés (base du rejeu)
 
@@ -212,6 +213,6 @@ Chaque transition qui modifie la partie produit **un événement** enregistré d
 |---|---|
 | A1 Machine à états de la partie et du tour | § 1, § 2 |
 | Transitions avec état source, événement, garde, état cible, déclencheur | Tableaux § 1, § 2, § 4 |
-| Transitions illégales listées | § 6 (17 cas) |
+| Transitions illégales listées | § 6 (18 cas) |
 | Angle A : délai par tour et action automatique | § 5, T8, T10, T15 |
 | Angle A : rejeu depuis l'historique | § 7 |

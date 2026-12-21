@@ -15,6 +15,7 @@
 | 21/12/2026 | 3 (suite) — User stories (S0-06) | §3 : ajout de §3.5 « Les user stories » |
 | 21/12/2026 | 3 (suite) — Risques (S0-07) | §3 : ajout de §3.6 « L'analyse des risques » |
 | 21/12/2026 | 3 (suite) — Modèle de données (S0-08) | §3 : ajout de §3.7 « Le modèle de données » |
+| 21/12/2026 | 3 (suite) — Concurrence (S0-10) | §5.7 réécrit : « Transactions et concurrence » détaillé |
 | 21/12/2026 | 3 (suite) — RGPD et validation (S0-09) | §3 : ajout de §3.8 « Le registre RGPD et la validation des champs » ; §5.21 : l'IA ne reçoit que le texte |
 
 ## Sommaire
@@ -219,7 +220,7 @@ Les règles d'origine contiennent **18 ambiguïtés** (ex. : « adjacent », c'e
 
 **Notion clé : les trois déclencheurs.** Chaque transition a un déclencheur explicite : 👤 un **joueur** (requête), ⏱ le **minuteur** (échéance dépassée) ou ⚙ le **serveur** (enchaînement automatique). Ça répond à la vérification du ticket et rend le comportement prévisible.
 
-**Notion clé : les transitions illégales deviennent des tests.** Le § 6 liste 17 situations interdites (jouer hors de son tour, deuxième carte, déplacer avant de lancer…), chacune avec son code HTTP et son code d'erreur. Le choix des codes :
+**Notion clé : les transitions illégales deviennent des tests.** Le § 6 liste 18 situations interdites (jouer hors de son tour, deuxième carte, déplacer avant de lancer…), chacune avec son code HTTP et son code d'erreur. Le choix des codes :
 - **403** : *tu n'as pas le droit* (pas ton tour, pas l'hôte, exclu) ;
 - **409** : *conflit avec l'état actuel* (mauvaise phase, version périmée, salle pleine) ;
 - **422** : *requête bien formée, mais contraire aux règles* (carte absente, cible invalide, coup illégal).
@@ -447,11 +448,29 @@ Si l'auth échoue, le middleware Auth renvoie 401 sans jamais appeler le contrô
 - **Hydratation** : transformer une ligne SQL (tableau) en objet typé (`User`).
 
 ### 5.7 Transactions et concurrence
-**Le problème** : deux joueurs (ou deux onglets, ou un double clic) envoient une action en même temps. Sans précaution, les deux lisent « version 17 », les deux écrivent → une action perdue ou appliquée deux fois.
-**Notre parade en 3 couches** :
-1. **Transaction + verrou pessimiste** : `BEGIN; SELECT … FROM games WHERE id = 42 FOR UPDATE;` → la 2e requête **attend** que la 1re ait fini.
-2. **Numéro de version** : le client envoie la version qu'il a vue. Si elle n'est plus la bonne → **409 Conflict**, le client recharge l'état.
-3. **Clé d'idempotence** : chaque action a un identifiant unique ; si elle arrive deux fois (nouvelle tentative réseau), la 2e est ignorée.
+
+> Document : [docs/donnees/concurrence.md](docs/donnees/concurrence.md) (ticket S0-10).
+
+**Le problème : la mise à jour perdue.** PHP traite plusieurs requêtes **en même temps** (un processus par requête). Si deux requêtes lisent le même état de partie, décident chacune de leur côté puis écrivent, la seconde **écrase** la première. Exemple : le jeu est ouvert dans deux onglets, et deux coups sont joués pour un seul lancer.
+
+**Une transaction**, c'est un groupe d'écritures « tout ou rien » : `BEGIN` → écritures → `COMMIT` (tout est validé) ou `ROLLBACK` (rien ne l'est). Elle évite un état à moitié écrit, mais **seule**, elle n'empêche pas deux transactions de se marcher dessus. Il faut donc trois protections de plus :
+
+| Protection | Comment | Contre quoi |
+|---|---|---|
+| **Verrou de ligne** (pessimiste) | `SELECT … FROM games WHERE id = 42 FOR UPDATE` au début de la transaction : une 2e requête sur la **même** partie **attend** le `COMMIT` de la 1re | Deux écritures simultanées (deux onglets, coup contre minuteur) |
+| **Version attendue** (optimiste, côté client) | Le client envoie la version qu'il a vue ; si elle n'est plus la bonne → **409 `STALE_VERSION`** | Une décision prise sur un état **ancien** (un adversaire a abandonné entre-temps) |
+| **Clé d'idempotence** | Un UUID par intention ; s'il est déjà en base, on répond « déjà fait » sans rien rejouer | Le double clic, le renvoi réseau |
+
+**« Pessimiste » et « optimiste » : la différence.** Le verrou **pessimiste** suppose qu'un conflit **va** arriver : on prend le verrou **avant** de travailler, et les autres attendent. Le contrôle **optimiste** suppose que les conflits sont **rares** : on travaille sans verrou et on vérifie **à la fin** que personne n'a écrit entre-temps (sinon, on recommence). Ici, les conflits sont **prévisibles** : à chaque fin de minuteur, 4 joueurs interrogent en même temps. Et le calcul est lourd (moteur de règles). Le pessimiste est donc plus simple et plus sûr pour l'écriture ; l'optimiste sert seulement à détecter un état périmé côté client.
+
+**Trois règles pour éviter les pièges :**
+- **Ordre fixe des verrous** (`users` puis `games`). Sinon, deux transactions peuvent s'attendre mutuellement pour toujours : c'est l'**interblocage** (*deadlock*).
+- **Aucun appel réseau dans une transaction.** L'appel à l'IA peut durer 5 s : pendant ce temps, la partie serait bloquée pour tout le monde. Les webhooks et l'IA partent **après** le `COMMIT`.
+- **Délai d'attente** (`lock_timeout` de 2 s) : au-delà, on répond 503 et le client réessaie, plutôt que de rester suspendu.
+
+**À savoir raconter à l'oral : le scénario des deux onglets** (§ 3 du document). Les deux requêtes arrivent avec la version 19. La 1re prend le verrou, joue, passe la version à 20 et valide. La 2e obtenait le verrou en attendant ; elle lit alors la version 20, voit que 19 ≠ 20 et répond 409. Résultat : un seul coup joué, et l'onglet B se met à jour.
+
+**Comment on le teste.** Deux requêtes HTTP « simultanées » ne tombent jamais exactement au même moment, donc le test serait aléatoire. On ouvre plutôt **deux connexions PDO** dans un test PHP : la 1re verrouille sans valider, et on vérifie que la 2e attend. On valide ensuite la 1re et on observe la 2e. Le test est **reproductible** à chaque exécution.
 
 ### 5.8 Authentification par jetons opaques
 À la connexion, le serveur génère `bin2hex(random_bytes(32))`, en stocke le **hash** (sha256) en base avec une date d'expiration, et renvoie le jeton au client. À chaque requête : `Authorization: Bearer <jeton>` → on hache, on cherche en base, on vérifie l'expiration. Déconnexion = suppression en base (révocation immédiate, ce qu'un JWT ne permet pas simplement). Les mots de passe : `password_hash()` / `password_verify()` (bcrypt/argon2, salage automatique).

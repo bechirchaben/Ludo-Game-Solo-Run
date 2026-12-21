@@ -184,7 +184,7 @@ sequenceDiagram
 
     J->>A: POST /api/messages/ID/reports (motif)
     A->>D: INSERT signalement (un seul par joueur et par message)
-    A->>IA: Classer le texte du message (texte et pseudonyme seulement, délai 5 s)
+    A->>IA: Classer le texte du message (texte seul, sans pseudonyme, délai 5 s)
     alt Réponse dans les 5 s
         IA-->>A: Verdict : acceptable, douteux ou toxique
     else Erreur ou délai dépassé

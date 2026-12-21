@@ -329,7 +329,7 @@
       "verif": ["Démonstration d'un cycle de modération"], "deps": ["S3-10"], "skills": [] },
     { "id": "S3-13", "sprint": 3, "part": "B8", "area": "ia", "type": "feature", "priority": "Must", "size": "M",
       "title": "Brique d'IA : modération automatique du chat (API Claude)",
-      "desc": "Appel à l'API Claude côté serveur (cURL, sans bibliothèque) pour classer les messages signalés (ou tous les messages) ; seuls le texte et un pseudonyme sont envoyés. Comportement en cas d'erreur, de lenteur (délai 5 s) et d'indisponibilité (repli : file de modération humaine). Coût et volume mesurés.",
+      "desc": "Appel à l'API Claude côté serveur (cURL, sans bibliothèque) pour classer les messages signalés ; seul le texte du message est envoyé (ni pseudonyme ni identifiant : registre RGPD). Comportement en cas d'erreur, de lenteur (délai 5 s) et d'indisponibilité (repli : file de modération humaine). Coût et volume mesurés.",
       "ac": ["Aucune clé côté client", "Repli documenté et testé", "Coût par message mesuré"],
       "verif": ["Cas IA-01 à 03 (service coupé, lent, OK)"], "deps": ["S3-05"], "skills": ["claude-api", "security-and-hardening"] },
     { "id": "S3-14", "sprint": 3, "part": "B8", "area": "api", "type": "feature", "priority": "Must", "size": "S",

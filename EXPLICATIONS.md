@@ -15,6 +15,7 @@
 | 21/12/2026 | 3 (suite) — User stories (S0-06) | §3 : ajout de §3.5 « Les user stories » |
 | 21/12/2026 | 3 (suite) — Risques (S0-07) | §3 : ajout de §3.6 « L'analyse des risques » |
 | 21/12/2026 | 3 (suite) — Modèle de données (S0-08) | §3 : ajout de §3.7 « Le modèle de données » |
+| 21/12/2026 | 3 (suite) — RGPD et validation (S0-09) | §3 : ajout de §3.8 « Le registre RGPD et la validation des champs » ; §5.21 : l'IA ne reçoit que le texte |
 
 ## Sommaire
 
@@ -316,6 +317,38 @@ Le document liste aussi les **écarts assumés** (les colonnes JSON, les résult
 - Le **jeton** n'est jamais stocké en clair, seulement son empreinte SHA-256. Même avec une copie de la base, on ne peut pas se connecter à la place d'un joueur.
 - Un compte supprimé est **anonymisé** (e-mail et mot de passe effacés, pseudonyme remplacé) plutôt que supprimé, pour que les rejeux des autres joueurs restent cohérents. Les colonnes personnelles sont marquées 🔒 : elles alimenteront le registre RGPD (S0-09).
 - Les **codes de partie** évitent `0`, `O`, `1` et `I`, des caractères faciles à confondre en les lisant ou en les dictant.
+
+### 3.8 Le registre RGPD et la validation des champs
+
+> Document : [docs/donnees/registre-rgpd.md](docs/donnees/registre-rgpd.md) (ticket S0-09).
+
+**C'est quoi, un registre des traitements ?** Le RGPD (article 30) demande à toute organisation de tenir la liste de ses **traitements** de données personnelles. Un traitement, c'est une utilisation des données pour un but précis : « gérer les comptes », « modérer le chat »… Pour chacun, le registre répond à 5 questions :
+
+| Question | Terme RGPD | Exemple (chat) |
+|---|---|---|
+| Pour quoi faire ? | **Finalité** | Permettre aux joueurs d'échanger |
+| De quel droit ? | **Base légale** | Exécution du contrat (le chat fait partie du service) |
+| Quelles données ? | **Catégories de données** | Le texte du message et son auteur |
+| Qui les reçoit ? | **Destinataires** | Les joueurs de la partie |
+| Combien de temps ? | **Durée de conservation** | 30 jours après la fin de la partie |
+
+**Les deux bases légales utilisées :**
+- **Exécution du contrat** (6.1.b) : la donnée est **nécessaire** pour rendre le service demandé (un compte pour jouer, des coups pour la partie).
+- **Intérêt légitime** (6.1.f) : le studio a un intérêt **raisonnable** qui ne lèse pas le joueur (sécurité, modération, statistiques). C'est la base qui ouvre le **droit d'opposition**.
+
+Pas besoin de **consentement** ici : il est réservé aux traitements non nécessaires (publicité, cookies de mesure…), que le jeu n'a pas.
+
+**Durées chiffrées, et pourquoi elles diffèrent.** Chaque durée correspond au **besoin** : un jeton ne sert que 2 h ; le chat n'a plus d'utilité 30 jours après la partie ; un message signalé est gardé 6 mois **comme preuve** ; le journal de sécurité 6 mois (ordre de grandeur recommandé pour les journaux). Une **commande de purge** planifiée applique ces durées chaque nuit. Sans elle, les durées ne seraient qu'une promesse.
+
+**Minimisation : le cas de l'IA.** Pour classer un message comme insultant ou non, l'IA a besoin du **texte**, pas de savoir **qui** l'a écrit. On n'envoie donc **que le texte** : ni pseudonyme ni identifiant. Les documents qui prévoyaient « texte + pseudonyme » ont été corrigés. C'est un bon exemple à citer : *« on s'est demandé pour chaque donnée si le destinataire en avait vraiment besoin »*.
+
+**Anonymiser plutôt que supprimer.** Quand un joueur supprime son compte, on efface ce qui l'identifie (e-mail, mot de passe, pseudonyme), mais on garde ses **résultats** rattachés à un compte anonyme. Sinon, les parties et les rejeux des autres joueurs deviendraient incohérents (un joueur « disparu » au milieu d'une partie). Une donnée anonymisée n'est plus une donnée personnelle.
+
+**La validation des champs.** Le § 5 du registre liste, pour chaque champ saisi, la **normalisation** (ex. : e-mail en minuscules), les **règles** et le **code d'erreur**. Deux points à savoir expliquer :
+- **Le client valide pour le confort, le serveur pour la sécurité.** On peut contourner le JavaScript, mais pas l'API.
+- **La limite de 72 octets du mot de passe** : l'algorithme par défaut de `password_hash` (bcrypt) **ignore** tout ce qui dépasse 72 octets. Deux mots de passe identiques sur leurs 72 premiers octets seraient donc acceptés l'un pour l'autre. On refuse ces mots de passe au lieu de les accepter en silence.
+
+Les règles utilisées (`required`, `min_length`, `pattern`, `in`, `uuid`…) sont **génériques** : ce seront les 9 règles du composant de validation de nyx-php (S1-06). Aucune ne parle du jeu, ce qui respecte la règle d'or.
 ---
 
 ## 4. Architecture globale
@@ -482,7 +515,7 @@ n8n est un outil d'automatisation visuel (comme Zapier/Make) qu'on peut auto-hé
 - **Outil interne** : une interface de modération qui remplace « regarder la base à la main + tableur ». La note d'amélioration doit parler des effets humains : moins d'exposition des modérateurs aux messages pénibles (SST), accessibilité de l'outil.
 
 ### 5.21 Brique d'IA
-**Besoin réel** : modérer le chat (insultes, harcèlement) sans exposer un humain à chaque message. L'API PHP appelle l'API Claude (modèle léger, rapide et peu coûteux) avec **seulement** le texte et un pseudonyme (minimisation RGPD). On documente : que se passe-t-il si l'IA ne répond pas en 5 s ? (→ le message passe en file de modération humaine), le coût par message, le volume. **La clé d'API reste côté serveur**, jamais dans le JS.
+**Besoin réel** : modérer le chat (insultes, harcèlement) sans exposer un humain à chaque message. L'API PHP appelle l'API Claude (modèle léger, rapide et peu coûteux) avec **seulement** le texte du message, sans pseudonyme ni identifiant (minimisation RGPD : l’IA n’a pas besoin de savoir qui a écrit pour classer). On documente : que se passe-t-il si l'IA ne répond pas en 5 s ? (→ le message passe en file de modération humaine), le coût par message, le volume. **La clé d'API reste côté serveur**, jamais dans le JS.
 
 ### 5.22 RGPD
 Registre des traitements (quelle donnée, pourquoi, combien de temps, qui la reçoit), minimisation (aucun e-mail vers l'IA ou n8n), information des joueurs, **export** de ses données et **suppression** de son compte (l'historique des parties est anonymisé pour rester cohérent).

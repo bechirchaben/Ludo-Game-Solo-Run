@@ -12,6 +12,7 @@
 | 21/12/2026 | 3 — Fiche studio et jeu (S0-02), validation (S0-01) | §3 : ajout de §3.2 « La fiche studio et jeu (jalon J1) » |
 | 21/12/2026 | 3 (suite) — Parcours (S0-04) | §3 : ajout de §3.3 « Les parcours et les diagrammes de séquence » |
 | 21/12/2026 | 3 (suite) — Machines à états (S0-05) | §3 : ajout de §3.4 « Les machines à états » |
+| 21/12/2026 | 3 (suite) — User stories (S0-06) | §3 : ajout de §3.5 « Les user stories » |
 
 ## Sommaire
 
@@ -223,6 +224,30 @@ Les règles d'origine contiennent **18 ambiguïtés** (ex. : « adjacent », c'e
 **Notion clé : un événement par transition.** Chaque transition qui change la partie produit un **événement** (`dice_rolled`, `piece_moved`, `night_started`…) enregistré avec ses aléas. C'est l'historique dont le rejeu a besoin, et ce sera la base de la table des coups au ticket S0-08.
 
 **Le cas de `end`.** C'est l'état qui fait le plus de travail : compter les tours automatiques (et exclure au 3e), détecter la fin de partie, gérer le tour bonus de *Sprint Double*, passer au joueur suivant, clore le tour de table (limite des 40 tours, bascule jour / nuit). L'ordre de ces étapes est fixé dans le document, car le changer change le résultat.
+
+### 3.5 Les user stories
+
+> Document : [docs/conception/user-stories.md](docs/conception/user-stories.md) (ticket S0-06).
+
+**C'est quoi, une user story ?** Un besoin écrit **du point de vue de l'utilisateur**, en une phrase : « **En tant que** joueur, **je veux** rejoindre une partie par code **afin de** jouer avec un ami ». Les trois parties ont chacune un rôle :
+- *en tant que* : **qui** en profite (joueur, hôte, modérateur, responsable studio) ;
+- *je veux* : **quoi**, sans dire comment c'est codé ;
+- *afin de* : **pourquoi**. C'est la partie qui permet de prioriser : une story sans vrai « afin de » est souvent inutile.
+
+**Les critères d'acceptation (Given / When / Then).** Une story seule est floue : *quand est-elle « finie » ?* Les critères répondent, au format **Étant donné** (le contexte) / **quand** (l'action) / **alors** (le résultat observable). Exemple : *étant donné un code inconnu, quand je le saisis, alors l'erreur 404 s'affiche sous le champ*. Ce format se traduit presque mot à mot en test automatisé : préparer le contexte, exécuter l'action, vérifier le résultat. C'est pour ça que le sujet le demande.
+
+**MoSCoW, et pourquoi 22 *Must* sur 24.** Les priorités des stories reprennent celles des tickets. Presque tout est *Must* parce que le sujet est exigeant sur le **tronc commun** : comptes, salon, synchronisation, partie, chat, modération, RGPD, rejeu. Les seules marges de manœuvre sont les mécaniques propres au jeu : cartes et capacités (*Should*), Tour Nocturne (*Could*). C'est cohérent avec la règle de coupe : en cas de retard, on coupe d'abord la nuit, puis les cartes, jamais le tronc commun.
+
+**La traçabilité, vérifiée par un script.** Chaque story cite le ticket qui la réalise. Un petit script a vérifié trois choses :
+1. chaque ticket cité existe, avec le bon numéro GitHub ;
+2. chaque story *Must* est réalisée par au moins un ticket *Must* ;
+3. les tickets *Must* sans story sont seulement des tickets **techniques** (base, framework SASS, mini-application, releases, optimisation SQL).
+
+Le script a trouvé un oubli : le ticket des transactions de jeu (S2-08) n'était rattaché à aucune story. Il a été relié à US-10 et US-11. Deux stories ont aussi été ajoutées (US-23, US-24), car le classement général et les passifs des personnages n'avaient pas de story. **À l'oral** : « chaque exigence est reliée à un parcours, une story, un ticket et un test, et c'est vérifié automatiquement ».
+
+**L'accessibilité est dans les critères, pas à part.** Beaucoup de critères parlent de clavier, de focus, d'annonces au lecteur d'écran ou d'information « pas seulement par la couleur ». Ainsi, une story n'est pas finie tant qu'elle n'est pas accessible : c'est ce que veut dire « accessibilité dès la conception ».
+
+**La sécurité aussi.** Le hash jamais renvoyé, le message d'erreur de connexion qui ne dit pas *quel* champ est faux (pour ne pas aider à deviner les comptes), le jeton révoqué à la déconnexion, le message de chat échappé (contre le XSS) : tous ces critères deviendront des tests de sécurité.
 ---
 
 ## 4. Architecture globale

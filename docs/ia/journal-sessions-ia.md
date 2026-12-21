@@ -82,3 +82,9 @@
 - Vérification : 4 diagrammes `stateDiagram-v2` validés par l'analyseur Mermaid.
 - Correction : la description du ticket mentionnait encore une phase « action après » supprimée par les règles v1 ; elle a été alignée.
 - Analyse critique : l'IA a ajouté une règle absente des règles v1, l'annulation d'une salle inactive depuis 30 min. Elle est notée dans decisions.md « à confirmer ». Les codes d'erreur proposés devront être repris dans l'OpenAPI (S0-11).
+
+**Suite de la session 3 — User stories (S0-06)** :
+- Prompt : « Fusionne la PR #88 et passe au ticket #6. »
+- Résultat : 24 user stories avec critères Given/When/Then, priorités alignées sur le backlog, traçabilité vers les tickets.
+- Vérification : un script a contrôlé l'existence et le numéro de chaque ticket cité, la couverture des *Must* et le nombre de critères par story. Il a détecté un ticket *Must* (S2-08) rattaché à aucune story, corrigé avant la PR.
+- Analyse critique : les règles de validation du compte (pseudonyme 3-20 caractères, mot de passe d'au moins 12) et l'absence de « mot de passe oublié » sont des choix de l'IA, notés dans decisions.md ; à confirmer en même temps que le registre RGPD (S0-09).

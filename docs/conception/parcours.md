@@ -220,7 +220,7 @@ sequenceDiagram
 
 ## 6. User stories référencées
 
-Liste des identifiants utilisés ci-dessus. La rédaction complète (« En tant que… je veux… afin de… » et critères Given/When/Then) est l'objet du ticket S0-06 (`docs/conception/user-stories.md`), qui **reprend ces identifiants**.
+Liste des identifiants utilisés ci-dessus (US-23 et US-24 ajoutées par S0-06). La rédaction complète (« En tant que… je veux… afin de… » et critères Given/When/Then) est l'objet du ticket S0-06 (`docs/conception/user-stories.md`), qui **reprend ces identifiants**.
 
 | ID | Profil | Résumé | Priorité |
 |---|---|---|---|
@@ -246,6 +246,8 @@ Liste des identifiants utilisés ci-dessus. La rédaction complète (« En tant 
 | US-20 | Responsable studio | Recevoir un récapitulatif hebdomadaire des parties | Must |
 | US-21 | Joueur | Exporter ou supprimer ses données personnelles | Must |
 | US-22 | Joueur | Vivre le Tour Nocturne | Could |
+| US-23 | Joueur | Consulter le classement général | Must |
+| US-24 | Joueur | Profiter des passifs de ses personnages | Must |
 
 ## 7. Traçabilité
 

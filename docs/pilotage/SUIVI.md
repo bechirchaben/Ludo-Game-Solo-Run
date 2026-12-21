@@ -15,8 +15,8 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-05** (#5) : fusionner la PR `docs/5-machines-a-etats`.
-3. **S0-06** (#6) : user stories (reprendre les identifiants US-01 à US-22 de parcours.md).
+2. **S0-06** (#6) : fusionner la PR `docs/6-user-stories`.
+3. **S0-07** (#7) : analyse des risques.
 4. **S0-08** (#8) : machines à états partie + tour (le tour est déjà décrit au § 4.1 des règles v1 : le passer en Mermaid).
 5. Puis S0-08 (données) → S0-11 (OpenAPI) → architecture et ADR → charte et maquettes.
 
@@ -36,6 +36,9 @@
 - PR #87 fusionnée (#4 terminé).
 - [machines-a-etats.md](../conception/machines-a-etats.md) (S0-05) : machines de la partie, du tour, du joueur et du cycle jour / nuit ; tableaux de transitions (source, événement, déclencheur, garde, cible, effets) ; 17 transitions illégales avec codes d'erreur ; événements enregistrés pour le rejeu. Diagrammes vérifiés avec l'analyseur Mermaid.
 - Ticket #5 aligné sur les règles v1 (plus de phase « action après »).
+
+- PR #88 fusionnée (#5 terminé).
+- [user-stories.md](../conception/user-stories.md) (S0-06) : 24 stories (22 Must, 1 Should, 1 Could), 2 à 4 critères Given/When/Then chacune, tickets liés ; couverture vérifiée par script (S2-08 rattaché, US-23 et US-24 ajoutées).
 
 **Blocage** : le projet n°3 est **privé** ; le rendre visible avant d'envoyer le lien aux enseignants.
 

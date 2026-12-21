@@ -284,7 +284,7 @@
       "verif": ["Cas GAME-CARD-01 à 04"], "deps": ["S2-08"], "skills": ["security-and-hardening"] },
     { "id": "S3-04", "sprint": 3, "part": "B4", "area": "api", "type": "feature", "priority": "Must", "size": "M",
       "title": "Minuteur de tour, action automatique et gestion de la déconnexion",
-      "desc": "Échéance du tour stockée en BDD ; à expiration (vérifiée à chaque requête de synchro + commande CLI planifiable), action automatique déterministe. Délai de reconnexion, exclusion après 3 tours automatiques, abandon.",
+      "desc": "Échéance du tour stockée en BDD ; à expiration (vérifiée à chaque requête de synchro + commande CLI planifiable), action automatique déterministe. Exclusion après 3 tours automatiques consécutifs (pas de délai de reconnexion séparé : règles v1 § 9.1), abandon.",
       "ac": ["Minuteur identique chez tous les joueurs (référence serveur)", "Action auto journalisée comme telle", "Partie qui continue après exclusion"],
       "verif": ["Cas GAME-TIME-01 à 03"], "deps": ["S2-08"], "skills": [] },
     { "id": "S3-05", "sprint": 3, "part": "B4", "area": "web", "type": "feature", "priority": "Must", "size": "S",

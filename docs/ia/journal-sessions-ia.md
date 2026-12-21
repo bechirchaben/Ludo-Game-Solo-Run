@@ -100,3 +100,10 @@
 - Résultat : MCD et MLD en Mermaid (13 tables), justification de la 3FN, preuve que le rejeu n'utilise que ces tables, dictionnaire de chaque colonne.
 - Vérification : diagrammes validés par l'analyseur Mermaid ; un script a comparé table par table et colonne par colonne le MLD et le dictionnaire, et vérifié les totaux des paquets (30 et 12).
 - Analyse critique : le choix « instantané JSON + historique » a été fait par l'IA sans question dédiée. Il est structurant (moteur de règles, synchronisation, rejeu) et sera argumenté dans un ADR, avec l'alternative d'un état entièrement relationnel.
+
+**Suite de la session 3 — Registre RGPD (S0-09)** :
+- Prompt : « Fusionne la PR #91 et passe au ticket #9. »
+- Résultat : registre de 7 traitements avec durées chiffrées, tableau de ce qui sort de l'API, droits des personnes, règles de validation de chaque champ.
+- Vérification : noms des variables de purge de n8n vérifiés dans la documentation officielle (ctx7) ; un script a contrôlé que chaque colonne 🔒 du dictionnaire figure dans le registre.
+- Correction : en appliquant la minimisation, l'IA a relevé que l'envoi du pseudonyme à l'API Claude était inutile ; quatre documents et le ticket #63 ont été alignés sur « texte seul ».
+- Analyse critique : les conditions de conservation et de transfert d'Anthropic n'ont pas été affirmées de mémoire. Elles sont à vérifier et citer lors de l'intégration (S3-13).

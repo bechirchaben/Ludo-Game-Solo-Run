@@ -26,11 +26,11 @@
 | `id` | `bigint` | PK | identité | — |
 | `email` 🔒 | `varchar(254)` | UNIQUE (sur `lower(email)`), `CHECK (email = lower(email))` | — | Format e-mail, stocké en minuscules. **NULL** après anonymisation. Jamais renvoyé aux autres joueurs, jamais transmis à n8n ni à l'IA |
 | `nickname` 🔒 | `varchar(20)` | NOT NULL, UNIQUE | — | 3 à 20 caractères `[A-Za-z0-9_-]` (US-01). Remplacé par `supprime-<id>` à l'anonymisation |
-| `password_hash` 🔒 | `varchar(255)` | — | — | Résultat de `password_hash()` ; mot de passe saisi d'au moins 12 caractères. **NULL** après anonymisation. Jamais renvoyé par l'API |
+| `password_hash` 🔒 | `varchar(255)` | — | — | Résultat de `password_hash()` ; mot de passe saisi de 12 à 64 caractères et 72 octets au plus (registre RGPD § 5). **NULL** après anonymisation. Jamais renvoyé par l'API |
 | `avatar_id` | `smallint` | NOT NULL, FK → `avatars.id` | 1 | Doit exister dans la liste |
 | `role` | `varchar(10)` | NOT NULL, `CHECK (role IN ('player','moderator','admin'))` | `'player'` | Modifiable uniquement par un administrateur |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | — |
-| `last_seen_at` | `timestamptz` | — | — | Mis à jour à chaque requête authentifiée (au plus 1 fois par minute) ; sert à l'indicateur « en ligne » |
+| `last_seen_at` 🔒 | `timestamptz` | — | — | Mis à jour à chaque requête authentifiée (au plus 1 fois par minute) ; sert à l'indicateur « en ligne » |
 | `deleted_at` | `timestamptz` | `CHECK ((deleted_at IS NULL) = (email IS NOT NULL AND password_hash IS NOT NULL))` | — | Renseigné lors de la suppression du compte (US-21) |
 
 ## auth_tokens — sessions de connexion
@@ -80,7 +80,7 @@
 
 | Colonne | Type | Contraintes | Défaut | Validation / remarque |
 |---|---|---|---|---|
-| `game_id` | `bigint` | PK, FK → `games.id` ON DELETE CASCADE | — | Ligne créée au lancement de la partie |
+| `game_id` | `bigint` | PK, FK → `games.id` ON DELETE CASCADE | — | Ligne créée au lancement de la partie, **supprimée à la fin** (`finished` ou `cancelled`) : seul `moves` reste |
 | `state` | `jsonb` | NOT NULL, `CHECK (jsonb_typeof(state) = 'object')` | — | Structure : [modele-de-donnees.md](modele-de-donnees.md) § 6. Contient les mains : **jamais renvoyé tel quel** |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | — |
 

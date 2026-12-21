@@ -13,3 +13,4 @@
 | 18/12/2026 | Contenu du jeu : **cœur solide + nuit légère** (nuit en priorité Could) | Garder l'identité du jeu sans risquer de ne pas finir en solo | Adopté (S0-03) |
 | 18/12/2026 | Minuteur de **30 s** par décision ; pièges **visibles** | Rythme de partie ; aperçu client exact sans information cachée | Adopté (S0-03) |
 | 21/12/2026 | **Angle A** (stratégie au tour par tour) déclaré ; public : groupes d'amis à distance, 10 ans et plus ; parties de 20 à 30 min | Le Ludo se joue chacun son tour à 3-4 ; l'angle B exige 6 joueurs et des manches simultanées | Adopté (S0-02), non modifiable après J3 |
+| 21/12/2026 | Une salle d'attente sans événement pendant **30 min** est annulée (`cancelled`) par une commande planifiée | Éviter les salles fantômes dans le salon | Adopté (S0-05), à confirmer |

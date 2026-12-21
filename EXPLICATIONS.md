@@ -11,6 +11,7 @@
 | 18/12/2026 | 2 — Règles v1 (S0-03) | §3 : ajout de §3.1 « Les règles v1 : décisions et raisonnement » |
 | 21/12/2026 | 3 — Fiche studio et jeu (S0-02), validation (S0-01) | §3 : ajout de §3.2 « La fiche studio et jeu (jalon J1) » |
 | 21/12/2026 | 3 (suite) — Parcours (S0-04) | §3 : ajout de §3.3 « Les parcours et les diagrammes de séquence » |
+| 21/12/2026 | 3 (suite) — Machines à états (S0-05) | §3 : ajout de §3.4 « Les machines à états » |
 
 ## Sommaire
 
@@ -192,6 +193,36 @@ Les règles d'origine contiennent **18 ambiguïtés** (ex. : « adjacent », c'e
 **Le lien avec les user stories.** Chaque séquence renvoie à des identifiants `US-xx`. La liste (§ 6 du document) fixe déjà les 22 identifiants et leur priorité MoSCoW. Le ticket S0-06 les rédigera en entier, avec leurs critères d'acceptation, **sans changer les numéros**. C'est ce qui permet la traçabilité *exigence → parcours → story → ticket → test*.
 
 **Les écrans.** Le parcours global fait apparaître 7 écrans (E1 à E7). Ils serviront de liste de départ aux maquettes (S0-19), qui doivent en compter au moins 6.
+
+### 3.4 Les machines à états
+
+> Document : [docs/conception/machines-a-etats.md](docs/conception/machines-a-etats.md) (ticket S0-05).
+
+**C'est quoi, une machine à états ?** Un objet qui est toujours dans **un seul état** à la fois, et qui ne change d'état que par des **transitions** autorisées. Une transition, c'est : *état source + événement + garde → état cible (+ effets)*. Exemple : depuis `move`, l'événement `move` (le joueur choisit un pion), avec la garde « le coup est dans la liste des coups légaux », mène à `resolve`.
+
+**Pourquoi c'est central dans un jeu au tour par tour.** Le serveur reçoit des requêtes de n'importe qui, n'importe quand, y compris de clients modifiés. La machine à états répond à une seule question : *cette requête est-elle permise maintenant ?* Si aucune transition ne correspond, la requête est refusée avec un code précis (§ 6 du document). C'est ce qui rend le serveur **arbitre**.
+
+**Quatre machines, imbriquées :**
+
+| Machine | États | Ce qu'elle contrôle |
+|---|---|---|
+| Partie | `waiting`, `ready`, `in_progress`, `finished`, `cancelled` | La vie de la salle, du salon jusqu'au rejeu |
+| Tour | `start`, `draw`, `action`, `rolling`, `move`, `resolve`, `bonus_roll`, `end` | Ce que le joueur actif a le droit de faire |
+| Joueur | `active`, `excluded`, `abandoned` | Qui participe encore |
+| Jour / nuit | `day`, `night` (sous-états de `in_progress`) | Le paquet de pioche et les pièges nocturnes |
+
+**Notion clé : états stables et transitoires.** Seuls 3 états attendent une décision humaine : `action`, `move` et `bonus_roll`. Ce sont les seuls **enregistrés en base**, chacun avec une échéance de 30 s. Les autres (`start`, `draw`, `rolling`, `resolve`, `end`) sont traversés par le serveur **dans la même transaction**. Exemple : le joueur clique sur « Lancer » en `action`. Dans la même requête, le serveur passe par `rolling` (tirage, calcul des coups), puis s'arrête en `move`. Avantage : la base ne contient jamais un état « à moitié fait ».
+
+**Notion clé : les trois déclencheurs.** Chaque transition a un déclencheur explicite : 👤 un **joueur** (requête), ⏱ le **minuteur** (échéance dépassée) ou ⚙ le **serveur** (enchaînement automatique). Ça répond à la vérification du ticket et rend le comportement prévisible.
+
+**Notion clé : les transitions illégales deviennent des tests.** Le § 6 liste 17 situations interdites (jouer hors de son tour, deuxième carte, déplacer avant de lancer…), chacune avec son code HTTP et son code d'erreur. Le choix des codes :
+- **403** : *tu n'as pas le droit* (pas ton tour, pas l'hôte, exclu) ;
+- **409** : *conflit avec l'état actuel* (mauvaise phase, version périmée, salle pleine) ;
+- **422** : *requête bien formée, mais contraire aux règles* (carte absente, cible invalide, coup illégal).
+
+**Notion clé : un événement par transition.** Chaque transition qui change la partie produit un **événement** (`dice_rolled`, `piece_moved`, `night_started`…) enregistré avec ses aléas. C'est l'historique dont le rejeu a besoin, et ce sera la base de la table des coups au ticket S0-08.
+
+**Le cas de `end`.** C'est l'état qui fait le plus de travail : compter les tours automatiques (et exclure au 3e), détecter la fin de partie, gérer le tour bonus de *Sprint Double*, passer au joueur suivant, clore le tour de table (limite des 40 tours, bascule jour / nuit). L'ordre de ces étapes est fixé dans le document, car le changer change le résultat.
 ---
 
 ## 4. Architecture globale

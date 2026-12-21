@@ -20,8 +20,8 @@
 | A2 ≥ 5 ADR (vDOM, synchro, auth, DI, SASS, no code) | docs/adr/ | S0-16 | ☐ |
 | A2 Blocs réutilisables + ajout sans refonte | docs/conception/README.md | S0-21 | ☐ |
 | A2 Arborescence framework / jeu | README.md | — | ☑ |
-| A3 MCD + MLD 3FN ≥ 8 tables | docs/donnees/ | S0-08 | ☐ |
-| A3 Dictionnaire des données | docs/donnees/dictionnaire.md | S0-08 | ☐ |
+| A3 MCD + MLD 3FN ≥ 8 tables | docs/donnees/modele-de-donnees.md | S0-08 | ☑ |
+| A3 Dictionnaire des données | docs/donnees/dictionnaire.md | S0-08 | ☑ |
 | A3 Registre RGPD + validation des champs | docs/donnees/registre-rgpd.md | S0-09 | ☐ |
 | A3 Stratégie de concurrence | docs/donnees/concurrence.md | S0-10 | ☐ |
 | A3 OpenAPI 3 ≥ 15 endpoints, erreur unique, codes HTTP | docs/api/openapi.yaml | S0-11 | ☐ |

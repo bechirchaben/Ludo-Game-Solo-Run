@@ -14,6 +14,7 @@
 | 21/12/2026 | 3 (suite) — Machines à états (S0-05) | §3 : ajout de §3.4 « Les machines à états » |
 | 21/12/2026 | 3 (suite) — User stories (S0-06) | §3 : ajout de §3.5 « Les user stories » |
 | 21/12/2026 | 3 (suite) — Risques (S0-07) | §3 : ajout de §3.6 « L'analyse des risques » |
+| 21/12/2026 | 3 (suite) — Modèle de données (S0-08) | §3 : ajout de §3.7 « Le modèle de données » |
 
 ## Sommaire
 
@@ -280,6 +281,41 @@ Sans la seconde, la parade n'est qu'une promesse. C'est pourquoi chaque ligne du
 **Un risque « humain » : R20.** « Ne pas savoir expliquer son code » est un vrai risque quand on code avec une IA, et le jury le sait. Sa parade est ce fichier même, avec le journal des sessions d'IA et la relecture ligne par ligne du Sprint 5. C'est un bon point à assumer à l'oral : *« j'ai identifié ce risque dès la conception et voici comment je l'ai traité »*.
 
 **Plan B pour le choix du jeu (R18).** Si l'équipe pédagogique refuse Ludo: Realm of Shadows, la règle d'or nous protège : les trois frameworks ne connaissent pas le jeu. Seuls les règles, le moteur de règles et le thème de `apps/ludo/` changeraient.
+
+### 3.7 Le modèle de données
+
+> Documents : [docs/donnees/modele-de-donnees.md](docs/donnees/modele-de-donnees.md) (MCD, MLD, 3FN, rejeu) et [docs/donnees/dictionnaire.md](docs/donnees/dictionnaire.md) (chaque colonne). Ticket S0-08.
+
+**MCD, MLD, dictionnaire : trois niveaux de détail.**
+
+| Niveau | Question | Exemple |
+|---|---|---|
+| **MCD** (modèle conceptuel) | *Quelles « choses » le système manipule-t-il, et comment sont-elles liées ?* | Un JOUEUR **participe** à plusieurs PARTIES ; une PARTIE **réunit** 3 ou 4 joueurs |
+| **MLD** (modèle logique) | *Quelles tables, quelles clés ?* | L'association « participe » devient la table `game_players`, de clé (`game_id`, `user_id`) |
+| **Dictionnaire** | *Pour chaque colonne : quel type, quelles contraintes, quelle valeur par défaut, quelle validation ?* | `nickname` : `varchar(20)`, unique, 3 à 20 caractères `[A-Za-z0-9_-]` |
+
+**Lire les cardinalités Mermaid** : `||--o{` se lit « un … pour zéro ou plusieurs … ». Exemple : `users ||--o{ auth_tokens` signifie qu'un utilisateur a zéro ou plusieurs jetons, et qu'un jeton appartient à exactement un utilisateur. `|{` veut dire « un ou plusieurs », `o|` « zéro ou un ».
+
+**Le choix le plus important : historique + instantané.**
+- La table `moves` enregistre **chaque événement** de la partie, avec ses aléas. C'est la **source de vérité** : on peut tout reconstruire à partir d'elle. C'est le principe de l'*event sourcing* (§ 5.19).
+- La table `game_states` garde l'**état courant** sous forme d'un document JSON, réécrit à chaque coup. C'est un **cache** : il évite de rejouer toute la partie à chaque interrogation (toutes les 1-2 s, pour chaque joueur).
+- **Argument pour le jury** : le moteur de règles devient une simple fonction `(état, action) → (nouvel état, événements)`, facile à tester. Et le rejeu se prouve : rejouer `moves` doit redonner exactement le dernier `game_states`.
+
+**La 3FN, expliquée simplement.** Une base est en 3e forme normale quand **chaque information est stockée à un seul endroit**. Trois règles :
+1. **une valeur par case** (pas de liste « joueur1, joueur2, joueur3 » dans une colonne) ;
+2. dans une table à clé double, chaque colonne dépend **des deux** parties de la clé (la couleur dépend du couple partie-joueur, pas du joueur seul) ;
+3. une colonne ne dépend pas d'une **autre colonne** que la clé (on stocke `avatar_id`, pas le libellé de l'avatar, qui vit dans `avatars`).
+
+Le document liste aussi les **écarts assumés** (les colonnes JSON, les résultats figés en fin de partie) avec leur justification. Un jury apprécie qu'on connaisse la règle **et** qu'on sache pourquoi on s'en écarte.
+
+**Pas de donnée calculable stockée.** Pas de colonne « gagnant » (c'est le rang 1), pas de « nombre de victoires » dans `users` (c'est une vue SQL avec `RANK() OVER`), pas de « nombre de signalements » (c'est un `COUNT`). Sinon, deux endroits peuvent finir par se contredire.
+
+**Contraintes SQL = dernier filet.** L'API valide tout avant d'écrire. Mais si elle a un bug, la base refuse quand même les incohérences : `CHECK`, `UNIQUE`, clés étrangères. Exemples : `CHECK ((visibility = 'private') = (code IS NOT NULL))` garantit qu'une partie a un code **si et seulement si** elle est privée ; la clé primaire (`message_id`, `reporter_id`) empêche un joueur de signaler deux fois le même message.
+
+**Sécurité et RGPD dans le modèle.**
+- Le **jeton** n'est jamais stocké en clair, seulement son empreinte SHA-256. Même avec une copie de la base, on ne peut pas se connecter à la place d'un joueur.
+- Un compte supprimé est **anonymisé** (e-mail et mot de passe effacés, pseudonyme remplacé) plutôt que supprimé, pour que les rejeux des autres joueurs restent cohérents. Les colonnes personnelles sont marquées 🔒 : elles alimenteront le registre RGPD (S0-09).
+- Les **codes de partie** évitent `0`, `O`, `1` et `I`, des caractères faciles à confondre en les lisant ou en les dictant.
 ---
 
 ## 4. Architecture globale

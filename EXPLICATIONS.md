@@ -17,6 +17,7 @@
 | 21/12/2026 | 3 (suite) — Modèle de données (S0-08) | §3 : ajout de §3.7 « Le modèle de données » |
 | 21/12/2026 | 3 (suite) — RGPD et validation (S0-09) | §3 : ajout de §3.8 « Le registre RGPD et la validation des champs » ; §5.21 : l'IA ne reçoit que le texte |
 | 21/12/2026 | 3 (suite) — Concurrence (S0-10) | §5.7 réécrit : « Transactions et concurrence » détaillé |
+| 21/12/2026 | 3 (suite) — Contrat d'API (S0-11) | §3 : ajout de §3.9 « Le contrat d'API (OpenAPI) » ; §5.16 complété (ETag pour le salon et le chat) ; §9 : questions 11 et 12 |
 
 ## Sommaire
 
@@ -350,6 +351,83 @@ Pas besoin de **consentement** ici : il est réservé aux traitements non néces
 - **La limite de 72 octets du mot de passe** : l'algorithme par défaut de `password_hash` (bcrypt) **ignore** tout ce qui dépasse 72 octets. Deux mots de passe identiques sur leurs 72 premiers octets seraient donc acceptés l'un pour l'autre. On refuse ces mots de passe au lieu de les accepter en silence.
 
 Les règles utilisées (`required`, `min_length`, `pattern`, `in`, `uuid`…) sont **génériques** : ce seront les 9 règles du composant de validation de nyx-php (S1-06). Aucune ne parle du jeu, ce qui respecte la règle d'or.
+
+### 3.9 Le contrat d'API (OpenAPI)
+
+> Documents : [docs/api/openapi.yaml](docs/api/openapi.yaml) (contrat machine) et [docs/api/contrat-api.md](docs/api/contrat-api.md) (conventions, codes HTTP, erreurs) — ticket S0-11.
+
+**C'est quoi, OpenAPI ?** Un format standard (YAML ou JSON) qui décrit **toute** une API :
+- chaque adresse, avec sa méthode (`GET`, `POST`…) ;
+- les paramètres attendus ;
+- le **schéma** du corps envoyé et du corps reçu (types, champs obligatoires, valeurs permises) ;
+- chaque réponse possible, avec son code HTTP.
+
+Des outils lisent ce fichier : l'éditeur Swagger l'affiche sous forme de documentation cliquable, et un validateur vérifie qu'il est correct.
+
+On l'écrit **avant** le code : c'est le principe « contrat d'abord ». Le front et le back s'appuient sur le même contrat, et ce contrat sert de référence pour les tests.
+
+**Comment le fichier est organisé :**
+- `paths` : les 31 opérations ;
+- `webhooks` : les 3 événements envoyés à n8n (nouveauté d'OpenAPI 3.1, qui sait décrire les appels **sortants**) ;
+- `components` : les pièces réutilisées :
+  - `schemas` : les objets (`Error`, `GameView`, `Message`…) ;
+  - `responses` : les réponses d'erreur toutes faites (`Conflict`, `RateLimited`…) ;
+  - `parameters` : `gameId`, `Idempotency-Key`… ;
+  - `securitySchemes` : le jeton du joueur et la clé d'administration.
+
+Le mot-clé `$ref` pointe vers une pièce. Exemple : `$ref: '#/components/schemas/Error'`. C'est ce qui garantit un **format d'erreur unique** : toutes les réponses 4xx et 5xx pointent vers le même schéma `Error` (vérifié par script).
+
+**Une seule adresse pour toutes les actions de jeu.** `POST /api/games/{id}/actions` reçoit un corps dont le champ `type` vaut `play_card`, `use_ability`, `roll` ou `move`.
+- **En OpenAPI**, c'est un `oneOf` avec un `discriminator` : le champ `type` dit quelle variante du schéma s'applique.
+- **Pourquoi une seule adresse ?** Toutes les actions suivent le même chemin : verrou, idempotence, version, moteur de règles, journal. Une seule entrée garantit qu'aucune n'oublie une étape (concurrence.md).
+- **Et la pioche ?** Le ticket la listait comme action. Mais depuis les règles v1, elle est automatique au début du tour. Elle n'a donc pas d'adresse.
+
+**Les commandes en `POST` sur des sous-chemins** (`/join`, `/start`, `/leave`…). Le style REST « pur » dirait plutôt `PATCH /games/42 {"status": "in_progress"}`. Mais une partie est une **machine à états** : « lancer » a des gardes (être l'hôte, 3 joueurs prêts) et des effets (mélange, distribution). `POST /start` correspond **une à une** à la transition P5. C'est plus lisible, et chaque refus a un code précis. Le reste reste REST (noms au pluriel, `GET` pour lire, `PATCH` pour modifier partiellement le profil).
+
+**Le choix du code HTTP, la partie à savoir défendre.** Pour une action refusée, trois codes reviennent, et chacun dit au client **quoi faire** :
+
+| Code | Signification | Le client doit… | Exemple |
+|---|---|---|---|
+| **403** | Ce n'est pas à toi d'agir | ne rien faire | `NOT_YOUR_TURN` |
+| **409** | Ta requête contredit l'état **actuel** de la partie | **recharger** l'état | `STALE_VERSION`, `WRONG_PHASE` |
+| **422** | L'état est bon, mais ton **intention** est invalide | **choisir autre chose** | `ILLEGAL_MOVE`, `CARD_NOT_IN_HAND` |
+
+Autres codes à savoir justifier :
+- **400** : JSON illisible.
+- **401** : pas connecté.
+- **304** : rien de neuf ; c'est le cœur de la sobriété.
+- **415** : le corps n'est pas en JSON. Ce code bloque aussi les formulaires HTML envoyés depuis un autre site (CSRF).
+- **429** : trop de requêtes.
+- **503** : partie occupée, réessayer dans 1 s.
+
+Le tableau complet, avec une justification par code, est dans contrat-api.md § 4.
+
+**Le code d'erreur est stable, le message ne l'est pas.** `{"error": {"code": "STALE_VERSION", "message": "L'état de la partie a changé.", "details": {...}}}`.
+- Le client **programme** ses réactions sur `code`.
+- Il **affiche** `message`.
+- On peut donc reformuler un message sans rien casser.
+- Les 39 codes sont listés dans un catalogue, relié aux cas X1 à X18 des machines à états (vérifié par script : aucun code oublié dans un sens ou dans l'autre).
+
+**Projection par joueur.** `GameView` (la réponse de `/state` et de `/actions`) est calculée **pour celui qui demande** :
+- sa main, mais seulement le **nombre** de cartes des autres ;
+- jamais l'ordre des paquets.
+
+Le schéma le rend visible : seul `me.hand` contient des cartes, les autres joueurs n'ont qu'un `cardCount`. C'est la parade au risque R08 (triche en lisant les réponses dans l'onglet Réseau).
+
+**L'idempotence, version contrat.** Le client envoie un en-tête `Idempotency-Key` (UUID) créé **une fois par intention**. Il y a trois cas :
+- **même clé, même intention** : 200 avec l'état, sans rien rejouer ;
+- **même clé, intention différente** : 422 `IDEMPOTENCY_KEY_REUSED`. C'est un bogue du client, et il ne faut pas lui renvoyer le résultat d'une autre demande. Ce cas a été ajouté par ce ticket ;
+- **deux copies en même temps** : le verrou de la partie les met en file, et la seconde voit la clé de la première.
+
+**Décisions prises dans ce ticket (à valider)** :
+- **Une seule revanche par partie.** Une colonne `games.rematch_of` est ajoutée au modèle, sinon deux joueurs qui cliquent « Revanche » créeraient deux salles.
+- **Le chat ne change pas la version de la partie.** Sinon un message reçu pendant qu'on réfléchit rendrait notre coup « périmé ».
+- **Le rejeu est calculé par le serveur**, avec les mains toujours cachées.
+- **La suppression du compte ne redemande pas le mot de passe.** C'est le choix le plus simple ; il sera revu à l'audit de sécurité.
+- **Une limite de 10 tentatives de connexion par minute et par IP.**
+
+**Validation.** `npx @redocly/cli lint docs/api/openapi.yaml --config docs/api/redocly.yaml` donne « valide », sans aucun avertissement. Redocly applique les mêmes règles que l'éditeur Swagger, plus des bonnes pratiques : chaque opération a un `operationId`, au moins une réponse 4xx, et des exemples conformes au schéma.
+
 ---
 
 ## 4. Architecture globale
@@ -504,6 +582,7 @@ Vérifie au lancement que les props d'un composant ont le bon type : `{ name: T.
 Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation courte, longue, ou SSE.
 - **Choix proposé** : interrogation courte avec numéro de version : `GET /games/42/state?since=17`. Si rien n'a changé → **304** (réponse vide, quasi gratuite). Sinon → nouvel état.
 - **Adaptative** : toutes les 1 s quand il se passe des choses, 2-3 s en attente, **arrêt quand l'onglet est masqué** (API Page Visibility), reprise immédiate au retour. C'est explicitement demandé par la matière JS (« sobriété des échanges »).
+- **Salon et chat : `ETag`.** Ils n'ont pas de numéro de version. Le serveur calcule donc une **empreinte** du corps de la réponse (l'`ETag`). Le client la renvoie dans `If-None-Match` ; si elle n'a pas changé, la réponse est **304**, sans corps. Le chat n'incrémente **pas** la version de la partie : sinon un message rendrait le coup en préparation « périmé » (409).
 - **Pourquoi pas l'interrogation longue ?** Avec PHP-FPM, chaque connexion en attente bloque un processus PHP → peu de joueurs simultanés. **Pourquoi pas SSE ?** Même problème + tampon de nginx à configurer. On le justifiera dans l'ADR-002.
 
 ### 5.17 SASS : tokens, maps, propriétés personnalisées, mixins, fonctions, BEM, ITCSS
@@ -653,3 +732,5 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 8. Que se passe-t-il si l'API d'IA est en panne ?
 9. Comment un joueur aveugle joue-t-il à ton jeu ?
 10. Comment prouves-tu que ton framework ne connaît pas le jeu ?
+11. Pourquoi un 409 pour `STALE_VERSION` et un 422 pour `ILLEGAL_MOVE` ? (409 : l'état a changé, il faut le recharger ; 422 : l'état est juste, c'est le choix qui est mauvais.)
+12. Pourquoi une seule adresse pour toutes les actions de jeu ? (Elles passent toutes par le même chemin : verrou, idempotence, version, règles, journal ; une seule entrée évite qu'une action oublie une étape.)

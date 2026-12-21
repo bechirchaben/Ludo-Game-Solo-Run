@@ -59,6 +59,7 @@
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | Dernier événement ; sert à annuler les salles inactives depuis 30 min |
 | `started_at` | `timestamptz` | `CHECK (started_at IS NULL OR started_at >= created_at)` | — | — |
 | `finished_at` | `timestamptz` | `CHECK (finished_at IS NULL OR finished_at >= started_at)` | — | — |
+| `rematch_of` | `bigint` | FK → `games.id`, UNIQUE, `CHECK (rematch_of <> id)` | — | Partie terminée dont cette salle est la revanche ; **une seule revanche par partie** (409 `REMATCH_ALREADY_PROPOSED`, contrat d'API § 9). Ajoutée par S0-11 |
 
 ## game_players — participation à une partie
 

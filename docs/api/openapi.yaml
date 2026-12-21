@@ -1,0 +1,1947 @@
+openapi: 3.1.0
+info:
+  title: Ludo Realm of Shadows — API
+  version: 0.1.0
+  summary: Contrat de l'API JSON du jeu (ticket S0-11, partie A3 du sujet).
+  description: |
+    API JSON servie par `apps/ludo/api` (framework maison nyx-php) derrière nginx, sous le préfixe `/api`.
+
+    **À lire avec** [contrat-api.md](contrat-api.md), qui donne les conventions, le tableau des codes HTTP
+    et leur justification, ainsi que le catalogue des codes d'erreur.
+
+    Principes :
+    - **Toutes** les réponses sont en JSON (sauf 204 et 304, sans corps).
+    - **Un seul format d'erreur** (`Error`), réutilisé par toutes les opérations.
+    - Le **serveur fait autorité** : le client calcule l'aperçu des coups, mais chaque intention est revérifiée
+      par le moteur de règles (machines à états, transitions illégales X1 à X18).
+    - **Jamais renvoyés** : la main d'un autre joueur, l'ordre des paquets, un hash de mot de passe, un jeton
+      (sauf le jeton de session, une seule fois, à son propriétaire), l'e-mail d'un autre joueur.
+    - Noms des champs JSON en `camelCase` ; valeurs d'énumération du domaine en `snake_case` minuscule
+      (identiques à la base) ; codes d'erreur en `UPPER_SNAKE_CASE`.
+  contact:
+    name: Studio Nyx
+  license:
+    name: Projet pédagogique, tous droits réservés
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:8080
+    description: Environnement local (Docker Compose, nginx)
+tags:
+  - name: Comptes
+    description: Inscription, connexion, session (US-01, US-02 ; S2-02)
+  - name: Profil
+    description: Profil, statistiques, données personnelles (US-03, US-21 ; S2-03, S3-14)
+  - name: Salon
+    description: Parties ouvertes, création, rejoindre (US-04 à US-06 ; S2-04)
+  - name: Salle d'attente
+    description: Prêt, lancement, départ (US-07, US-08 ; S2-05)
+  - name: Partie
+    description: État versionné et actions de jeu (US-09 à US-14 ; S2-06, S2-08, S3-01 à S3-04, S3-08)
+  - name: Chat
+    description: Messages et signalements (US-15, US-16 ; S3-05)
+  - name: Après-partie
+    description: Historique, classement, rejeu, revanche (US-17, US-18, US-23 ; S3-06, S3-07)
+  - name: Administration
+    description: Routes réservées à n8n, protégées par une clé dédiée (US-19, US-20 ; S2-12, S3-10 à S3-12)
+  - name: Technique
+    description: Supervision (Docker healthcheck)
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ───────────────────────── Comptes ─────────────────────────
+  /api/auth/register:
+    post:
+      tags: [Comptes]
+      operationId: register
+      summary: Créer un compte (et ouvrir une session)
+      description: |
+        Crée le compte puis ouvre directement une session : le joueur n'a pas à se reconnecter.
+        Règles de validation : registre RGPD § 5. Émet le webhook `user.registered` après le COMMIT.
+        Débit limité par adresse IP (`RATE_LIMIT_AUTH_PER_MINUTE`).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Compte créé, session ouverte.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/ValueTaken' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/auth/login:
+    post:
+      tags: [Comptes]
+      operationId: login
+      summary: Se connecter
+      description: |
+        En cas d'échec, la réponse est **la même** que l'e-mail existe ou non (`INVALID_CREDENTIALS`),
+        pour ne pas révéler quels comptes existent. Débit limité par adresse IP (force brute).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Session ouverte.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Identifiants invalides (message unique, sans dire quel champ est faux).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: { code: INVALID_CREDENTIALS, message: E-mail ou mot de passe incorrect. }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/auth/logout:
+    post:
+      tags: [Comptes]
+      operationId: logout
+      summary: Se déconnecter (révoque le jeton courant)
+      responses:
+        '204': { description: Jeton révoqué. Toute requête suivante avec ce jeton reçoit 401. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ───────────────────────── Profil ─────────────────────────
+  /api/me:
+    get:
+      tags: [Profil]
+      operationId: getMe
+      summary: Mon profil (avec mon e-mail et mes statistiques)
+      responses:
+        '200':
+          description: Profil du joueur connecté.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [Profil]
+      operationId: updateMe
+      summary: Modifier mon pseudonyme et/ou mon avatar
+      description: Mise à jour partielle (droit de rectification, art. 16). Les champs absents ne changent pas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMeRequest' }
+      responses:
+        '200':
+          description: Profil mis à jour.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/ValueTaken' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Profil]
+      operationId: deleteMe
+      summary: Supprimer mon compte (anonymisation immédiate et irréversible)
+      description: |
+        Droit à l'effacement (art. 17), registre RGPD § 4 : e-mail et mot de passe effacés, pseudonyme remplacé
+        par `supprime-<id>`, jetons supprimés, messages supprimés sauf ceux en cours de modération.
+        Les résultats restent rattachés au compte anonyme (rejeux des autres joueurs cohérents).
+        Refusé (409 `ALREADY_IN_GAME`) pendant une partie en cours : il faut d'abord l'abandonner.
+        La confirmation (saisie du pseudonyme) est demandée par l'interface.
+      responses:
+        '204': { description: Compte anonymisé. Le jeton utilisé n'est plus valide. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/me/export:
+    get:
+      tags: [Profil]
+      operationId: exportMe
+      summary: Exporter mes données (JSON)
+      description: Droit d'accès et de portabilité (art. 15 et 20). Envoyé en pièce jointe (`Content-Disposition`).
+      responses:
+        '200':
+          description: Toutes les données personnelles du joueur.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="mes-donnees-ludo.json"`'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonalDataExport' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/me/games:
+    get:
+      tags: [Après-partie]
+      operationId: listMyGames
+      summary: Mon historique de parties terminées (paginé, plus récentes d'abord)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Une page de l'historique.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/me/invitations:
+    get:
+      tags: [Après-partie]
+      operationId: listMyInvitations
+      summary: Mes invitations en attente (revanches)
+      responses:
+        '200':
+          description: Invitations au statut `pending`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Invitation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/invitations/{invitationId}:
+    patch:
+      tags: [Après-partie]
+      operationId: respondToInvitation
+      summary: Accepter ou refuser une invitation
+      description: |
+        `accepted` fait rejoindre la salle (mêmes gardes que `join` : salle pleine, déjà dans une partie…).
+        Seule la personne invitée peut répondre.
+      parameters:
+        - $ref: '#/components/parameters/InvitationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvitationAnswer' }
+      responses:
+        '200':
+          description: Invitation mise à jour. Si acceptée, renvoie la vue de la salle rejointe.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvitationResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/users/{userId}:
+    get:
+      tags: [Profil]
+      operationId: getUser
+      summary: Profil public d'un joueur (pseudonyme, avatar, statistiques)
+      description: Jamais d'e-mail ni de date de dernière activité.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Profil public.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicProfile' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/avatars:
+    get:
+      tags: [Profil]
+      operationId: listAvatars
+      summary: Liste des avatars proposés
+      security: []
+      responses:
+        '200':
+          description: Avatars (donnée de référence, mise en cache côté client).
+          headers:
+            Cache-Control: { $ref: '#/components/headers/CacheControlPublic' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Avatar' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ───────────────────────── Salon ─────────────────────────
+  /api/games:
+    get:
+      tags: [Salon]
+      operationId: listOpenGames
+      summary: Parties publiques ouvertes et joueurs en ligne
+      description: |
+        Ne renvoie **jamais** de partie privée (US-04). Seulement les statuts `waiting` et `ready`.
+        Les filtres et le tri sont faits **côté client** (US-04, critère 3). Interrogée en continu :
+        envoyer `If-None-Match` avec l'`ETag` reçu ; réponse **304** si rien n'a changé.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Salon.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lobby' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Salon]
+      operationId: createGame
+      summary: Créer une partie publique ou privée (transition P1)
+      description: Le créateur devient hôte et joueur 1 (Rouge). Un code de 6 caractères est généré pour une partie privée.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateGameRequest' }
+      responses:
+        '201':
+          description: Salle créée.
+          headers:
+            Location:
+              description: '`/api/games/{gameId}/state`'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GameView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/games/join:
+    post:
+      tags: [Salon]
+      operationId: joinGame
+      summary: Rejoindre une salle, depuis le salon (identifiant) ou par code (transition P2)
+      description: |
+        Corps : `{"gameId": 42}` pour une partie **publique** du salon, ou `{"code": "K7M2QX"}` pour une partie
+        **privée**. Un code inconnu renvoie 404 sans indiquer si une partie a existé.
+        **Idempotente** : rejoindre une salle dont on est déjà membre renvoie 200 et la vue de la salle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JoinGameRequest' }
+      responses:
+        '200':
+          description: Salle rejointe (couleur suivante attribuée, statut « pas prêt »).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GameView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ───────────────────────── Salle d'attente ─────────────────────────
+  /api/games/{gameId}/ready:
+    post:
+      tags: [Salle d'attente]
+      operationId: setReady
+      summary: Se déclarer prêt ou pas prêt (transition P3)
+      description: Idempotente (on fixe une valeur). La salle passe `ready` quand 3 ou 4 joueurs sont tous prêts.
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReadyRequest' }
+      responses:
+        '200':
+          description: Vue de la salle à jour.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GameView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/games/{gameId}/start:
+    post:
+      tags: [Salle d'attente]
+      operationId: startGame
+      summary: Lancer la partie (hôte seulement, transition P5)
+      description: |
+        Gardes : demandeur = hôte (sinon 403 `NOT_HOST`, X13) ; 3 ou 4 joueurs tous prêts
+        (sinon 409 `NOT_ENOUGH_PLAYERS`, X14). Tirage du premier joueur, mélange des paquets,
+        2 cartes Jour par joueur, premier tour.
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+      responses:
+        '200':
+          description: Partie lancée (`in_progress`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GameView' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/GameBusy' }
+
+  /api/games/{gameId}/leave:
+    post:
+      tags: [Salle d'attente]
+      operationId: leaveGame
+      summary: Quitter la salle ou abandonner la partie (transitions P4 et T19)
+      description: |
+        - En salle d'attente : la participation est supprimée ; si l'hôte part, le rôle passe au joueur arrivé
+          le plus tôt ; la salle est annulée s'il ne reste personne.
+        - Partie en cours : le joueur passe `abandoned` (règles § 9.2). **Toujours accepté**, sans contrôle
+          de version (concurrence.md, C7).
+        **Idempotente** : quitter une partie que l'on a déjà quittée renvoie 204.
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+      responses:
+        '204': { description: Départ ou abandon enregistré. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/GameBusy' }
+
+  # ───────────────────────── Partie ─────────────────────────
+  /api/games/{gameId}/state:
+    get:
+      tags: [Partie]
+      operationId: getGameState
+      summary: État versionné de la salle ou de la partie (synchronisation)
+      description: |
+        Interrogation courte adaptative (S2-06) : le client envoie la dernière version reçue dans `since`.
+        - Version inchangée → **304** sans corps (lecture d'un entier, sans verrou).
+        - Sinon → **200** avec la **projection** de l'état **pour le joueur qui demande** : sa main seulement,
+          le nombre de cartes des autres, jamais l'ordre des paquets (règles § 10, risque R08).
+        Avant de répondre, le serveur vérifie l'échéance du minuteur (« vérifiée deux fois », concurrence.md § 2.4) :
+        si elle est dépassée, il joue l'action automatique, ce qui crée une nouvelle version.
+        Réservée aux membres de la partie (`NOT_A_MEMBER`) ; une partie terminée reste lisible par ses membres.
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+        - name: since
+          in: query
+          required: false
+          description: Dernière version connue du client. Absent → toujours 200.
+          schema: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Nouvelle version de l'état.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/CacheControlNoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GameView' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/GameBusy' }
+
+  /api/games/{gameId}/actions:
+    post:
+      tags: [Partie]
+      operationId: submitAction
+      summary: Envoyer une intention de jeu (jouer une carte, capacité, lancer, déplacer)
+      description: |
+        **Point d'entrée unique** des actions de jeu (service `GameCommandHandler`, concurrence.md § 2).
+        Les trois types d'actions de l'angle A : `play_card`, `use_ability`, `roll` puis `move`.
+        La **pioche** n'est pas une action : elle est automatique au début du tour (règles v1 § 4.3).
+
+        Ordre des contrôles, sous verrou de la partie (`SELECT … FOR UPDATE`) :
+        1. clé d'idempotence déjà enregistrée → **200** avec l'état actuel, sans nouvel effet (X17) ;
+           même clé mais intention différente → 422 `IDEMPOTENCY_KEY_REUSED` ;
+        2. échéance du minuteur dépassée → action automatique d'abord ;
+        3. `expectedVersion` ≠ version courante → 409 `STALE_VERSION` (X3) ;
+        4. moteur de règles → 403 / 409 / 422 (X1 à X16), requête refusée **journalisée** (`action_logs`) ;
+        5. écriture des événements (`moves`), version + 1, COMMIT, puis webhooks éventuels.
+
+        Verrou non obtenu en 2 s → 503 `GAME_BUSY` avec `Retry-After: 1`.
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GameAction' }
+            examples:
+              jouerCarte:
+                summary: Lancer Maudit sur le joueur 3
+                value: { type: play_card, expectedVersion: 17, card: CURSED_ROLL, targetSeat: 3 }
+              poserPiege:
+                summary: Case à Pics sur la case 30
+                value: { type: play_card, expectedVersion: 17, card: SPIKE_TRAP, square: 30 }
+              capacite:
+                summary: Coup de Bouclier du Chevalier sur le Mage du joueur 2
+                value: { type: use_ability, expectedVersion: 18, character: knight, targetSeat: 2, targetCharacter: mage }
+              lancer:
+                summary: Lancer le dé
+                value: { type: roll, expectedVersion: 19 }
+              deplacer:
+                summary: Déplacer le Chevalier
+                value: { type: move, expectedVersion: 20, character: knight }
+      responses:
+        '200':
+          description: Intention appliquée (ou déjà appliquée, X17). Renvoie le nouvel état projeté.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GameView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403':
+          description: |
+            Ce n'est pas au demandeur d'agir : `NOT_YOUR_TURN` (X1), `PLAYER_NOT_ACTIVE` (X16), `NOT_A_MEMBER`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: { code: NOT_YOUR_TURN, message: Ce n'est pas votre tour., details: { currentSeat: 2 } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            Conflit avec l'état global de la partie, **resynchroniser** : `GAME_NOT_IN_PROGRESS` (X2),
+            `STALE_VERSION` (X3), `WRONG_PHASE` (X4 à X6).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: { code: STALE_VERSION, message: L'état de la partie a changé., details: { expectedVersion: 19, currentVersion: 20 } }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: |
+            Contenu de l'intention invalide, **changer de choix** : `VALIDATION_FAILED` (format),
+            `CARD_ALREADY_PLAYED` (X7), `ABILITY_ALREADY_USED` (X8), `CARD_NOT_IN_HAND` (X9),
+            `INVALID_TARGET` (X10, X12), `ILLEGAL_MOVE` (X11), `IDEMPOTENCY_KEY_REUSED`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: { code: ILLEGAL_MOVE, message: Ce déplacement n'est pas permis., details: { character: knight, reason: knight_needs_six } }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/GameBusy' }
+
+  # ───────────────────────── Chat ─────────────────────────
+  /api/games/{gameId}/messages:
+    get:
+      tags: [Chat]
+      operationId: listMessages
+      summary: Les 50 derniers messages de la partie
+      description: |
+        Interrogée à une fréquence plus lente que l'état (le chat ne modifie pas la version de la partie,
+        pour ne pas provoquer de 409 `STALE_VERSION` pendant qu'un joueur réfléchit).
+        `ETag` calculé sur le corps : envoyer `If-None-Match` pour recevoir **304** si rien n'a changé
+        (nouveau message, masquage ou rétablissement). Un message masqué est renvoyé **sans son texte**.
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Messages, du plus ancien au plus récent.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    maxItems: 50
+                    items: { $ref: '#/components/schemas/Message' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Chat]
+      operationId: postMessage
+      summary: Écrire un message
+      description: 1 à 280 caractères après retrait des espaces ; 10 messages par minute au plus (`CHAT_RATE_LIMIT_PER_MINUTE`).
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostMessageRequest' }
+      responses:
+        '201':
+          description: Message enregistré.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/messages/{messageId}/reports:
+    post:
+      tags: [Chat]
+      operationId: reportMessage
+      summary: Signaler un message
+      description: |
+        Un seul signalement par joueur et par message (409 `ALREADY_REPORTED`) ; impossible de signaler son
+        propre message (422 `OWN_MESSAGE`) ; réservé aux membres de la partie.
+        La réponse part dès le COMMIT ; ensuite le serveur demande un verdict à l'IA (texte seul, 5 s au plus,
+        repli « à examiner ») puis émet le webhook `message.reported` (parcours.md, diagramme 3).
+      parameters:
+        - $ref: '#/components/parameters/MessageId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReportRequest' }
+      responses:
+        '201':
+          description: Signalement enregistré.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messageId, reason, createdAt]
+                properties:
+                  messageId: { type: integer, format: int64 }
+                  reason: { $ref: '#/components/schemas/ReportReason' }
+                  createdAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ───────────────────────── Après-partie ─────────────────────────
+  /api/games/{gameId}/replay:
+    get:
+      tags: [Après-partie]
+      operationId: getReplay
+      summary: Rejeu pas à pas d'une partie terminée (paginé par numéro d'événement)
+      description: |
+        Le serveur **reconstruit** chaque étape à partir de `moves` (paramètres + aléas enregistrés), sans
+        nouveau tirage (US-18). Chaque étape porte la **projection publique** de l'état : les mains restent
+        cachées (seul leur nombre de cartes apparaît) et l'ordre des paquets n'est jamais envoyé (règles § 10).
+        Accessible à tout joueur connecté pour une partie `finished` ; sinon 409 `GAME_NOT_FINISHED`.
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+        - name: fromSeq
+          in: query
+          description: Premier numéro d'événement de la page.
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          description: Nombre d'étapes renvoyées.
+          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+      responses:
+        '200':
+          description: Une page d'étapes.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/CacheControlPrivate' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReplayPage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/games/{gameId}/rematch:
+    post:
+      tags: [Après-partie]
+      operationId: proposeRematch
+      summary: Proposer une revanche (nouvelle salle privée, mêmes joueurs invités)
+      description: |
+        Réservée aux participants d'une partie `finished`. Crée une salle **privée** dont le demandeur est
+        l'hôte, et une invitation pour chaque autre participant non anonymisé (US-17).
+        **Une seule revanche par partie** (`games.rematch_of` unique) : si un autre joueur l'a déjà proposée,
+        409 `REMATCH_ALREADY_PROPOSED` avec l'identifiant de la salle dans `details` (le joueur a déjà reçu
+        son invitation).
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+      responses:
+        '201':
+          description: Salle de revanche créée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GameView' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/leaderboard:
+    get:
+      tags: [Après-partie]
+      operationId: getLeaderboard
+      summary: Classement général (vue `v_leaderboard`, paginé)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Une page du classement.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/CacheControlPrivate' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeaderboardPage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ───────────────────────── Administration (n8n) ─────────────────────────
+  /api/admin/reports:
+    get:
+      tags: [Administration]
+      operationId: adminListReports
+      summary: Messages signalés, avec verdict de l'IA et nombre de signalements
+      security:
+        - adminKey: []
+      parameters:
+        - name: status
+          in: query
+          description: '`pending` = non masqués ; `hidden` = masqués ; `all`.'
+          schema: { type: string, enum: [pending, hidden, all], default: pending }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Une page de messages signalés, les plus signalés d'abord.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportedMessagePage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/admin/messages/{messageId}/hide:
+    post:
+      tags: [Administration]
+      operationId: adminHideMessage
+      summary: Masquer un message pour tous
+      description: Idempotente (déjà masqué → 200). `by` = `auto` pour l'automatisation, `moderator` pour une décision humaine.
+      security:
+        - adminKey: []
+      parameters:
+        - $ref: '#/components/parameters/MessageId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HideRequest' }
+      responses:
+        '200':
+          description: Message masqué.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportedMessage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/admin/messages/{messageId}/restore:
+    post:
+      tags: [Administration]
+      operationId: adminRestoreMessage
+      summary: Rétablir un message masqué
+      description: Idempotente (déjà visible → 200).
+      security:
+        - adminKey: []
+      parameters:
+        - $ref: '#/components/parameters/MessageId'
+      responses:
+        '200':
+          description: Message rétabli.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportedMessage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/admin/stats:
+    get:
+      tags: [Administration]
+      operationId: adminStats
+      summary: Statistiques agrégées sur une période (récapitulatif hebdomadaire)
+      description: Données **agrégées** uniquement, aucune donnée personnelle (mesure de sobriété, S3-11).
+      security:
+        - adminKey: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          description: Inclus. Période de 31 jours au plus.
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Statistiques de la période.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminStats' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ───────────────────────── Technique ─────────────────────────
+  /api/health:
+    get:
+      tags: [Technique]
+      operationId: health
+      summary: État de santé (healthcheck Docker)
+      security: []
+      responses:
+        '200':
+          description: API et base disponibles.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503':
+          description: Base de données injoignable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: { code: SERVICE_UNAVAILABLE, message: Service momentanément indisponible. }
+
+# ───────────────────────── Webhooks sortants (vers n8n) ─────────────────────────
+webhooks:
+  user.registered:
+    post:
+      operationId: onUserRegistered
+      summary: Nouveau joueur inscrit
+      description: Émis après le COMMIT de l'inscription. Aucune adresse e-mail (registre RGPD § 3).
+      parameters:
+        - $ref: '#/components/parameters/WebhookEvent'
+        - $ref: '#/components/parameters/WebhookDelivery'
+        - $ref: '#/components/parameters/WebhookTimestamp'
+        - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookEnvelope'
+                - type: object
+                  properties:
+                    event: { const: user.registered }
+                    data:
+                      type: object
+                      required: [userId, nickname, registeredAt]
+                      properties:
+                        userId: { type: integer, format: int64 }
+                        nickname: { type: string }
+                        registeredAt: { type: string, format: date-time }
+      responses:
+        '2XX': { description: Reçu par n8n. }
+  message.reported:
+    post:
+      operationId: onMessageReported
+      summary: Message signalé
+      description: |
+        Émis après chaque signalement, une fois le verdict de l'IA obtenu (ou « to_review » au bout de 5 s).
+        n8n masque le message dès 3 signalements distincts (S3-10).
+      parameters:
+        - $ref: '#/components/parameters/WebhookEvent'
+        - $ref: '#/components/parameters/WebhookDelivery'
+        - $ref: '#/components/parameters/WebhookTimestamp'
+        - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookEnvelope'
+                - type: object
+                  properties:
+                    event: { const: message.reported }
+                    data:
+                      type: object
+                      required: [messageId, gameId, body, reportCount, aiVerdict]
+                      properties:
+                        messageId: { type: integer, format: int64 }
+                        gameId: { type: integer, format: int64 }
+                        body: { type: string, maxLength: 280, description: "Texte du message, pour l'alerte de modération." }
+                        reportCount: { type: integer, minimum: 1 }
+                        aiVerdict: { $ref: '#/components/schemas/AiVerdict' }
+      responses:
+        '2XX': { description: Reçu par n8n. }
+  game.finished:
+    post:
+      operationId: onGameFinished
+      summary: Partie terminée
+      description: Émis après le COMMIT de la transition P7.
+      parameters:
+        - $ref: '#/components/parameters/WebhookEvent'
+        - $ref: '#/components/parameters/WebhookDelivery'
+        - $ref: '#/components/parameters/WebhookTimestamp'
+        - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookEnvelope'
+                - type: object
+                  properties:
+                    event: { const: game.finished }
+                    data:
+                      type: object
+                      required: [gameId, endReason, rounds, durationSeconds, ranking]
+                      properties:
+                        gameId: { type: integer, format: int64 }
+                        endReason: { $ref: '#/components/schemas/EndReason' }
+                        rounds: { type: integer, minimum: 1, maximum: 40 }
+                        durationSeconds: { type: integer, minimum: 0 }
+                        ranking:
+                          type: array
+                          items: { $ref: '#/components/schemas/RankingEntry' }
+      responses:
+        '2XX': { description: Reçu par n8n. }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        Jeton **opaque** (32 octets aléatoires, encodés en hexadécimal), valable 2 h (`AUTH_TOKEN_TTL`).
+        Seul son SHA-256 est stocké. Envoyé dans `Authorization: Bearer <jeton>`.
+    adminKey:
+      type: apiKey
+      in: header
+      name: X-Admin-Key
+      description: |
+        Clé dédiée à n8n (`ADMIN_API_KEY`), **à portée limitée** : elle n'ouvre que les routes `/api/admin/*`
+        et ne permet ni de jouer ni de lire un profil. Comparée en temps constant (`hash_equals`).
+
+  parameters:
+    GameId:
+      name: gameId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    MessageId:
+      name: messageId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    InvitationId:
+      name: invitationId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        UUID généré **une fois par intention** par le client (pas par tentative) : un double clic ou une
+        nouvelle tentative réseau réutilise la même clé (concurrence.md § 2.3, risque R04).
+      schema: { type: string, format: uuid }
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: '`ETag` de la dernière réponse 200 reçue.'
+      schema: { type: string }
+    WebhookEvent:
+      name: X-Nyx-Event
+      in: header
+      required: true
+      description: Nom de l'événement (identique à `event` dans le corps).
+      schema: { type: string }
+    WebhookDelivery:
+      name: X-Nyx-Delivery
+      in: header
+      required: true
+      description: Identifiant unique de l'envoi, conservé entre les nouvelles tentatives (n8n ignore un doublon).
+      schema: { type: string, format: uuid }
+    WebhookTimestamp:
+      name: X-Nyx-Timestamp
+      in: header
+      required: true
+      description: Horodatage Unix (secondes) de l'envoi. Refusé par n8n s'il a plus de 5 minutes (anti-rejeu).
+      schema: { type: integer }
+    WebhookSignature:
+      name: X-Nyx-Signature
+      in: header
+      required: true
+      description: '`sha256=` suivi du HMAC-SHA256 hexadécimal de `<timestamp>.<corps brut>`, clé `WEBHOOK_SECRET`.'
+      schema: { type: string, pattern: '^sha256=[0-9a-f]{64}$' }
+
+  headers:
+    ETag:
+      description: Empreinte du corps de la réponse, à renvoyer dans `If-None-Match`.
+      schema: { type: string }
+    RetryAfter:
+      description: Nombre de secondes à attendre avant de réessayer.
+      schema: { type: integer, minimum: 1 }
+    CacheControlNoStore:
+      description: '`no-store` : un état de partie ne doit jamais être mis en cache.'
+      schema: { type: string }
+    CacheControlPrivate:
+      description: '`private, max-age=60`.'
+      schema: { type: string }
+    CacheControlPublic:
+      description: '`public, max-age=86400`.'
+      schema: { type: string }
+
+  responses:
+    NotModified:
+      description: Rien n'a changé depuis la version ou l'`ETag` fournis. Pas de corps.
+    BadRequest:
+      description: Corps JSON illisible.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: INVALID_JSON, message: Le corps de la requête n'est pas un JSON valide. }
+    Unauthenticated:
+      description: Jeton (ou clé d'administration) absent, inconnu, expiré ou révoqué.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: UNAUTHENTICATED, message: Connexion requise. }
+    Forbidden:
+      description: Authentifié, mais sans le droit de faire cette action (voir le code).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: NOT_HOST, message: Seul l'hôte peut lancer la partie. }
+    NotFound:
+      description: Ressource inconnue (`GAME_NOT_FOUND`, `MESSAGE_NOT_FOUND`, `USER_NOT_FOUND`, `INVITATION_NOT_FOUND`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: GAME_NOT_FOUND, message: Partie introuvable. }
+    Conflict:
+      description: La requête est correcte mais contredit l'état actuel (voir le code).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: ALREADY_IN_GAME, message: Vous êtes déjà dans une partie., details: { gameId: 41 } }
+    ValueTaken:
+      description: Valeur déjà utilisée par un autre compte (e-mail ou pseudonyme).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: VALUE_TAKEN, message: Ce pseudonyme est déjà pris., details: { fields: { nickname: [taken] } } }
+    UnsupportedMediaType:
+      description: '`Content-Type` différent de `application/json`.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: UNSUPPORTED_MEDIA_TYPE, message: Le corps doit être envoyé en application/json. }
+    ValidationFailed:
+      description: Format d'un ou plusieurs champs invalide ; `details.fields` liste les règles en échec par champ.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: VALIDATION_FAILED
+              message: Certains champs sont invalides.
+              details: { fields: { nickname: [min_length], password: [required] } }
+    RateLimited:
+      description: Trop de requêtes sur la fenêtre glissante d'une minute.
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: RATE_LIMITED, message: 'Trop de requêtes, réessayez dans quelques secondes.', details: { retryAfter: 12 } }
+    GameBusy:
+      description: Verrou de la partie non obtenu en 2 s (`lock_timeout`). Aucune écriture n'a eu lieu.
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: GAME_BUSY, message: 'La partie est occupée, nouvel essai dans un instant.' }
+    InternalError:
+      description: Erreur inattendue. Aucun détail technique n'est renvoyé (trace dans les journaux du serveur).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: INTERNAL_ERROR, message: Une erreur inattendue est survenue. }
+
+  schemas:
+    # ─── Erreur unique ───
+    Error:
+      type: object
+      description: Format **unique** de toutes les erreurs de l'API.
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          additionalProperties: false
+          properties:
+            code: { $ref: '#/components/schemas/ErrorCode' }
+            message:
+              type: string
+              description: Message lisible en français, affichable tel quel (jamais de détail technique).
+            details:
+              type: object
+              description: |
+                Contexte facultatif, propre au code. Pour `VALIDATION_FAILED` et `VALUE_TAKEN` :
+                `{"fields": {"<champ>": ["<règle>", …]}}`.
+              additionalProperties: true
+    ErrorCode:
+      type: string
+      description: Code stable, à utiliser par le client (le message peut changer). Catalogue dans contrat-api.md § 5.
+      enum:
+        - INVALID_JSON
+        - UNAUTHENTICATED
+        - INVALID_CREDENTIALS
+        - FORBIDDEN
+        - NOT_A_MEMBER
+        - NOT_YOUR_TURN
+        - NOT_HOST
+        - PLAYER_NOT_ACTIVE
+        - ROUTE_NOT_FOUND
+        - GAME_NOT_FOUND
+        - MESSAGE_NOT_FOUND
+        - USER_NOT_FOUND
+        - INVITATION_NOT_FOUND
+        - METHOD_NOT_ALLOWED
+        - GAME_NOT_IN_PROGRESS
+        - GAME_NOT_FINISHED
+        - STALE_VERSION
+        - WRONG_PHASE
+        - NOT_ENOUGH_PLAYERS
+        - GAME_FULL
+        - GAME_ALREADY_STARTED
+        - ALREADY_IN_GAME
+        - VALUE_TAKEN
+        - ALREADY_REPORTED
+        - INVITATION_CLOSED
+        - REMATCH_ALREADY_PROPOSED
+        - UNSUPPORTED_MEDIA_TYPE
+        - VALIDATION_FAILED
+        - CARD_ALREADY_PLAYED
+        - ABILITY_ALREADY_USED
+        - CARD_NOT_IN_HAND
+        - INVALID_TARGET
+        - ILLEGAL_MOVE
+        - OWN_MESSAGE
+        - IDEMPOTENCY_KEY_REUSED
+        - RATE_LIMITED
+        - INTERNAL_ERROR
+        - GAME_BUSY
+        - SERVICE_UNAVAILABLE
+
+    # ─── Comptes et profil ───
+    RegisterRequest:
+      type: object
+      required: [email, nickname, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        nickname: { $ref: '#/components/schemas/Nickname' }
+        password:
+          type: string
+          minLength: 12
+          maxLength: 64
+          description: 12 à 64 caractères et 72 octets au plus (limite de bcrypt).
+          writeOnly: true
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, maxLength: 64, writeOnly: true }
+    Session:
+      type: object
+      required: [token, expiresAt, user]
+      properties:
+        token:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: Jeton en clair, donné **une seule fois**. Jamais stocké en clair côté serveur.
+        expiresAt: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/Me' }
+    Nickname:
+      type: string
+      minLength: 3
+      maxLength: 20
+      pattern: '^[A-Za-z0-9_-]{3,20}$'
+      description: Ne peut pas commencer par `supprime-` (réservé à l'anonymisation).
+    UpdateMeRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        nickname: { $ref: '#/components/schemas/Nickname' }
+        avatarId: { type: integer, minimum: 1 }
+    Avatar:
+      type: object
+      required: [id, code, label]
+      properties:
+        id: { type: integer }
+        code: { type: string, pattern: '^[a-z0-9-]+$', description: Nom du fichier image. }
+        label: { type: string, description: Texte alternatif de l'image. }
+    PublicUser:
+      type: object
+      description: Ce que **tout** joueur peut voir d'un autre joueur.
+      required: [id, nickname, avatar]
+      properties:
+        id: { type: integer, format: int64 }
+        nickname: { type: string }
+        avatar: { $ref: '#/components/schemas/Avatar' }
+    PlayerStats:
+      type: object
+      required: [gamesPlayed, wins, winRate]
+      properties:
+        gamesPlayed: { type: integer, minimum: 0 }
+        wins: { type: integer, minimum: 0 }
+        winRate: { type: number, minimum: 0, maximum: 1, description: '`wins / gamesPlayed`, 0 si aucune partie.' }
+    PublicProfile:
+      allOf:
+        - $ref: '#/components/schemas/PublicUser'
+        - type: object
+          required: [stats, memberSince]
+          properties:
+            stats: { $ref: '#/components/schemas/PlayerStats' }
+            memberSince: { type: string, format: date }
+    Me:
+      allOf:
+        - $ref: '#/components/schemas/PublicUser'
+        - type: object
+          required: [email, role, stats, createdAt, currentGameId]
+          properties:
+            email: { type: string, format: email, description: Renvoyé **uniquement** à son propriétaire. }
+            role: { type: string, enum: [player, moderator, admin] }
+            stats: { $ref: '#/components/schemas/PlayerStats' }
+            createdAt: { type: string, format: date-time }
+            currentGameId:
+              type: [integer, 'null']
+              format: int64
+              description: Partie non terminée en cours (pour reprendre après un rechargement), sinon `null`.
+    PersonalDataExport:
+      type: object
+      required: [exportedAt, account, games, messages, reports]
+      properties:
+        exportedAt: { type: string, format: date-time }
+        account:
+          type: object
+          required: [id, email, nickname, avatar, role, createdAt]
+          properties:
+            id: { type: integer, format: int64 }
+            email: { type: string, format: email }
+            nickname: { type: string }
+            avatar: { type: string }
+            role: { type: string }
+            createdAt: { type: string, format: date-time }
+            lastSeenAt: { type: [string, 'null'], format: date-time }
+        games:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryItem' }
+        messages:
+          type: array
+          items:
+            type: object
+            required: [gameId, body, createdAt]
+            properties:
+              gameId: { type: integer, format: int64 }
+              body: { type: string }
+              createdAt: { type: string, format: date-time }
+        reports:
+          type: array
+          description: Signalements **faits** par le joueur.
+          items:
+            type: object
+            required: [messageId, reason, createdAt]
+            properties:
+              messageId: { type: integer, format: int64 }
+              reason: { $ref: '#/components/schemas/ReportReason' }
+              createdAt: { type: string, format: date-time }
+
+    # ─── Salon et salle d'attente ───
+    Pagination:
+      type: object
+      required: [page, pageSize, totalItems, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1 }
+        totalItems: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    GameStatus:
+      type: string
+      enum: [waiting, ready, in_progress, finished, cancelled]
+    Color:
+      type: string
+      enum: [red, green, yellow, blue]
+    Seat:
+      type: integer
+      minimum: 1
+      maximum: 4
+      description: Ordre de jeu (1 = Rouge, 2 = Vert, 3 = Jaune, 4 = Bleu).
+    GameSummary:
+      type: object
+      required: [id, status, host, playerCount, players, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        status: { $ref: '#/components/schemas/GameStatus' }
+        host: { $ref: '#/components/schemas/PublicUser' }
+        playerCount: { type: integer, minimum: 1, maximum: 4 }
+        players:
+          type: array
+          maxItems: 4
+          items: { $ref: '#/components/schemas/PublicUser' }
+        createdAt: { type: string, format: date-time }
+    Lobby:
+      type: object
+      required: [data, pagination, online]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/GameSummary' }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+        online:
+          type: object
+          description: Joueurs actifs dans les 2 dernières minutes (`users.last_seen_at`) ; jamais l'horodatage lui-même.
+          required: [count, players]
+          properties:
+            count: { type: integer, minimum: 0 }
+            players:
+              type: array
+              maxItems: 50
+              items: { $ref: '#/components/schemas/PublicUser' }
+    CreateGameRequest:
+      type: object
+      required: [visibility]
+      additionalProperties: false
+      properties:
+        visibility: { type: string, enum: [public, private] }
+    JoinGameRequest:
+      oneOf:
+        - type: object
+          title: Depuis le salon
+          required: [gameId]
+          additionalProperties: false
+          properties:
+            gameId: { type: integer, format: int64, minimum: 1 }
+        - type: object
+          title: Par code (partie privée)
+          required: [code]
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+              pattern: '^[A-HJ-NP-Z2-9]{6}$'
+              description: Espaces retirés et mis en majuscules par le serveur avant contrôle.
+    ReadyRequest:
+      type: object
+      required: [isReady]
+      additionalProperties: false
+      properties:
+        isReady: { type: boolean }
+
+    # ─── Vue synchronisée de la partie ───
+    Character:
+      type: string
+      enum: [horse, knight, mage, thief]
+      description: Cheval, Chevalier, Mage, Voleur.
+    CardCode:
+      type: string
+      enum:
+        - LOADED_DIE
+        - DOUBLE_SPRINT
+        - REINFORCEMENT
+        - CURSED_ROLL
+        - FORCE_PUSH
+        - STRIKE
+        - PIT_TRAP
+        - SPIKE_TRAP
+        - ECLIPSE
+        - SHADOW_STRIKE
+        - MASS_TELEPORT
+        - SOUL_PACT
+    TurnState:
+      type: string
+      enum: [start, draw, action, rolling, move, resolve, bonus_roll, end]
+      description: États stables (en attente du joueur, minuteur de 30 s) `action`, `move`, `bonus_roll`.
+    PlayerStatus:
+      type: string
+      enum: [active, excluded, abandoned]
+    EndReason:
+      type: string
+      enum: [all_pieces_arrived, round_limit, last_player_standing]
+    GameView:
+      type: object
+      description: |
+        Projection de l'état **pour le joueur qui demande** (salle d'attente ou partie). `board` et `turn` sont
+        `null` avant le lancement. Seul `me.hand` contient des cartes ; les autres joueurs n'exposent que
+        `cardCount`.
+      required: [gameId, version, status, visibility, hostUserId, serverTime, players, me, board, turn, result]
+      properties:
+        gameId: { type: integer, format: int64 }
+        version: { type: integer, minimum: 0, description: À renvoyer dans `since` et `expectedVersion`. }
+        status: { $ref: '#/components/schemas/GameStatus' }
+        visibility: { type: string, enum: [public, private] }
+        code:
+          type: [string, 'null']
+          description: Code d'invitation, présent pour une partie privée et **pour ses membres seulement**.
+        hostUserId: { type: integer, format: int64 }
+        serverTime:
+          type: string
+          format: date-time
+          description: Heure du serveur, pour afficher le minuteur sans dépendre de l'horloge du client.
+        turnDeadline: { type: [string, 'null'], format: date-time }
+        players:
+          type: array
+          maxItems: 4
+          items: { $ref: '#/components/schemas/PlayerView' }
+        me:
+          type: object
+          required: [seat, hand]
+          properties:
+            seat: { $ref: '#/components/schemas/Seat' }
+            hand:
+              type: array
+              maxItems: 4
+              items: { $ref: '#/components/schemas/CardCode' }
+            lastStolenCard:
+              type: [string, 'null']
+              description: Carte volée au dernier *Vol à la Tire* qui me concerne (voleur ou volé), sinon `null`.
+        board:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/BoardView'
+        turn:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/TurnView'
+        result:
+          description: Classement final, présent quand `status` = `finished`.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [endReason, ranking]
+              properties:
+                endReason: { $ref: '#/components/schemas/EndReason' }
+                ranking:
+                  type: array
+                  items: { $ref: '#/components/schemas/RankingEntry' }
+                rematchGameId: { type: [integer, 'null'], format: int64 }
+    PlayerView:
+      type: object
+      required: [seat, color, user, isHost, isReady, status, cardCount, isCursed, skipNextTurn]
+      properties:
+        seat: { $ref: '#/components/schemas/Seat' }
+        color: { $ref: '#/components/schemas/Color' }
+        user: { $ref: '#/components/schemas/PublicUser' }
+        isHost: { type: boolean }
+        isReady: { type: boolean }
+        status: { $ref: '#/components/schemas/PlayerStatus' }
+        cardCount: { type: integer, minimum: 0, maximum: 4 }
+        isCursed: { type: boolean, description: Sous l'effet d'un *Lancer Maudit* en attente. }
+        skipNextTurn: { type: boolean, description: Piégé par une *Fosse Piégée*. }
+        autoTurns: { type: integer, minimum: 0, maximum: 3, description: Tours automatiques consécutifs (exclusion à 3). }
+    Piece:
+      type: object
+      required: [seat, character, progress]
+      properties:
+        seat: { $ref: '#/components/schemas/Seat' }
+        character: { $ref: '#/components/schemas/Character' }
+        progress:
+          type: integer
+          minimum: -1
+          maximum: 56
+          description: -1 = en base ; 0 à 50 = circuit ; 51 à 55 = chemin de finition ; 56 = arrivé (règles § 2.3).
+    BoardView:
+      type: object
+      required: [round, cycle, pieces, traps, nightTraps, decks]
+      properties:
+        round: { type: integer, minimum: 0, maximum: 40 }
+        cycle:
+          type: object
+          required: [phase, dayRounds, nightRoundsLeft, eclipsePending]
+          properties:
+            phase: { type: string, enum: [day, night] }
+            dayRounds: { type: integer, minimum: 0 }
+            nightRoundsLeft: { type: integer, minimum: 0, maximum: 2 }
+            eclipsePending: { type: boolean }
+        pieces:
+          type: array
+          maxItems: 16
+          items: { $ref: '#/components/schemas/Piece' }
+        traps:
+          type: array
+          description: Pièges posés par les joueurs, **visibles par tous** (règles v1).
+          items:
+            type: object
+            required: [square, ownerSeat, card]
+            properties:
+              square: { type: integer, minimum: 0, maximum: 51 }
+              ownerSeat: { $ref: '#/components/schemas/Seat' }
+              card: { type: string, enum: [PIT_TRAP, SPIKE_TRAP] }
+        nightTraps:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            required: [square, effect]
+            properties:
+              square: { type: integer, minimum: 0, maximum: 51 }
+              effect: { type: string, enum: [snare, abyss] }
+        decks:
+          type: object
+          description: '**Nombre** de cartes seulement : jamais leur ordre (règles § 10).'
+          required: [day, dark]
+          properties:
+            day: { $ref: '#/components/schemas/DeckCount' }
+            dark: { $ref: '#/components/schemas/DeckCount' }
+    DeckCount:
+      type: object
+      required: [drawCount, discardCount]
+      properties:
+        drawCount: { type: integer, minimum: 0 }
+        discardCount: { type: integer, minimum: 0 }
+    TurnView:
+      type: object
+      required: [seat, state, isBonusTurn, cardPlayed, abilityUsed, consecutiveSixes, dice, legalMoves]
+      properties:
+        seat: { $ref: '#/components/schemas/Seat' }
+        state: { $ref: '#/components/schemas/TurnState' }
+        isBonusTurn: { type: boolean }
+        cardPlayed: { type: boolean }
+        abilityUsed: { type: boolean }
+        consecutiveSixes: { type: integer, minimum: 0, maximum: 2 }
+        dice:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [raw, value, forced]
+              properties:
+                raw: { type: integer, minimum: 1, maximum: 6 }
+                value: { type: integer, minimum: 1, maximum: 6, description: Après *Lancer Maudit* (règles § 4.4). }
+                forced: { type: boolean, description: Valeur choisie avec *Dé Pipé*. }
+        legalMoves:
+          type: array
+          description: |
+            Coups légaux calculés par le serveur après le lancer (`move`). L'aperçu affiché est calculé par le client
+            avec la même logique ; cette liste sert de référence (et aux tests de cohérence).
+          items:
+            type: object
+            required: [character, to]
+            properties:
+              character: { $ref: '#/components/schemas/Character' }
+              to: { type: integer, minimum: 0, maximum: 56, description: Progression d'arrivée. }
+    RankingEntry:
+      type: object
+      required: [rank, seat, user, piecesArrived, finalProgress]
+      properties:
+        rank: { type: integer, minimum: 1, maximum: 4 }
+        seat: { $ref: '#/components/schemas/Seat' }
+        user: { $ref: '#/components/schemas/PublicUser' }
+        piecesArrived: { type: integer, minimum: 0, maximum: 4 }
+        finalProgress: { type: integer, minimum: 0, maximum: 224 }
+
+    # ─── Actions de jeu ───
+    GameAction:
+      description: |
+        Intention envoyée par le joueur. Le champ `type` choisit la variante. Le **format** est contrôlé par le
+        composant de validation (422 `VALIDATION_FAILED`) ; la **légalité** par le moteur de règles.
+      oneOf:
+        - $ref: '#/components/schemas/PlayCardAction'
+        - $ref: '#/components/schemas/UseAbilityAction'
+        - $ref: '#/components/schemas/RollAction'
+        - $ref: '#/components/schemas/MoveAction'
+      discriminator:
+        propertyName: type
+        mapping:
+          play_card: '#/components/schemas/PlayCardAction'
+          use_ability: '#/components/schemas/UseAbilityAction'
+          roll: '#/components/schemas/RollAction'
+          move: '#/components/schemas/MoveAction'
+    ExpectedVersion:
+      type: integer
+      minimum: 0
+      description: Version de l'état sur laquelle le joueur a décidé (contrôle optimiste, 409 `STALE_VERSION`).
+    PlayCardAction:
+      type: object
+      description: |
+        Paramètres attendus selon la carte (règles § 6) :
+
+        | Carte | Paramètres |
+        |---|---|
+        | `LOADED_DIE` | `value` (1 à 6) |
+        | `DOUBLE_SPRINT`, `ECLIPSE`, `MASS_TELEPORT` | aucun |
+        | `REINFORCEMENT` | `ownCharacter` (personnage en base) |
+        | `CURSED_ROLL` | `targetSeat` |
+        | `FORCE_PUSH`, `STRIKE`, `SHADOW_STRIKE` | `targetSeat` + `targetCharacter` |
+        | `PIT_TRAP`, `SPIKE_TRAP` | `square` (0 à 51) |
+        | `SOUL_PACT` | `ownCharacter` + `targetSeat` + `targetCharacter` |
+
+        Un paramètre manquant ou en trop pour la carte → 422 `VALIDATION_FAILED`.
+      required: [type, expectedVersion, card]
+      additionalProperties: false
+      properties:
+        type: { type: string, const: play_card }
+        expectedVersion: { $ref: '#/components/schemas/ExpectedVersion' }
+        card: { $ref: '#/components/schemas/CardCode' }
+        value: { type: integer, minimum: 1, maximum: 6 }
+        square: { type: integer, minimum: 0, maximum: 51 }
+        ownCharacter: { $ref: '#/components/schemas/Character' }
+        targetSeat: { $ref: '#/components/schemas/Seat' }
+        targetCharacter: { $ref: '#/components/schemas/Character' }
+    UseAbilityAction:
+      type: object
+      description: |
+        `character` = le personnage qui utilise sa capacité (règles § 3.2) :
+        `horse` (*Saut d'Obstacle*, aucune cible) ; `knight` (*Coup de Bouclier*, `targetSeat` + `targetCharacter`) ;
+        `mage` (*Échange Téléporté*, `targetSeat` + `targetCharacter`, allié permis) ; `thief` (*Vol à la Tire*, `targetSeat`).
+      required: [type, expectedVersion, character]
+      additionalProperties: false
+      properties:
+        type: { type: string, const: use_ability }
+        expectedVersion: { $ref: '#/components/schemas/ExpectedVersion' }
+        character: { $ref: '#/components/schemas/Character' }
+        targetSeat: { $ref: '#/components/schemas/Seat' }
+        targetCharacter: { $ref: '#/components/schemas/Character' }
+    RollAction:
+      type: object
+      description: Lancer le dé (phase `action` ou `bonus_roll`). La valeur est tirée par le serveur (`random_int`).
+      required: [type, expectedVersion]
+      additionalProperties: false
+      properties:
+        type: { type: string, const: roll }
+        expectedVersion: { $ref: '#/components/schemas/ExpectedVersion' }
+    MoveAction:
+      type: object
+      description: Déplacer un personnage (phase `move`) ; doit figurer dans `turn.legalMoves`.
+      required: [type, expectedVersion, character]
+      additionalProperties: false
+      properties:
+        type: { type: string, const: move }
+        expectedVersion: { $ref: '#/components/schemas/ExpectedVersion' }
+        character: { $ref: '#/components/schemas/Character' }
+
+    # ─── Chat et modération ───
+    Message:
+      type: object
+      required: [id, author, body, isHidden, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        author: { $ref: '#/components/schemas/PublicUser' }
+        body:
+          type: [string, 'null']
+          maxLength: 280
+          description: Texte **brut** (échappé à l'affichage par le DOM virtuel) ; `null` si le message est masqué.
+        isHidden: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    PostMessageRequest:
+      type: object
+      required: [body]
+      additionalProperties: false
+      properties:
+        body: { type: string, minLength: 1, maxLength: 280 }
+    ReportReason:
+      type: string
+      enum: [insult, harassment, spam, other]
+    ReportRequest:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: { $ref: '#/components/schemas/ReportReason' }
+    AiVerdict:
+      type: string
+      enum: [acceptable, doubtful, toxic, to_review]
+      description: '`to_review` : l''IA n''a pas répondu en 5 s, décision humaine.'
+    ReportedMessage:
+      type: object
+      required: [messageId, gameId, author, body, aiVerdict, reportCount, reasons, isHidden, hiddenBy, firstReportedAt]
+      properties:
+        messageId: { type: integer, format: int64 }
+        gameId: { type: integer, format: int64 }
+        author:
+          type: object
+          required: [id, nickname]
+          properties:
+            id: { type: integer, format: int64 }
+            nickname: { type: string }
+        body: { type: string }
+        aiVerdict: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/AiVerdict' }] }
+        reportCount: { type: integer, minimum: 1 }
+        reasons:
+          type: object
+          description: Nombre de signalements par motif.
+          additionalProperties: { type: integer, minimum: 0 }
+        isHidden: { type: boolean }
+        hiddenBy: { type: [string, 'null'], enum: [auto, moderator, null] }
+        firstReportedAt: { type: string, format: date-time }
+    ReportedMessagePage:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ReportedMessage' }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    HideRequest:
+      type: object
+      required: [by]
+      additionalProperties: false
+      properties:
+        by: { type: string, enum: [auto, moderator] }
+    AdminStats:
+      type: object
+      required: [from, to, newUsers, activeUsers, gamesFinished, gamesCancelled, averageGameMinutes, messagesReported, messagesHidden]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        newUsers: { type: integer, minimum: 0 }
+        activeUsers: { type: integer, minimum: 0 }
+        gamesFinished: { type: integer, minimum: 0 }
+        gamesCancelled: { type: integer, minimum: 0 }
+        averageGameMinutes: { type: number, minimum: 0 }
+        messagesReported: { type: integer, minimum: 0 }
+        messagesHidden: { type: integer, minimum: 0 }
+
+    # ─── Après-partie ───
+    HistoryItem:
+      type: object
+      required: [gameId, finishedAt, endReason, rank, playerCount, ranking]
+      properties:
+        gameId: { type: integer, format: int64 }
+        finishedAt: { type: string, format: date-time }
+        endReason: { $ref: '#/components/schemas/EndReason' }
+        rank: { type: integer, minimum: 1, maximum: 4 }
+        playerCount: { type: integer, minimum: 3, maximum: 4 }
+        ranking:
+          type: array
+          items: { $ref: '#/components/schemas/RankingEntry' }
+    HistoryPage:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryItem' }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    LeaderboardEntry:
+      type: object
+      required: [rank, user, wins, gamesPlayed, winRate]
+      properties:
+        rank: { type: integer, minimum: 1 }
+        user: { $ref: '#/components/schemas/PublicUser' }
+        wins: { type: integer, minimum: 0 }
+        gamesPlayed: { type: integer, minimum: 1 }
+        winRate: { type: number, minimum: 0, maximum: 1 }
+    LeaderboardPage:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/LeaderboardEntry' }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    MoveType:
+      type: string
+      description: Types d'événements de `moves` (machines-a-etats.md § 7).
+      enum:
+        - game_started
+        - card_drawn
+        - card_played
+        - ability_used
+        - dice_rolled
+        - piece_moved
+        - turn_skipped
+        - turn_ended
+        - night_started
+        - night_ended
+        - player_excluded
+        - player_abandoned
+        - game_finished
+    ReplayStep:
+      type: object
+      required: [seq, round, seat, type, isAutomatic, params, board]
+      properties:
+        seq: { type: integer, minimum: 1 }
+        round: { type: integer, minimum: 0, maximum: 40 }
+        seat: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/Seat' }] }
+        type: { $ref: '#/components/schemas/MoveType' }
+        isAutomatic: { type: boolean }
+        params:
+          type: object
+          description: Paramètres **publics** de l'événement (carte jouée, cible, valeur du dé…). La carte piochée n'y figure pas.
+          additionalProperties: true
+        board: { $ref: '#/components/schemas/BoardView' }
+        cardCounts:
+          type: object
+          description: Nombre de cartes en main par siège après l'événement.
+          additionalProperties: { type: integer, minimum: 0, maximum: 4 }
+    ReplayPage:
+      type: object
+      required: [gameId, players, totalSteps, steps, nextFromSeq]
+      properties:
+        gameId: { type: integer, format: int64 }
+        players:
+          type: array
+          items:
+            type: object
+            required: [seat, color, user]
+            properties:
+              seat: { $ref: '#/components/schemas/Seat' }
+              color: { $ref: '#/components/schemas/Color' }
+              user: { $ref: '#/components/schemas/PublicUser' }
+        totalSteps: { type: integer, minimum: 1 }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/ReplayStep' }
+        nextFromSeq: { type: [integer, 'null'], description: '`null` sur la dernière page.' }
+    Invitation:
+      type: object
+      required: [id, gameId, invitedBy, status, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        gameId: { type: integer, format: int64 }
+        invitedBy: { $ref: '#/components/schemas/PublicUser' }
+        status: { type: string, enum: [pending, accepted, declined, expired] }
+        createdAt: { type: string, format: date-time }
+    InvitationAnswer:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [accepted, declined] }
+    InvitationResult:
+      type: object
+      required: [invitation, game]
+      properties:
+        invitation: { $ref: '#/components/schemas/Invitation' }
+        game:
+          description: Vue de la salle si l'invitation est acceptée, sinon `null`.
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/GameView'
+
+    # ─── Webhooks et technique ───
+    WebhookEnvelope:
+      type: object
+      required: [id, event, occurredAt, data]
+      properties:
+        id: { type: string, format: uuid, description: Identique à `X-Nyx-Delivery`. }
+        event: { type: string, enum: [user.registered, message.reported, game.finished] }
+        occurredAt: { type: string, format: date-time }
+        data: { type: object }
+    Health:
+      type: object
+      required: [status, database]
+      properties:
+        status: { type: string, const: ok }
+        database: { type: string, const: ok }

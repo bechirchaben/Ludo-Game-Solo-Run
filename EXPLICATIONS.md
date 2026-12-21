@@ -8,6 +8,7 @@
 | Date | Session | Sections ajoutées / modifiées |
 |---|---|---|
 | 18/12/2026 | 1 — Analyse et pilotage | Création : §1 à §9 |
+| 18/12/2026 | 2 — Règles v1 (S0-03) | §3 : ajout de §3.1 « Les règles v1 : décisions et raisonnement » |
 
 ## Sommaire
 
@@ -97,7 +98,45 @@ Dossier PDF (25-40 p), dépôt de code, solution qui se lance en une commande av
 - la main d'un joueur ne doit **jamais** être envoyée aux autres (sécurité) ;
 - les cas particuliers (égalité, déconnexion, abandon) doivent être écrits.
 
-Les règles d'origine contiennent **18 ambiguïtés** (ex. : « adjacent », c'est quoi ? que se passe-t-il si on atterrit sur le Chevalier avec un 4 ?). Les trancher est la première tâche du Sprint 0 : un moteur de règles ne peut pas coder une règle floue.
+Les règles d'origine contiennent **18 ambiguïtés** (ex. : « adjacent », c'est quoi ? que se passe-t-il si on atterrit sur le Chevalier avec un 4 ?). Elles ont été tranchées en session 2 (règles v1, voir §3.1) : un moteur de règles ne peut pas coder une règle floue.
+
+### 3.1 Les règles v1 : décisions et raisonnement
+
+> Document de référence : [docs/conception/regles-du-jeu.md](docs/conception/regles-du-jeu.md) (v1). Ici, on explique **pourquoi** il est écrit ainsi, pour pouvoir le défendre à l'oral.
+
+**Comment les règles ont été décidées.** Par un **entretien** : une question à la fois, chaque question accompagnée d'une proposition, jusqu'à ce que les réponses suivantes deviennent prévisibles (skill `interview-me`). Cinq décisions ont été posées explicitement : l'ambition du contenu, le moment des actions, le minuteur, la liste des cartes et la synthèse finale. Les autres découlent du **principe directeur** que ces réponses ont fait apparaître : *en cas de doute, la règle la plus simple et la plus déterministe.* Toutes sont tracées au §12 du document de règles.
+
+**Les 5 décisions structurantes, et l'argument à donner au jury :**
+
+| Décision | Pourquoi |
+|---|---|
+| **Ambition « cœur solide + nuit légère »** | Garder ce qui fait l'identité du jeu (personnages, cartes, nuit) sans risquer de ne pas finir seul en 3 semaines. La nuit est « Could » : c'est la première chose coupée en cas de retard (règle de coupe MoSCoW) |
+| **Carte et capacité seulement avant le lancer** | Une phase d'action de moins, donc une machine à états plus petite, moins de cas de test et une interface plus simple (notamment au clavier et au lecteur d'écran). On perd un peu de tactique, consciemment |
+| **Minuteur de 30 s par décision** | Les actions ont lieu avant le lancer, donc une décision est courte. Une partie à 4 reste autour de 20-30 min |
+| **9 cartes Jour (30 exemplaires), 3 cartes Sombres (12)** | Assez de variété pour être un vrai jeu, mais chaque effet est **déterministe** une fois l'aléa tiré, donc testable |
+| **Pièges visibles** | Le sujet demande un **aperçu des coups calculé côté client**. Si les pièges étaient cachés, le client ne pourrait pas prévoir le résultat d'un coup, et le serveur devrait filtrer l'état pour chaque joueur. Seules les mains restent cachées |
+
+**Concept clé n°1 : la « progression ».** Au lieu de stocker « case 37 du plateau », chaque personnage a une **progression** propre à sa couleur : −1 en base, 0 à 50 sur le circuit, 51 à 55 dans le chemin de finition, 56 arrivé. La case réelle se calcule : `(caseDeDépart + progression) mod 52`.
+- *Pourquoi ?* Toutes les règles deviennent **indépendantes de la couleur** : « avancer de 4 », c'est `progression + 4` pour tout le monde. « Arrivée exacte », c'est `progression + distance ≤ 56`. On écrit la règle une fois, et non quatre.
+- Le `mod 52` (modulo) sert à faire « boucler » le circuit : après la case 51 vient la case 0.
+
+**Concept clé n°2 : l'ordre de calcul.** Plusieurs effets modifient un lancer (Dé Pipé, Lancer Maudit, Trot, bonus nocturne). Sans un ordre fixé, deux implémentations (PHP et JS) peuvent donner deux résultats différents. Le §4.4 fixe donc : valeur brute → malédiction → **valeur du dé** (utilisée pour le 6 et l'Armure) → bonus des passifs → **distance parcourue**. C'est ce qui permet à l'aperçu client et au serveur d'être d'accord.
+
+**Concept clé n°3 : la machine à états du tour.** Un tour est une suite d'**états** (Pioche, Action, Lancer, Déplacement, Résolution, Fin) avec des **transitions** autorisées. Le serveur refuse toute action qui n'est pas permise dans l'état courant (ex. : jouer une carte pendant le Déplacement). C'est simple à tester : *pour chaque état, quelles actions sont acceptées ?* Le ticket S0-05 la formalisera en diagramme Mermaid.
+
+**Concept clé n°4 : le déterminisme, pour le rejeu.** Le rejeu pas à pas (exigence de l'angle A) ne marche que si, avec les **mêmes aléas enregistrés**, on obtient **exactement** la même partie. D'où :
+- tous les aléas sont tirés par le serveur et enregistrés (§10 des règles) ;
+- l'action automatique n'a pas de hasard : elle prend le personnage le plus avancé, et les égalités sont départagées par un ordre fixe ;
+- le classement final a un dernier critère (l'ordre de passage) qui rend toute égalité impossible.
+
+**Concept clé n°5 : la déconnexion sans règle spéciale.** Plutôt que de gérer un délai de reconnexion à part, on réutilise le minuteur : un absent subit l'action automatique, et il est exclu après 3 tours automatiques consécutifs. Un seul mécanisme au lieu de deux, donc moins de bugs. C'est un bon exemple de **simplification par réutilisation** à citer à l'oral.
+
+**Des règles aux tests.** Chaque règle doit pouvoir devenir un test. Le §11 des règles en donne 7 (ex. : *un personnage à la progression 54 qui obtient 3 → coup illégal*). Ils seront repris tels quels dans les tests du moteur de règles (exigence Q1 : 15 cas de règles).
+
+**Questions probables du jury sur les règles :**
+- *« Pourquoi avoir changé les règles d'origine ? »* → Le sujet prime (3 joueurs minimum, minuteur, serveur arbitre, rejeu) ; et en solo, chaque mécanique coûte du temps de code et de test. Toutes les adaptations sont tracées.
+- *« Comment garantissez-vous que le client et le serveur calculent pareil ? »* → Règles déterministes, ordre de calcul fixé, mêmes cas de test exécutés en PHP et en JS.
+- *« Que se passe-t-il si un joueur ferme son onglet ? »* → Action automatique à chaque expiration, exclusion après 3 tours automatiques ; s'il ne reste qu'un joueur, il gagne.
 
 ---
 

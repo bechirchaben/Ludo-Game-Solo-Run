@@ -75,3 +75,10 @@
 - Vérification : les 4 diagrammes ont été passés dans l'analyseur officiel de Mermaid (aucune erreur) avant la PR.
 - Correction : l'IA a repéré que le ticket S3-04 parlait encore d'un délai de reconnexion supprimé par les règles v1, et l'a aligné.
 - Analyse critique : les chemins d'API des séquences sont provisoires. Ils devront être repris à l'identique dans l'OpenAPI (S0-11), ou les diagrammes devront être corrigés.
+
+**Suite de la session 3 — Machines à états (S0-05)** :
+- Prompt : « Fusionne la PR #87 et passe au ticket #5. »
+- Résultat : 4 machines à états (partie, tour, joueur, jour / nuit), tableaux de transitions, 17 transitions illégales, liste des événements enregistrés.
+- Vérification : 4 diagrammes `stateDiagram-v2` validés par l'analyseur Mermaid.
+- Correction : la description du ticket mentionnait encore une phase « action après » supprimée par les règles v1 ; elle a été alignée.
+- Analyse critique : l'IA a ajouté une règle absente des règles v1, l'annulation d'une salle inactive depuis 30 min. Elle est notée dans decisions.md « à confirmer ». Les codes d'erreur proposés devront être repris dans l'OpenAPI (S0-11).

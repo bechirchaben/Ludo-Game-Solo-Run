@@ -10,7 +10,7 @@
 | A1 Fiche studio et jeu, problématique reformulée, angle A déclaré (J1) | docs/conception/studio-et-jeu.md | S0-02 | ☑ |
 | A1 Parcours joueurs complets | docs/conception/parcours.md | S0-04 | ☑ |
 | A1 ≥ 3 parcours détaillés et visualisés | idem (séquences Mermaid) | S0-04 | ☑ |
-| A1 Machine à états partie + tour | docs/conception/machines-a-etats.md | S0-05 | ☐ |
+| A1 Machine à états partie + tour | docs/conception/machines-a-etats.md | S0-05 | ☑ |
 | A1 ≥ 15 user stories MoSCoW + critères | docs/conception/user-stories.md | S0-06 | ☐ |
 | A1 Analyse des risques + parades | docs/conception/risques.md | S0-07 | ☐ |
 | A2 PHP : cycle de requête + UML ≥ 15 classes | docs/architecture/nyx-php.md | S0-12 | ☐ |

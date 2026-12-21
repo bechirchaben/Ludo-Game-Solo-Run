@@ -36,7 +36,7 @@
       "verif": ["Les diagrammes s'affichent sur GitHub"], "deps": ["S0-03"], "skills": ["spec-driven-development"] },
     { "id": "S0-05", "sprint": 0, "part": "A1", "area": "conception", "type": "docs", "priority": "Must", "size": "S",
       "title": "Machines à états de la partie et du tour",
-      "desc": "Documenter la machine à états de la partie (en attente → prête → en cours → terminée / abandonnée) et celle du tour (pioche → action avant → lancer → déplacement → action après → fin), avec transitions autorisées et déclencheurs (joueur, minuteur, serveur).",
+      "desc": "Documenter la machine à états de la partie (en attente → prête → en cours → terminée / abandonnée) et celle du tour (pioche → action (avant le lancer uniquement) → lancer → déplacement → résolution → lancer supplémentaire éventuel → fin, conformément aux règles v1 § 4.1), avec transitions autorisées et déclencheurs (joueur, minuteur, serveur).",
       "ac": ["Diagrammes stateDiagram Mermaid", "Tableau des transitions : état source, événement, garde, état cible", "Transitions illégales listées (seront des cas de test)"],
       "verif": ["Chaque transition a un déclencheur explicite"], "deps": ["S0-03"], "skills": [] },
     { "id": "S0-06", "sprint": 0, "part": "A1", "area": "conception", "type": "docs", "priority": "Must", "size": "M",

@@ -107,3 +107,9 @@
 - Vérification : noms des variables de purge de n8n vérifiés dans la documentation officielle (ctx7) ; un script a contrôlé que chaque colonne 🔒 du dictionnaire figure dans le registre.
 - Correction : en appliquant la minimisation, l'IA a relevé que l'envoi du pseudonyme à l'API Claude était inutile ; quatre documents et le ticket #63 ont été alignés sur « texte seul ».
 - Analyse critique : les conditions de conservation et de transfert d'Anthropic n'ont pas été affirmées de mémoire. Elles sont à vérifier et citer lors de l'intégration (S3-13).
+
+**Suite de la session 3 — Concurrence (S0-10)** :
+- Prompt : « Fusionne la PR #92 et passe au ticket #10. »
+- Résultat : stratégie en 3 protections (verrou de ligne, version attendue, clé d'idempotence), scénario pas à pas, comparaison avec le verrou optimiste seul, `SERIALIZABLE` et un verrou par fichier, 8 cas de test.
+- Vérification : diagramme validé par l'analyseur Mermaid ; le compte des transitions illégales a été mis à jour dans les 3 documents qui le citaient.
+- Analyse critique : l'ordre « idempotence avant version » et le minuteur « vérifié deux fois » sont des points subtils ; ils devront être couverts par les tests C2 à C4 dès le Sprint 2, car une erreur ici ne se verrait qu'en conditions réelles.

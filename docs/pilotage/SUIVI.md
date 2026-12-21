@@ -15,8 +15,9 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-09** (#9) : fusionner la PR `docs/9-rgpd`.
-3. **S0-10** (#10) : machines à états partie + tour (le tour est déjà décrit au § 4.1 des règles v1 : le passer en Mermaid).
+2. **S0-10** (#10) : fusionner la PR `docs/10-concurrence`.
+3. **S0-11** (#11) : contrat OpenAPI (reprendre les chemins provisoires des parcours et tous les codes d'erreur X1 à X18, `VALIDATION_FAILED`, `GAME_BUSY`).
+4. Puis S0-12 à S0-16 (architecture des 3 frameworks, synchronisation, ADR) : machines à états partie + tour (le tour est déjà décrit au § 4.1 des règles v1 : le passer en Mermaid).
 5. Puis S0-08 (données) → S0-11 (OpenAPI) → architecture et ADR → charte et maquettes.
 
 ## Sessions
@@ -47,6 +48,9 @@
 
 - PR #91 fusionnée (#8 terminé).
 - [registre-rgpd.md](../donnees/registre-rgpd.md) (S0-09) : 7 traitements (finalité, base légale, données, destinataires, durées chiffrées), ce qui sort de l'API, droits des personnes, validation de chaque champ (9 règles génériques). IA limitée au texte du message (parcours, EXPLICATIONS, S3-13 / #63 alignés). Purge n8n ajoutée à `.env.example` (variables vérifiées dans la documentation n8n via ctx7).
+
+- PR #92 fusionnée (#9 terminé).
+- [concurrence.md](../donnees/concurrence.md) (S0-10) : 6 situations concurrentes, stratégie verrou de ligne + version + idempotence, règles d'implémentation, scénario des deux onglets pas à pas (diagramme + tableau), comparaison avec 3 alternatives, 8 cas de test. Code `ALREADY_IN_GAME` ajouté (X18). EXPLICATIONS § 5.7 réécrit.
 
 **Blocage** : le projet n°3 est **privé** ; le rendre visible avant d'envoyer le lien aux enseignants.
 

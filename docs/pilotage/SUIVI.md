@@ -15,8 +15,9 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-07** (#7) : fusionner la PR `docs/7-risques`.
-3. **S0-08** (#8) : machines à états partie + tour (le tour est déjà décrit au § 4.1 des règles v1 : le passer en Mermaid).
+2. **S0-08** (#8) : fusionner la PR `docs/8-donnees`.
+3. **S0-09** (#9) : registre RGPD et validation des champs (colonnes 🔒 du dictionnaire).
+4. **S0-10** (#10) : machines à états partie + tour (le tour est déjà décrit au § 4.1 des règles v1 : le passer en Mermaid).
 5. Puis S0-08 (données) → S0-11 (OpenAPI) → architecture et ADR → charte et maquettes.
 
 ## Sessions
@@ -41,6 +42,9 @@
 
 - PR #89 fusionnée (#6 terminé).
 - [risques.md](../conception/risques.md) (S0-07) : 20 risques (intégrité de la partie, sécurité, services tiers, projet), échelle P × I, parade reliée à un ticket ou une règle, test de vérification pour chacun, carte de chaleur ; cohérence vérifiée par script.
+
+- PR #90 fusionnée (#7 terminé).
+- [modele-de-donnees.md](../donnees/modele-de-donnees.md) et [dictionnaire.md](../donnees/dictionnaire.md) (S0-08) : MCD, MLD (13 tables), 3FN justifiée avec écarts assumés, preuve du rejeu, structure de l'instantané JSON, index ; dictionnaire complet avec contenu de la table `cards`. Cohérence MLD / dictionnaire et totaux des paquets vérifiés par script.
 
 **Blocage** : le projet n°3 est **privé** ; le rendre visible avant d'envoyer le lien aux enseignants.
 

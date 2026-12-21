@@ -94,3 +94,9 @@
 - Résultat : registre de 20 risques avec probabilité, impact, criticité, parade, ticket et test de vérification ; carte de chaleur.
 - Vérification : un script a contrôlé les numéros de tickets cités, le calcul P × I et la concordance de la carte de chaleur avec le registre.
 - Analyse critique : les notes P et I sont des estimations, à réévaluer à chaque revue de sprint. L'IA a proposé un fichier de cas de règles partagé entre PHP et JS (R06) : décision à acter dans un ADR.
+
+**Suite de la session 3 — Modèle de données (S0-08)** :
+- Prompt : « Fusionne la PR #90 et passe au ticket #8. »
+- Résultat : MCD et MLD en Mermaid (13 tables), justification de la 3FN, preuve que le rejeu n'utilise que ces tables, dictionnaire de chaque colonne.
+- Vérification : diagrammes validés par l'analyseur Mermaid ; un script a comparé table par table et colonne par colonne le MLD et le dictionnaire, et vérifié les totaux des paquets (30 et 12).
+- Analyse critique : le choix « instantané JSON + historique » a été fait par l'IA sans question dédiée. Il est structurant (moteur de règles, synchronisation, rejeu) et sera argumenté dans un ADR, avec l'alternative d'un état entièrement relationnel.

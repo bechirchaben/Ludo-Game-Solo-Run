@@ -13,6 +13,7 @@
 | 21/12/2026 | 3 (suite) — Parcours (S0-04) | §3 : ajout de §3.3 « Les parcours et les diagrammes de séquence » |
 | 21/12/2026 | 3 (suite) — Machines à états (S0-05) | §3 : ajout de §3.4 « Les machines à états » |
 | 21/12/2026 | 3 (suite) — User stories (S0-06) | §3 : ajout de §3.5 « Les user stories » |
+| 21/12/2026 | 3 (suite) — Risques (S0-07) | §3 : ajout de §3.6 « L'analyse des risques » |
 
 ## Sommaire
 
@@ -248,6 +249,37 @@ Le script a trouvé un oubli : le ticket des transactions de jeu (S2-08) n'étai
 **L'accessibilité est dans les critères, pas à part.** Beaucoup de critères parlent de clavier, de focus, d'annonces au lecteur d'écran ou d'information « pas seulement par la couleur ». Ainsi, une story n'est pas finie tant qu'elle n'est pas accessible : c'est ce que veut dire « accessibilité dès la conception ».
 
 **La sécurité aussi.** Le hash jamais renvoyé, le message d'erreur de connexion qui ne dit pas *quel* champ est faux (pour ne pas aider à deviner les comptes), le jeton révoqué à la déconnexion, le message de chat échappé (contre le XSS) : tous ces critères deviendront des tests de sécurité.
+
+### 3.6 L'analyse des risques
+
+> Document : [docs/conception/risques.md](docs/conception/risques.md) (ticket S0-07).
+
+**Pourquoi analyser les risques avant de coder ?** Un risque est un événement qui **peut** arriver et qui ferait du tort au projet. Le repérer en conception coûte une ligne de tableau ; le découvrir en démo coûte la note. L'analyse répond à trois questions pour chaque risque : *est-ce probable ? est-ce grave ? que fait-on contre ?*
+
+**La méthode : probabilité × impact.** On note chaque risque de 1 à 3 en **probabilité** (P) et en **impact** (I). Leur produit donne la **criticité** C (de 1 à 9). C'est une méthode simple et classique, qui suffit pour **prioriser** : on traite d'abord ce qui est à la fois probable et grave. La **carte de chaleur** (§ 3 du document) place chaque risque dans une grille 3 × 3 pour le voir d'un coup d'œil.
+
+**Une parade, c'est deux choses :**
+- la **prévention**, qui empêche le risque de se produire (ex. : le dé est tiré par le serveur, donc un client ne peut pas tricher sur sa valeur) ;
+- la **preuve**, un test qui montre que la prévention marche (ex. : envoyer une valeur de dé dans la requête et vérifier qu'elle est ignorée).
+
+Sans la seconde, la parade n'est qu'une promesse. C'est pourquoi chaque ligne du registre a une colonne « Test de vérification ». Elles deviendront des cas du cahier de tests (S0-20, S4-01).
+
+**Les 3 risques à criticité 9, à savoir défendre :**
+
+| Risque | Pourquoi il est critique | Parade |
+|---|---|---|
+| **R02 Actions illégales** | N'importe qui peut envoyer n'importe quelle requête à une API, même sans passer par l'interface | La machine à états refuse tout ce qui n'est pas une transition permise, et journalise le refus |
+| **R09 XSS** | Un pseudonyme ou un message contenant du code s'exécuterait chez tous les autres joueurs (vol de jeton, par exemple) | Le DOM virtuel écrit le texte avec `textContent`, jamais en HTML, et une politique de sécurité du contenu (CSP) bloque les scripts injectés |
+| **R17 Retard en solo** | Un seul développeur, 32 jours, et une compétence « non acquise » invalide le bloc | Règle de coupe MoSCoW : on coupe le *Could*, puis le *Should*, jamais le *Must* |
+
+**Quelques notions de sécurité qui apparaissent ici :**
+- **Projection de l'état** (R08) : le serveur ne renvoie jamais « la partie » telle qu'en base, mais une **vue calculée pour chaque joueur**. Elle contient sa main, et seulement le **nombre** de cartes des autres. On construit la réponse par **liste blanche** (les champs autorisés) plutôt que de retirer les champs sensibles, car un champ oublié ne fuit alors jamais.
+- **Injection SQL** (R10) : si on colle une saisie dans une requête SQL, un code comme `' OR 1=1 --` change le sens de la requête. Une **requête préparée** envoie la requête et les valeurs **séparément** : la valeur ne peut jamais devenir du SQL.
+- **Force brute** (R11) : essayer des milliers de mots de passe. La **limitation du débit** (429 après trop d'essais) rend l'attaque trop lente pour réussir.
+
+**Un risque « humain » : R20.** « Ne pas savoir expliquer son code » est un vrai risque quand on code avec une IA, et le jury le sait. Sa parade est ce fichier même, avec le journal des sessions d'IA et la relecture ligne par ligne du Sprint 5. C'est un bon point à assumer à l'oral : *« j'ai identifié ce risque dès la conception et voici comment je l'ai traité »*.
+
+**Plan B pour le choix du jeu (R18).** Si l'équipe pédagogique refuse Ludo: Realm of Shadows, la règle d'or nous protège : les trois frameworks ne connaissent pas le jeu. Seuls les règles, le moteur de règles et le thème de `apps/ludo/` changeraient.
 ---
 
 ## 4. Architecture globale

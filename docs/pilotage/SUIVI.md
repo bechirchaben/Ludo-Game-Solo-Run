@@ -15,9 +15,8 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-06** (#6) : fusionner la PR `docs/6-user-stories`.
-3. **S0-07** (#7) : analyse des risques.
-4. **S0-08** (#8) : machines à états partie + tour (le tour est déjà décrit au § 4.1 des règles v1 : le passer en Mermaid).
+2. **S0-07** (#7) : fusionner la PR `docs/7-risques`.
+3. **S0-08** (#8) : machines à états partie + tour (le tour est déjà décrit au § 4.1 des règles v1 : le passer en Mermaid).
 5. Puis S0-08 (données) → S0-11 (OpenAPI) → architecture et ADR → charte et maquettes.
 
 ## Sessions
@@ -39,6 +38,9 @@
 
 - PR #88 fusionnée (#5 terminé).
 - [user-stories.md](../conception/user-stories.md) (S0-06) : 24 stories (22 Must, 1 Should, 1 Could), 2 à 4 critères Given/When/Then chacune, tickets liés ; couverture vérifiée par script (S2-08 rattaché, US-23 et US-24 ajoutées).
+
+- PR #89 fusionnée (#6 terminé).
+- [risques.md](../conception/risques.md) (S0-07) : 20 risques (intégrité de la partie, sécurité, services tiers, projet), échelle P × I, parade reliée à un ticket ou une règle, test de vérification pour chacun, carte de chaleur ; cohérence vérifiée par script.
 
 **Blocage** : le projet n°3 est **privé** ; le rendre visible avant d'envoyer le lien aux enseignants.
 

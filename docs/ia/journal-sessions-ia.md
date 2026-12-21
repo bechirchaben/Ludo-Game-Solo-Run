@@ -88,3 +88,9 @@
 - Résultat : 24 user stories avec critères Given/When/Then, priorités alignées sur le backlog, traçabilité vers les tickets.
 - Vérification : un script a contrôlé l'existence et le numéro de chaque ticket cité, la couverture des *Must* et le nombre de critères par story. Il a détecté un ticket *Must* (S2-08) rattaché à aucune story, corrigé avant la PR.
 - Analyse critique : les règles de validation du compte (pseudonyme 3-20 caractères, mot de passe d'au moins 12) et l'absence de « mot de passe oublié » sont des choix de l'IA, notés dans decisions.md ; à confirmer en même temps que le registre RGPD (S0-09).
+
+**Suite de la session 3 — Risques (S0-07)** :
+- Prompt : « Fusionne la PR #89 et passe au ticket #7. »
+- Résultat : registre de 20 risques avec probabilité, impact, criticité, parade, ticket et test de vérification ; carte de chaleur.
+- Vérification : un script a contrôlé les numéros de tickets cités, le calcul P × I et la concordance de la carte de chaleur avec le registre.
+- Analyse critique : les notes P et I sont des estimations, à réévaluer à chaque revue de sprint. L'IA a proposé un fichier de cas de règles partagé entre PHP et JS (R06) : décision à acter dans un ADR.

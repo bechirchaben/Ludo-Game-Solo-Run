@@ -15,9 +15,8 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-02** (#2) : fusionner la PR `docs/2-studio-et-jeu`.
-3. **S0-04** (#4) : parcours joueurs + 3 séquences Mermaid.
-4. **S0-05** (#5) : machines à états partie + tour (le tour est déjà décrit au § 4.1 des règles v1 : le passer en Mermaid).
+2. **S0-04** (#4) : fusionner la PR `docs/4-parcours`.
+3. **S0-05** (#5) : machines à états partie + tour (le tour est déjà décrit au § 4.1 des règles v1 : le passer en Mermaid).
 5. Puis S0-08 (données) → S0-11 (OpenAPI) → architecture et ADR → charte et maquettes.
 
 ## Sessions
@@ -28,6 +27,10 @@
 - [studio-et-jeu.md](../conception/studio-et-jeu.md) : Studio Nyx (valeurs, rôles tenus en solo), fiche jeu (public, durée, supports, rejouabilité), problématique reformulée, angle A et ses 4 minimums reliés aux règles et aux tickets.
 - Brouillon du message de validation à l'équipe pédagogique (solo, sprints d'une semaine, revue en solo, **choix du jeu** déjà pris par l'ancien groupe).
 - EXPLICATIONS.md § 3.2, EXIGENCES.md, decisions.md, journal IA.
+
+- PR #86 fusionnée (#2 terminé).
+- [parcours.md](../conception/parcours.md) (S0-04) : profils, user flow global, 7 écrans, 3 diagrammes de séquence (rejoindre par code, jouer un tour, modérer un message signalé), 22 identifiants de user stories réservés pour S0-06. Diagrammes vérifiés avec l'analyseur Mermaid.
+- Ticket S3-04 (#54) aligné sur les règles v1 (plus de délai de reconnexion séparé).
 
 **Blocage** : le projet n°3 est **privé** ; le rendre visible avant d'envoyer le lien aux enseignants.
 

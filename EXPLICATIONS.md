@@ -10,6 +10,7 @@
 | 18/12/2026 | 1 — Analyse et pilotage | Création : §1 à §9 |
 | 18/12/2026 | 2 — Règles v1 (S0-03) | §3 : ajout de §3.1 « Les règles v1 : décisions et raisonnement » |
 | 21/12/2026 | 3 — Fiche studio et jeu (S0-02), validation (S0-01) | §3 : ajout de §3.2 « La fiche studio et jeu (jalon J1) » |
+| 21/12/2026 | 3 (suite) — Parcours (S0-04) | §3 : ajout de §3.3 « Les parcours et les diagrammes de séquence » |
 
 ## Sommaire
 
@@ -162,6 +163,35 @@ Les règles d'origine contiennent **18 ambiguïtés** (ex. : « adjacent », c'e
 **L'angle A.** Le sujet impose de choisir entre deux angles, et ce choix n'est plus modifiable après J3. L'angle A (tour par tour) s'impose pour un Ludo, et ses **4 minimums** sont reliés dans la fiche aux paragraphes des règles qui les rendent possibles et aux tickets qui les codent. Ce tableau « exigence → règle → ticket » est la meilleure réponse à la question du jury *« comment avez-vous garanti que l'angle A est respecté ? »*.
 
 **Le point de vigilance du choix du jeu.** Le sujet dit : « deux groupes ne peuvent pas choisir le même jeu ». Ce jeu était celui de ton ancien groupe. C'est pourquoi la demande de validation à l'équipe pédagogique (ticket S0-01) le mentionne explicitement : mieux vaut poser la question maintenant qu'au J3.
+
+### 3.3 Les parcours et les diagrammes de séquence
+
+> Document : [docs/conception/parcours.md](docs/conception/parcours.md) (ticket S0-04).
+
+**Deux types de diagrammes, deux questions différentes :**
+
+| Diagramme | Question à laquelle il répond | Dans le document |
+|---|---|---|
+| **User flow** (diagramme de flux, `flowchart`) | *Par quels écrans passe un joueur, et quels choix fait-il ?* Vue d'ensemble, sans technique | § 2 : de l'arrivée sur le site jusqu'au rejeu |
+| **Diagramme de séquence** (`sequenceDiagram`) | *Qui parle à qui, dans quel ordre, pour réaliser une action ?* Vue détaillée, avec la technique | § 3 à § 5 : trois parcours précis |
+
+**Comment lire un diagramme de séquence** : chaque colonne est un acteur (une personne ou un système) ; le temps s'écoule de haut en bas ; une flèche pleine (`->>`) est une demande, une flèche pointillée (`-->>`) est une réponse. Les blocs `alt` montrent des **alternatives** (si… sinon…), `opt` une étape **optionnelle**, `loop` une **répétition**.
+
+**Pourquoi Mermaid ?** Les diagrammes sont écrits en **texte** dans le Markdown, et GitHub les dessine. Ils sont versionnés avec le code, modifiables en une ligne, et se copient tels quels dans le dossier PDF. Ils ont été vérifiés avec l'analyseur officiel de Mermaid avant la PR.
+
+**Les trois séquences, et ce qu'elles prouvent :**
+
+1. **Rejoindre une partie par code** : la **concurrence** (`SELECT … FOR UPDATE` : deux joueurs ne peuvent pas prendre la dernière place en même temps) et des **codes HTTP justifiés** (404 « n'existe pas », 409 « conflit avec l'état actuel »). On y voit aussi la **sobriété** : l'hôte reçoit un 304 vide tant que rien ne change.
+2. **Jouer un tour** : les quatre minimums de l'angle A dans un seul schéma. Le serveur tire le dé et l'enregistre (rejeu) ; le client calcule l'**aperçu** des coups, et le serveur les **revérifie** ; la **version d'état** refuse un coup basé sur un état périmé (409) ; l'**action automatique** est déclenchée quand l'échéance est dépassée.
+3. **Modérer un message signalé** : la partie C du sujet. Un **webhook signé HMAC** part vers n8n, qui vérifie la signature, teste une **condition** (3 signalements), puis agit **via l'API** avec une clé d'administration. L'**IA** trie le message avec un **repli humain** si elle ne répond pas en 5 s.
+
+**Notion clé : la clé d'idempotence.** Si le joueur double-clique, ou si le réseau renvoie la même requête, le serveur reçoit deux fois « déplacer le Chevalier ». La clé d'idempotence est un identifiant unique généré par le client pour **chaque intention**. Si le serveur l'a déjà vue, il renvoie le résultat déjà calculé au lieu de rejouer le coup.
+
+**Notion clé : le minuteur « paresseux ».** PHP ne tourne pas en continu : il répond à des requêtes, puis s'arrête. Comment déclencher l'action automatique à la 30e seconde, alors ? L'**échéance** est stockée en base. À **chaque** lecture de l'état (et les joueurs interrogent toutes les 1 à 2 s), le serveur vérifie si elle est dépassée et joue l'action automatique si besoin. Une commande planifiable prend le relais si plus personne n'interroge.
+
+**Le lien avec les user stories.** Chaque séquence renvoie à des identifiants `US-xx`. La liste (§ 6 du document) fixe déjà les 22 identifiants et leur priorité MoSCoW. Le ticket S0-06 les rédigera en entier, avec leurs critères d'acceptation, **sans changer les numéros**. C'est ce qui permet la traçabilité *exigence → parcours → story → ticket → test*.
+
+**Les écrans.** Le parcours global fait apparaître 7 écrans (E1 à E7). Ils serviront de liste de départ aux maquettes (S0-19), qui doivent en compter au moins 6.
 ---
 
 ## 4. Architecture globale

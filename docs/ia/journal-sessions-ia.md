@@ -68,3 +68,10 @@
 
 **Analyse critique** :
 - Le public visé (amis à distance, 10 ans et plus) et la durée (20-30 min) sont des **propositions** de l'IA : la durée repose sur la limite de 40 tours de table et devra être mesurée sur de vraies parties au Sprint 3.
+
+**Suite de la session 3 — Parcours (S0-04)** :
+- Prompt : « Fusionne la PR #86 et passe au ticket #4. »
+- Résultat : parcours global, 7 écrans, 3 diagrammes de séquence, 22 identifiants de user stories.
+- Vérification : les 4 diagrammes ont été passés dans l'analyseur officiel de Mermaid (aucune erreur) avant la PR.
+- Correction : l'IA a repéré que le ticket S3-04 parlait encore d'un délai de reconnexion supprimé par les règles v1, et l'a aligné.
+- Analyse critique : les chemins d'API des séquences sont provisoires. Ils devront être repris à l'identique dans l'OpenAPI (S0-11), ou les diagrammes devront être corrigés.

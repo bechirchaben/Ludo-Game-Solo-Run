@@ -22,6 +22,7 @@
 | 22/12/2026 | 4 (suite) — Architecture de nyx-js (S0-13) | Ajout de §4.5 « L'architecture de nyx-js » ; §5.10 complété (diff par clé, LIS) ; §9 : question 14 |
 | 22/12/2026 | 4 (suite) — Architecture de nyx-sass (S0-14) | Ajout de §4.6 « L'architecture de nyx-sass » ; §5.17 réécrit (exemple `.nyx-card` remplacé : il violait la règle d'or) ; §9 : question 15 |
 | 22/12/2026 | 4 (suite) — Synchronisation (S0-15) | §5.16 réécrit (version, fréquences revues, minuteur, hors ligne, action à l'issue inconnue, comparaison) ; §9 : questions 16 et 17 |
+| 22/12/2026 | 4 (suite) — ADR 001 à 008 (S0-16) | Ajout de §4.7 « Les décisions d'architecture (ADR) » ; §5.8 complété (expiration glissante) ; §9 : questions 18 et 19 |
 
 ## Sommaire
 
@@ -344,7 +345,7 @@ Le document liste aussi les **écarts assumés** (les colonnes JSON, les résult
 
 Pas besoin de **consentement** ici : il est réservé aux traitements non nécessaires (publicité, cookies de mesure…), que le jeu n'a pas.
 
-**Durées chiffrées, et pourquoi elles diffèrent.** Chaque durée correspond au **besoin** : un jeton ne sert que 2 h ; le chat n'a plus d'utilité 30 jours après la partie ; un message signalé est gardé 6 mois **comme preuve** ; le journal de sécurité 6 mois (ordre de grandeur recommandé pour les journaux). Une **commande de purge** planifiée applique ces durées chaque nuit. Sans elle, les durées ne seraient qu'une promesse.
+**Durées chiffrées, et pourquoi elles diffèrent.** Chaque durée correspond au **besoin** : un jeton ne sert que 2 h (prolongées à l'usage, 24 h au plus) ; le chat n'a plus d'utilité 30 jours après la partie ; un message signalé est gardé 6 mois **comme preuve** ; le journal de sécurité 6 mois (ordre de grandeur recommandé pour les journaux). Une **commande de purge** planifiée applique ces durées chaque nuit. Sans elle, les durées ne seraient qu'une promesse.
 
 **Minimisation : le cas de l'IA.** Pour classer un message comme insultant ou non, l'IA a besoin du **texte**, pas de savoir **qui** l'a écrit. On n'envoie donc **que le texte** : ni pseudonyme ni identifiant. Les documents qui prévoyaient « texte + pseudonyme » ont été corrigés. C'est un bon exemple à citer : *« on s'est demandé pour chaque donnée si le destinataire en avait vraiment besoin »*.
 
@@ -622,6 +623,28 @@ Le sélecteur `:root:not([data-nyx-theme='light'])` garantit qu'un joueur qui a 
 
 **Le piège découvert.** La vérification de la règle d'or cherche des morceaux de mots. `.nyx-card` contient `card`, `keyboard` et `dashboard` contiennent `board` : ces noms très courants feraient échouer la CI. Le composant « carte » s'appelle donc `.nyx-tile`.
 
+
+### 4.7 Les décisions d'architecture (ADR)
+
+> Dossier : [docs/adr/](docs/adr/README.md) (ticket S0-16).
+
+**Qu'est-ce qu'un ADR ?** Une fiche courte par grande décision. Elle contient le **contexte**, au moins **deux options comparées**, la **décision** et ses **conséquences**, bonnes et mauvaises. Le jury ne cherche pas « la bonne réponse » : il vérifie que tu as **comparé**, et que tu connais le prix de ton choix. Un ADR accepté ne se réécrit pas. Si on change d'avis, on écrit un nouvel ADR qui remplace l'ancien : l'histoire du raisonnement reste lisible.
+
+| ADR | Décision en une phrase | Le prix à connaître |
+|---|---|---|
+| 001 | Diff par clé, puis plus longue sous-suite croissante | Chaque liste doit fournir une clé stable |
+| 002 | Interrogation courte avec numéro de version | Des requêtes « pour rien » (des 304 de 200 octets) |
+| 003 | Jeton opaque aléatoire, stocké haché, 2 h glissantes | Une lecture en base par requête ; jeton lisible par un script injecté (`localStorage`) |
+| 004 | Conteneur qui lit les constructeurs par Reflection | Une liaison manquante ne se voit qu'à l'exécution |
+| 005 | ITCSS, tokens en propriétés CSS, `rem` uniquement | Les propriétés CSS ne marchent pas dans `@media` |
+| 006 | PostgreSQL, sans ORM, historique + instantané JSON | L'instantané n'est pas contraint par le schéma |
+| 007 | n8n auto-hébergé | Licence « fair-code », pas open source au sens strict ; vérification HMAC à monter soi-même |
+| 008 | Lanceur de tests maison, `node:test`, cas de règles partagés | Pas de mesure de couverture de code |
+
+**Deux choses apprises en écrivant les ADR.**
+- **La grille no code ne départage pas n8n et Node-RED** (72 contre 71 sur 80). L'ADR le dit franchement, puis explique ce qui tranche : des formulaires prêts pour des modérateurs qui ne codent pas, et un éditeur pensé pour le no code. À l'oral, c'est plus convaincant qu'une grille truquée pour faire gagner son favori.
+- **Un jeton de 2 h fixes expirerait en pleine partie.** Un joueur connecté depuis 1 h 50 serait renvoyé à l'écran de connexion au milieu d'un tour, et le minuteur jouerait à sa place. D'où l'**expiration glissante** : à chaque requête, s'il reste moins d'une heure, le jeton est prolongé de 2 h, sans jamais dépasser 24 h après sa création. La durée reste limitée, comme l'exige le sujet.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -700,7 +723,7 @@ Si l'auth échoue, le middleware Auth renvoie 401 sans jamais appeler le contrô
 **Comment on le teste.** Deux requêtes HTTP « simultanées » ne tombent jamais exactement au même moment, donc le test serait aléatoire. On ouvre plutôt **deux connexions PDO** dans un test PHP : la 1re verrouille sans valider, et on vérifie que la 2e attend. On valide ensuite la 1re et on observe la 2e. Le test est **reproductible** à chaque exécution.
 
 ### 5.8 Authentification par jetons opaques
-À la connexion, le serveur génère `bin2hex(random_bytes(32))`, en stocke le **hash** (sha256) en base avec une date d'expiration, et renvoie le jeton au client. À chaque requête : `Authorization: Bearer <jeton>` → on hache, on cherche en base, on vérifie l'expiration. Déconnexion = suppression en base (révocation immédiate, ce qu'un JWT ne permet pas simplement). Les mots de passe : `password_hash()` / `password_verify()` (bcrypt/argon2, salage automatique).
+À la connexion, le serveur génère `bin2hex(random_bytes(32))`, en stocke le **hash** (sha256) en base avec une date d'expiration, et renvoie le jeton au client. À chaque requête : `Authorization: Bearer <jeton>` → on hache, on cherche en base, on vérifie l'expiration. Déconnexion = révocation en base (`revoked_at`), immédiate, ce qu'un JWT ne permet pas simplement. **Expiration glissante** (ADR 003) : s'il reste moins d'une heure, le jeton est prolongé de 2 h à la requête suivante, sans dépasser 24 h depuis sa création ; un joueur actif n'est donc jamais déconnecté en pleine partie. Les mots de passe : `password_hash()` / `password_verify()` (bcrypt/argon2, salage automatique).
 
 ### 5.9 Limitation du débit (rate limiting)
 Compter les requêtes par utilisateur (ou IP) sur une fenêtre de temps ; au-delà → **429 Too Many Requests** + `Retry-After`. Protège contre le spam du chat et les scripts de triche.
@@ -899,3 +922,5 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 15. Comment ton thème sombre fonctionne-t-il sans recompiler ? (Les composants n'utilisent que des propriétés CSS `var(--nyx-color-…)`. Le thème redéfinit ces propriétés sur `:root`, selon le choix du joueur (`data-nyx-theme`) ou celui du système (`prefers-color-scheme`). Le navigateur recalcule tout seul.)
 16. Que se passe-t-il si tous les joueurs ferment leur onglet en pleine partie ? (Plus personne n'interroge, donc la commande planifiée `timers:tick` joue les actions automatiques toutes les 15 s au plus ; la nouvelle échéance part de l'action automatique, donc pas d'avalanche au retour d'un joueur ; après 3 tours automatiques, un joueur absent est exclu.)
 17. Le réseau coupe juste après que le joueur a cliqué « Déplacer ». Le coup est-il joué deux fois ? (Non : le nouvel essai porte la même clé d'idempotence, et le serveur reconnaît la clé. Si l'issue reste inconnue, on attend l'état suivant : une version plus récente signifie que l'intention est réglée, et on ne crée jamais de nouvelle clé.)
+18. Pourquoi pas un JWT ? (Un JWT ne peut pas être révoqué avant son expiration sans liste noire en base, ce qui annule son seul avantage, l'absence de lecture en base. Le jeton opaque est révocable à la déconnexion, et sa fuite depuis la base est inutile car seul son SHA-256 est stocké.)
+19. Ta grille met n8n et Node-RED à un point d'écart : pourquoi n8n ? (La grille montre qu'ils se valent techniquement. Ce qui tranche, ce sont les utilisateurs : l'outil interne sert à des modérateurs non développeurs, et n8n fournit des formulaires et un éditeur no code, alors que Node-RED demande souvent du JavaScript. La sortie vers Node-RED reste possible, car les workflows n'utilisent que des webhooks et l'API.)

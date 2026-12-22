@@ -41,7 +41,7 @@
 | `user_id` | `bigint` | NOT NULL, FK → `users.id` ON DELETE CASCADE | — | — |
 | `token_hash` 🔒 | `char(64)` | NOT NULL, UNIQUE | — | SHA-256 du jeton (le jeton clair, 32 octets de `random_bytes`, n'est donné qu'une fois au client et **n'est jamais stocké**) |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | — |
-| `expires_at` | `timestamptz` | NOT NULL, `CHECK (expires_at > created_at)` | `now()` + `AUTH_TOKEN_TTL` (2 h) | Jeton refusé (401) au-delà |
+| `expires_at` | `timestamptz` | NOT NULL, `CHECK (expires_at > created_at)` | `now()` + `AUTH_TOKEN_TTL` (2 h) | Jeton refusé (401) au-delà. **Glissante** : repoussée à `now()` + 2 h quand il reste moins d'une heure, sans dépasser `created_at` + `AUTH_TOKEN_MAX_AGE` (24 h) ; au plus une écriture par heure ([ADR 003](../adr/003-authentification-api.md)) |
 | `revoked_at` | `timestamptz` | — | — | Renseigné à la déconnexion ; jeton refusé (401) ensuite |
 
 ## games — parties

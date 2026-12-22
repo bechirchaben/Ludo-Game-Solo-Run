@@ -1001,6 +1001,8 @@ components:
       scheme: bearer
       description: |
         Jeton **opaque** (32 octets aléatoires, encodés en hexadécimal), valable 2 h (`AUTH_TOKEN_TTL`).
+        Expiration glissante : prolongée de 2 h à l'usage quand il reste moins d'une heure, sans dépasser
+        24 h après la création (`AUTH_TOKEN_MAX_AGE`, ADR 003).
         Seul son SHA-256 est stocké. Envoyé dans `Authorization: Bearer <jeton>`.
     adminKey:
       type: apiKey
@@ -1279,7 +1281,10 @@ components:
           type: string
           pattern: '^[0-9a-f]{64}$'
           description: Jeton en clair, donné **une seule fois**. Jamais stocké en clair côté serveur.
-        expiresAt: { type: string, format: date-time }
+        expiresAt:
+          type: string
+          format: date-time
+          description: Échéance au moment de la connexion. Indicative, car l'expiration est glissante ; le serveur décide (401).
         user: { $ref: '#/components/schemas/Me' }
     Nickname:
       type: string

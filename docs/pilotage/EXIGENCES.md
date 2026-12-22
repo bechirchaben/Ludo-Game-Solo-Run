@@ -17,7 +17,7 @@
 | A2 JS : cycle de rendu + flux de données | docs/architecture/nyx-js.md | S0-13 | ☑ |
 | A2 SASS : architecture, nommage, tokens | docs/architecture/nyx-sass.md | S0-14 | ☑ |
 | A2 Synchronisation (protocole, fréquence, versions, perte de connexion) | docs/architecture/synchronisation.md | S0-15 | ☑ |
-| A2 ≥ 5 ADR (vDOM, synchro, auth, DI, SASS, no code) | docs/adr/ | S0-16 | ☐ |
+| A2 ≥ 5 ADR (vDOM, synchro, auth, DI, SASS, no code) | docs/adr/ | S0-16 | ☑ |
 | A2 Blocs réutilisables + ajout sans refonte | docs/conception/README.md | S0-21 | ☐ |
 | A2 Arborescence framework / jeu | README.md | — | ☑ |
 | A3 MCD + MLD 3FN ≥ 8 tables | docs/donnees/modele-de-donnees.md | S0-08 | ☑ |
@@ -78,7 +78,7 @@
 | B6 Gestion du focus par le framework | nyx-js | S1-11, S3-09 | ☐ |
 | B6 Contrastes, pas la couleur seule, formulaires | jeu | S0-17, S2-02 | ☐ |
 | B6 Audit RGAA 5 écrans + NVDA + taux + plan | docs/accessibilite | S4-04 | ☐ |
-| B7 Grille de choix no code (≥ 5 critères, ≥ 2 plateformes) + ADR | docs/adr/007 | S0-16 | ☐ |
+| B7 Grille de choix no code (≥ 5 critères, ≥ 2 plateformes) + ADR | docs/adr/007 | S0-16 | ☑ |
 | B7 Webhooks HMAC ≥ 3 événements + routes admin à clé dédiée | API | S2-12 | ☐ |
 | B7 ≥ 2 automatisations (déclencheur, condition, action) | nocode/ | S3-10, S3-11 | ☐ |
 | B7 Outil interne + note d'amélioration | nocode/, docs/nocode | S3-12 | ☐ |

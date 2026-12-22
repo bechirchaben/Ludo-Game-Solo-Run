@@ -78,7 +78,7 @@ Le ticket listait une opération « piocher ». Elle n'existe pas : depuis les r
 | **200 OK** | Lecture, ou commande qui renvoie l'état mis à jour | La réponse porte la **nouvelle vue** : le client n'a pas besoin d'une seconde requête |
 | **201 Created** | Compte, partie, salle de revanche, message ou signalement créé | Une ressource nouvelle existe. `Location` indique l'adresse de l'état de la partie créée |
 | **204 No Content** | Déconnexion, suppression du compte, départ de la salle | Effet sans contenu utile à renvoyer |
-| **304 Not Modified** | `GET /state?since=V` quand la version n'a pas bougé ; salon et chat avec `If-None-Match` | **Sobriété** : l'interrogation toutes les 1 à 2 s ne transporte rien quand rien ne change |
+| **304 Not Modified** | `GET /state?since=V` quand la version n'a pas bougé ; salon et chat avec `If-None-Match` | **Sobriété** : l'interrogation toutes les 1 à 3 s ne transporte rien quand rien ne change |
 | **400 Bad Request** | Corps JSON illisible (`INVALID_JSON`) | La requête ne peut même pas être lue. On la distingue du 422, où la requête est lue mais son contenu est faux |
 | **401 Unauthorized** | Jeton absent, expiré ou révoqué ; mauvaise clé d'administration ; identifiants faux à la connexion | L'identité n'est pas établie : le client doit se (re)connecter |
 | **403 Forbidden** | Identité connue mais **droit refusé** : pas son tour, pas l'hôte, joueur exclu, pas membre de la partie | Le problème vient de **qui** demande. Réessayer ne sert à rien, et l'état n'a pas à être rechargé |
@@ -166,9 +166,12 @@ Toute requête refusée avec un code 403, 409 ou 422 sur une action de jeu est *
 
 | Ressource | Mécanisme | Fréquence (S2-06) |
 |---|---|---|
-| État de la salle ou de la partie | `GET /state?since=<version>` → 304 si `games.version` n'a pas bougé. Le serveur lit un entier, sans verrou | 1 s pendant son tour, 2 s sinon, pause quand l'onglet est masqué |
+| État de la salle ou de la partie | `GET /state?since=<version>` → 304 si `games.version` n'a pas bougé. Le serveur lit un entier, sans verrou | Tour d'un autre joueur : 1 s ; mon tour : 3 s + réveil à l'échéance ; salle d'attente : 2 s ; fin de partie : 3 s pendant 5 min. Pause quand l'onglet est masqué |
 | Salon | `ETag` calculé sur le corps + `If-None-Match` → 304 | 3 s |
-| Chat | Même mécanisme (`ETag`) | 3 s en partie |
+| Chat | Même mécanisme (`ETag`) | 3 s en salle d'attente et en partie |
+| Invitations | Même mécanisme (`ETag`) | 10 s, dans le salon |
+
+Le protocole complet (version, minuteur, hors ligne, reconnexion, comparaison avec l'interrogation longue et SSE) est décrit dans [synchronisation.md](../architecture/synchronisation.md). Les fréquences y ont été revues (S0-15) : on interroge vite pendant le tour **des autres**, car pendant son propre tour la réponse à chaque action contient déjà le nouvel état.
 
 **Pourquoi le chat n'incrémente pas la version de la partie** : sinon, un message envoyé pendant qu'un joueur réfléchit rendrait sa version périmée, et son coup serait refusé (409 `STALE_VERSION`) sans raison de jeu.
 

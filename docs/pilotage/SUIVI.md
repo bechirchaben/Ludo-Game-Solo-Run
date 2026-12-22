@@ -15,8 +15,8 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-14** (#14) : fusionner la PR `docs/14-architecture-nyx-sass`.
-3. **S0-15** : architecture de la synchronisation (reprendre le `Poller`, le garde-fou de version et la réaction aux erreurs de [nyx-js.md](../architecture/nyx-js.md)).
+2. **S0-15** (#15) : fusionner la PR `docs/15-synchronisation` ; faire valider les deux règles déduites (fréquences inversées, échéance repartant de l'action automatique).
+3. **S1-01** (à ne pas oublier) : ajouter le service `scheduler` à Docker Compose (`timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` chaque jour), voir [synchronisation.md](../architecture/synchronisation.md) § 6.
 4. **S0-16** : ADR (vDOM, synchro, auth, DI, SASS — ITCSS et tokens en propriétés CSS de [nyx-sass.md](../architecture/nyx-sass.md) —, no code, instantané JSON, fichier de cas de règles partagé, PostgreSQL, pas d'ORM, tâches différées).
 5. Puis S0-17 à S0-21 : charte (confirmer ou remplacer la palette provisoire de nyx-sass.md § 4.1 et relancer `node scripts/contraste-tokens.mjs`), composants, maquettes, stratégie de tests, dossier J3 / Go-No-Go. Une partie sera probablement reportée : à décider à la revue du Sprint 0.
 
@@ -37,6 +37,10 @@
 - [nyx-sass.md](../architecture/nyx-sass.md) (S0-14) : couches ITCSS et arborescence, deux points d'entrée (`_index` sans CSS, `nyx.scss` complet), nommage BEM `nyx-` / `nyx-o-` / `nyx-u-` / états par attributs ARIA, **87 tokens** (palette privée + 24 rôles de couleur × 2 thèmes, typo, espacements, formes, mouvement, plans, dimensions), règle « rem uniquement » et ses exceptions, thèmes clair/sombre/choix du joueur et thèmes locaux, préférences système (reduced-motion, forced-colors, contrast), 7 fonctions, 9 mixins, utilitaires par boucles, 12 composants, piège de la règle d'or (`.nyx-card` → `.nyx-tile`), compilation et contrôles CI.
 - [scripts/contraste-tokens.mjs](../../scripts/contraste-tokens.mjs) : 52 couples vérifiés, 0 échec (code de sortie 1 en cas d'échec). Extraits SCSS du document compilés avec Dart Sass 2.3.0 et `--fatal-deprecation=1.80.0`.
 - Palette **provisoire** : la charte (S0-17) la confirme ou la remplace (les noms des tokens restent).
+
+- PR #97 fusionnée (#14 terminé).
+- [synchronisation.md](../architecture/synchronisation.md) (S0-15) : contraintes, ressources synchronisées et 5 écrans auto-actualisés (B4), règle de la version (ce qui l'augmente ou non, 304 seulement à égalité), traitement serveur de `/state` (appartenance avant le 304), **fréquences revues** (1 s pendant le tour des autres, 3 s pendant le sien, réveil à l'échéance), charge estimée, minuteur à trois déclencheurs (interrogation, commande, `timers:tick` toutes les 15 s), **hors ligne et reconnexion** (états du `Poller`, bandeau, annonces, action à l'issue inconnue), 2 diagrammes de séquence + 1 diagramme d'états, comparaison courte / longue / SSE / WebSocket, limites, 12 cas de test SYNC.
+- Contrat : `ETag` + 304 + 429 sur `GET /me/invitations` ; § 6 aligné (Redocly : valide, 0 avertissement). nyx-js.md (`setInterval`, hors ligne) et risques R15 alignés.
 
 **Blocage** : inchangé (projet n°3 privé, message S0-01 à envoyer).
 

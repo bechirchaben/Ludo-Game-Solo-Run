@@ -1,7 +1,7 @@
 # Architecture de nyx-js
 
 > Ticket **S0-13** (#13), partie **A2** du sujet. Décrit le framework JavaScript maison **avant** son écriture (Sprint 1 : S1-09 à S1-13 ; Sprint 2 : S2-06 ; Sprint 3 : S3-09). Tout écart à l'implémentation sera reporté ici, dans la même PR que le code.
-> S'appuie sur le [contrat d'API](../api/contrat-api.md), la [stratégie de concurrence](../donnees/concurrence.md) et l'[architecture de nyx-php](nyx-php.md). La synchronisation est détaillée dans `synchronisation.md` (S0-15) et le choix du DOM virtuel dans un ADR (S0-16).
+> S'appuie sur le [contrat d'API](../api/contrat-api.md), la [stratégie de concurrence](../donnees/concurrence.md) et l'[architecture de nyx-php](nyx-php.md). La synchronisation est détaillée dans [synchronisation.md](synchronisation.md) (S0-15) et le choix du DOM virtuel dans un ADR (S0-16).
 
 ## 1. Rôle et limites
 
@@ -403,12 +403,13 @@ const router = new Router({
 
 **`Poller` (S2-06).**
 - **Pas de chevauchement** : une boucle de `setTimeout` (et non `setInterval`) attend la fin d'une requête avant de programmer la suivante.
-- **Fréquence** : elle est fournie par l'application (par exemple 1 s pendant son tour, 2 s sinon).
+- **Fréquence** : elle est fournie par l'application (par exemple 1 s pendant le tour d'un autre joueur, 3 s pendant le sien) et peut changer à tout moment avec `setInterval(ms)`, appliqué dès la requête suivante.
 - **Onglet masqué** : pause (`visibilitychange`), puis reprise **immédiate** au retour.
 - **Erreur** : l'attente double à chaque échec, jusqu'à 30 s au plus ; elle revient à la normale après un succès.
-- **Forcer une interrogation** : `now()` lance une requête tout de suite, après un 409 par exemple.
+- **Hors ligne** : pause sur l'événement `offline`, interrogation immédiate sur `online`.
+- **Forcer une interrogation** : `now()` lance une requête tout de suite, après un 409 ou à l'échéance du minuteur, par exemple.
 
-Le protocole complet (versions, 304, perte de connexion) est décrit dans `synchronisation.md` (S0-15).
+Le protocole complet (versions, 304, perte de connexion, action en attente) est décrit dans [synchronisation.md](synchronisation.md) (S0-15).
 
 ## 11. `type_checker`
 

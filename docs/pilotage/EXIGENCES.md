@@ -27,7 +27,7 @@
 | A3 OpenAPI 3 ≥ 15 endpoints, erreur unique, codes HTTP | docs/api/openapi.yaml | S0-11 | ☑ |
 | A4 Maquettes BF puis HF, 6 écrans, mobile + ordinateur | docs/maquettes/ | S0-19, S1-15 | ☐ |
 | A4 Charte (logo, palette, typo, icônes) + ajustements a11y | docs/maquettes/charte.md | S0-17 | ☑ |
-| A4 Inventaire ≥ 12 composants | docs/maquettes/composants.md | S0-18 | ☐ |
+| A4 Inventaire ≥ 12 composants | docs/maquettes/composants.md | S0-18 | ☑ |
 | A4 Accessibilité dès la conception | maquettes annotées | S0-19 | ☐ |
 
 ## Partie B — Développement

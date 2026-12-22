@@ -20,6 +20,7 @@ nyx-js est un framework front-end de type « mini-React », écrit en **JavaScri
 | Routeur côté client (History, paramètres, gardes, 404) | Pas de rendu côté serveur, pas de JSX |
 | Client HTTP (délai, nouvelles tentatives, idempotence, ETag), interrogation adaptative (`Poller`) | — |
 | Annonces ARIA live, gestion du focus, navigation au clavier dans une grille, `type_checker` | — |
+| 5 composants d'interface génériques (`Modal`, `Tabs`, `Toaster`, `Countdown`, `Disclosure`), dont le balisage suit les blocs de nyx-sass ([composants.md](../maquettes/composants.md), décision D3) | — |
 
 **Un mode « développement ».** `configure({ dev: true })` active :
 - la vérification des props par le `type_checker` ;
@@ -42,7 +43,8 @@ frameworks/nyx-js/
 │   ├── http/                HttpClient, HttpError                                      S1-12
 │   ├── types/               type_checker                                               S1-13
 │   ├── sync/                Poller (interrogation adaptative)                          S2-06
-│   └── a11y/                Announcer (ARIA live), FocusManager, RovingGrid            S1-11, S3-09
+│   ├── a11y/                Announcer (ARIA live), FocusManager, RovingGrid            S1-11, S3-09
+│   └── ui/                  Modal, Tabs, Toaster, Countdown, Disclosure (génériques)   S2-10
 ├── tests/                   tests Node (node --test) des modules purs
 └── docs/                    guide de démarrage et référence (S4-06)
 ```

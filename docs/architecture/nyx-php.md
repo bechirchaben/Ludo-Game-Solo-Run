@@ -1,0 +1,809 @@
+# Architecture de nyx-php
+
+> Ticket **S0-12** (#12), partie **A2** du sujet. Décrit le framework PHP maison **avant** son écriture (Sprint 1, tickets S1-02 à S1-08). Le code suivra ce document ; tout écart sera reporté ici dans la même PR que le code.
+> S'appuie sur le [contrat d'API](../api/contrat-api.md), la [stratégie de concurrence](../donnees/concurrence.md) et le [registre RGPD](../donnees/registre-rgpd.md).
+
+## 1. Rôle et limites
+
+nyx-php est un framework **orienté objet, en mode API** (il ne produit que du JSON), **sans aucune dépendance d'exécution**. Composer ne sert qu'à l'autochargement PSR-4 et à PHPStan, l'outil d'analyse.
+
+| Il fournit | Il ne contient pas |
+|---|---|
+| Point d'entrée, `Request` / `Response`, gestion centralisée des erreurs, `.env` | Aucune notion du jeu (**règle d'or** : ni partie, ni pion, ni carte, ni tour…) |
+| Routeur, conteneur d'injection, middlewares, répartiteur d'événements | Aucun contrôleur, aucune table métier, aucun code d'erreur métier |
+| Validation, accès aux données (PDO, constructeur de requêtes, Repository, transactions), migrations | Pas d'ORM complet, pas de moteur de gabarits HTML, pas de session PHP |
+| CLI, mini lanceur de tests, client HTTP, signature HMAC des webhooks | — |
+
+**Socle technique** : PHP 8.2 au minimum (image php-fpm 8.3), `declare(strict_types=1)` dans chaque fichier, typage complet. Fonctions du langage utilisées :
+- propriétés `readonly` (objets valeur immuables) ;
+- `enum` (types de paramètres de route) ;
+- promotion des paramètres du constructeur ;
+- `match` ;
+- callables de première classe (`$this->handle(...)`) ;
+- type de retour `never` (méthodes qui lèvent toujours une exception).
+
+**Inspiré des standards PHP, sans les importer.** On ne peut pas ajouter de dépendance, donc les interfaces des PSR ne sont pas installées. Mais les nôtres reprennent leurs idées, ce qui les rend familières à un développeur PHP :
+
+| Standard PHP (PSR) | Ce qu'il décrit | Notre équivalent |
+|---|---|---|
+| PSR-7 | Requête et réponse HTTP immuables | `Request`, `Response` |
+| PSR-15 | Middlewares et gestionnaires de requête | `MiddlewareInterface`, `RequestHandlerInterface` |
+| PSR-11 | Conteneur d'injection | `ContainerInterface` |
+| PSR-14 | Répartiteur d'événements | `EventDispatcherInterface` |
+| PSR-3 | Journal | `LoggerInterface` |
+
+## 2. Organisation du code
+
+```
+frameworks/nyx-php/
+├── src/                      namespace Nyx\  (PSR-4)
+│   ├── Http/                 Kernel, Request, Response, erreurs HTTP, tâches différées     S1-02
+│   ├── Routing/              Router, Route, groupes, paramètres typés, 404/405             S1-03
+│   ├── Container/            conteneur d'injection, autowiring par Reflection              S1-04
+│   ├── Middleware/           pipeline et middlewares fournis                               S1-05
+│   ├── Event/                répartiteur d'événements                                      S1-05
+│   ├── Validation/           validateur et 9 règles                                        S1-06
+│   ├── Database/             connexion PDO, constructeur de requêtes, Repository, migrations S1-07
+│   ├── Console/              application CLI et commandes                                  S1-08
+│   ├── Testing/              mini lanceur de tests                                         S1-08
+│   ├── Config/               chargeur .env, Config                                         S1-02
+│   └── Support/              horloge, journal, UUID, client HTTP, signature HMAC           S1-02, S1-05
+├── migrations/               tables techniques du framework (nyx_migrations, nyx_rate_limits)
+├── tests/                    tests du framework (lancés par bin/nyx test)
+└── docs/                     guide de démarrage et référence (S4-06)
+```
+
+L'application `apps/ludo/api` utilise le framework sans le modifier :
+- son point d'entrée est `public/index.php` ;
+- ses routes sont dans `routes/api.php` ;
+- son code est sous le namespace `Ludo\`, dans `src/`.
+
+Elle **implémente les interfaces** que le framework lui demande, listées au § 6.
+
+## 3. Cycle de vie d'une requête
+
+### 3.1 Vue d'ensemble
+
+```mermaid
+flowchart TD
+    A[nginx : /api/* vers php-fpm] --> B["public/index.php<br/>(point d'entrée unique)"]
+    B --> C["Request::fromGlobals()"]
+    C --> D["Kernel::handle()"]
+    D --> E[Middlewares globaux :<br/>CORS, erreurs, corps JSON]
+    E --> F{"Router::match()"}
+    F -- chemin inconnu --> X1[404 ROUTE_NOT_FOUND]
+    F -- méthode non prévue --> X2[405 METHOD_NOT_ALLOWED + Allow]
+    F -- route trouvée --> G[Middlewares de la route :<br/>auth ou clé, débit, ETag]
+    G -- refus --> X3[401 / 403 / 429]
+    G --> H["ControllerInvoker :<br/>contrôleur créé par le conteneur"]
+    H --> I[Contrôleur de l'application]
+    I -- exception --> X4["ErrorHandlerMiddleware :<br/>erreur JSON unique"]
+    I --> J[Response JSON]
+    X1 --> X4
+    X2 --> X4
+    X3 --> X4
+    X4 --> J
+    J --> K["Response::send()"]
+    K --> L["Kernel::terminate() :<br/>fin de la réponse, puis tâches différées<br/>(webhooks, appel à l'IA)"]
+```
+
+### 3.2 Séquence détaillée
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant N as nginx
+    participant I as index.php
+    participant K as Kernel
+    participant P as Pipeline
+    participant M as Middlewares
+    participant R as Router
+    participant C as Container
+    participant H as Contrôleur
+    participant Q as DeferredTaskQueue
+
+    N->>I: requête FastCGI
+    I->>K: handle(Request::fromGlobals())
+    K->>P: handle(request) avec les middlewares globaux
+    P->>M: CorsMiddleware, ErrorHandlerMiddleware, JsonBodyMiddleware
+    M->>R: RoutingHandler : match(méthode, chemin)
+    R-->>M: RouteMatch (route, paramètres convertis)
+    M->>M: middlewares de la route (Auth, RateLimit, ETag)
+    M->>C: get(classe du contrôleur)
+    C-->>M: contrôleur et ses dépendances (autowiring)
+    M->>H: appel avec la Request (paramètres en attributs)
+    H-->>M: Response
+    M-->>P: Response décorée (en-têtes CORS, ETag ou 304)
+    P-->>K: Response
+    K-->>I: Response
+    I->>N: send() : statut, en-têtes, corps JSON
+    I->>K: terminate()
+    K->>K: fastcgi_finish_request() : le client a sa réponse
+    K->>Q: run() : webhooks, IA (jamais dans une transaction)
+```
+
+### 3.3 Les étapes et leurs responsabilités
+
+| # | Étape | Classe | Responsabilité | Erreurs produites |
+|---|---|---|---|---|
+| 1 | Entrée | `public/index.php` | Charger l'autochargeur, construire l'application (`Bootstrap`), lancer `handle`, `send`, `terminate` | — |
+| 2 | Requête | `Request::fromGlobals()` | Transformer `$_SERVER`, les en-têtes et le corps brut en **objet immuable**. Plus aucun accès à `$_POST` ou `$_GET` ensuite | — |
+| 3 | CORS | `CorsMiddleware` | Répondre aux requêtes de pré-vérification `OPTIONS` ; ajouter les en-têtes CORS pour les seules origines autorisées (`APP_URL`) | — |
+| 4 | Barrière d'erreurs | `ErrorHandlerMiddleware` | Transformer **toute** exception levée plus loin en réponse JSON unique (via `ExceptionHandlerInterface`). Il est placé **après** CORS, pour que les réponses d'erreur reçoivent elles aussi les en-têtes CORS | 500 `INTERNAL_ERROR` par défaut |
+| 5 | Corps | `JsonBodyMiddleware` | Pour `POST`, `PUT` et `PATCH` : exiger `Content-Type: application/json`, décoder le corps, l'attacher à la requête | 415 `UNSUPPORTED_MEDIA_TYPE`, 400 `INVALID_JSON` |
+| 6 | Routage | `RoutingHandler` → `Router` | Trouver la route, convertir les paramètres typés (`{gameId:int}` donne un `int`), les attacher à la requête | 404 `ROUTE_NOT_FOUND`, 405 `METHOD_NOT_ALLOWED` |
+| 7 | Middlewares de route | `AuthMiddleware` ou `ApiKeyMiddleware`, puis `RateLimitMiddleware`, `ETagMiddleware` | Authentifier, limiter le débit, répondre 304 si le contenu n'a pas changé | 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 429 `RATE_LIMITED` |
+| 8 | Contrôleur | `ControllerInvoker` + `Container` | Créer le contrôleur et **toutes** ses dépendances par autowiring, puis l'appeler | — |
+| 9 | Application | contrôleur de `Ludo\` | Valider (`Validator`), appeler les services, lever une `HttpException` en cas de refus métier | 422 `VALIDATION_FAILED` et codes métier |
+| 10 | Envoi | `Response::send()` | Écrire le statut, les en-têtes et le corps | — |
+| 11 | Après la réponse | `Kernel::terminate()` | Libérer le client (`fastcgi_finish_request()`), puis exécuter les tâches différées : webhooks et appel à l'IA. Ce sont les appels réseau **hors transaction** demandés par concurrence.md | erreurs journalisées, jamais renvoyées |
+
+**Ordre des middlewares, et pourquoi :**
+- **CORS d'abord** : une pré-vérification n'a pas besoin du reste.
+- **Puis la barrière d'erreurs** : elle protège tout ce qui suit.
+- **Puis le corps JSON** : il faut le lire avant de l'utiliser.
+- **Côté route, l'authentification passe avant la limite de débit.** Ainsi le débit est compté **par jeton** quand on est connecté, et par IP sinon.
+- **L'ETag passe en dernier** : il compare l'empreinte de la réponse finale.
+
+## 4. Diagrammes de classes
+
+Notation :
+- `<<interface>>`, `<<abstract>>`, `<<enum>>`, `<<trait>>` : stéréotypes ;
+- `..|>` : implémente ;
+- `--|>` : hérite ;
+- `-->` : utilise ou possède ;
+- `+` : public, `#` : protégé, `-` : privé.
+
+Seuls les membres utiles à la compréhension figurent. Les 6 diagrammes réunissent **88 classes, interfaces, traits et énumérations** (décompte vérifié par script, § 9), sans **aucun** mot du jeu.
+
+### 4.1 HTTP et routage
+
+```mermaid
+classDiagram
+    class RequestHandlerInterface {
+        <<interface>>
+        +handle(Request request) Response
+    }
+    class Kernel {
+        -Pipeline pipeline
+        -DeferredTaskQueue tasks
+        +handle(Request request) Response
+        +terminate(Request request, Response response) void
+    }
+    class Request {
+        <<immutable>>
+        +string method
+        +string path
+        +fromGlobals()$ Request
+        +header(string name) string
+        +query(string name) mixed
+        +body() array
+        +attribute(string name) mixed
+        +ip() string
+        +withAttribute(string name, mixed value) Request
+        +withParsedBody(array body) Request
+    }
+    class Response {
+        +int status
+        +string body
+        +withHeader(string name, string value) Response
+        +send() void
+    }
+    class JsonResponse {
+        +fromData(mixed data, int status)$ JsonResponse
+    }
+    class EmptyResponse {
+        +noContent()$ EmptyResponse
+        +notModified()$ EmptyResponse
+    }
+    class InteractsWithHeaders {
+        <<trait>>
+        +headers() array
+        +hasHeader(string name) bool
+    }
+    class HttpException {
+        +int status
+        +string errorCode
+        +array details
+        +notFound(string code, string message)$ HttpException
+        +conflict(string code, string message, array details)$ HttpException
+        +unprocessable(string code, string message, array details)$ HttpException
+    }
+    class DeferredTaskQueue {
+        +defer(callable task) void
+        +run() void
+    }
+    class Router {
+        +get(string path, callable|array handler) Route
+        +post(string path, callable|array handler) Route
+        +patch(string path, callable|array handler) Route
+        +delete(string path, callable|array handler) Route
+        +group(string prefix, array middlewares, callable routes) void
+        +match(string method, string path) RouteMatch
+        +routes() array
+    }
+    class Route {
+        <<immutable>>
+        +string method
+        +string pattern
+        +array middlewares
+        +middleware(string class) Route
+        +rateLimit(int perMinute) Route
+        +compile() string
+    }
+    class RouteMatch {
+        <<immutable>>
+        +Route route
+        +array params
+    }
+    class ParameterType {
+        <<enum>>
+        INT
+        ALPHA
+        UUID
+        SLUG
+        +regex() string
+        +cast(string raw) int|string
+    }
+    class RoutingHandler {
+        +handle(Request request) Response
+    }
+    class ControllerInvoker {
+        +handle(Request request) Response
+    }
+    class RouteNotFoundException
+    class MethodNotAllowedException {
+        +array allowedMethods
+    }
+
+    Kernel ..|> RequestHandlerInterface
+    RoutingHandler ..|> RequestHandlerInterface
+    ControllerInvoker ..|> RequestHandlerInterface
+    JsonResponse --|> Response
+    EmptyResponse --|> Response
+    Request ..> InteractsWithHeaders : utilise
+    Response ..> InteractsWithHeaders : utilise
+    Kernel --> DeferredTaskQueue
+    RoutingHandler --> Router
+    Router --> Route
+    Router ..> RouteMatch : produit
+    Route --> ParameterType
+    RouteNotFoundException --|> HttpException
+    MethodNotAllowedException --|> HttpException
+    Router ..> RouteNotFoundException : lève
+    Router ..> MethodNotAllowedException : lève
+```
+
+`HttpException` est la **seule** exception que l'application lève pour un refus. Elle porte le statut HTTP, le code stable (`errorCode`) et les `details` du format d'erreur unique. Des fabriques nommées rendent l'intention lisible : `HttpException::conflict('STALE_VERSION', …)`.
+
+### 4.2 Middlewares
+
+```mermaid
+classDiagram
+    class MiddlewareInterface {
+        <<interface>>
+        +process(Request request, RequestHandlerInterface next) Response
+    }
+    class RequestHandlerInterface {
+        <<interface>>
+        +handle(Request request) Response
+    }
+    class Pipeline {
+        -array middlewares
+        -RequestHandlerInterface last
+        +through(array middlewares) Pipeline
+        +then(RequestHandlerInterface last) Pipeline
+        +handle(Request request) Response
+    }
+    class CorsMiddleware {
+        -array allowedOrigins
+    }
+    class ErrorHandlerMiddleware
+    class JsonBodyMiddleware
+    class AuthMiddleware
+    class ApiKeyMiddleware {
+        -string headerName
+        -string expectedKey
+    }
+    class RateLimitMiddleware {
+        -int limit
+        -int windowSeconds
+    }
+    class ETagMiddleware
+    class TokenVerifierInterface {
+        <<interface>>
+        +verify(string token) IdentityInterface|null
+    }
+    class IdentityInterface {
+        <<interface>>
+        +identifier() string
+    }
+    class RateLimiterInterface {
+        <<interface>>
+        +hit(string key, int limit, int windowSeconds) RateLimitResult
+    }
+    class SlidingWindowRateLimiter
+    class RateLimitResult {
+        <<immutable>>
+        +bool allowed
+        +int remaining
+        +int retryAfter
+    }
+    class ExceptionHandlerInterface {
+        <<interface>>
+        +render(Throwable error, Request request) Response
+    }
+    class JsonExceptionHandler {
+        -bool debug
+    }
+
+    Pipeline ..|> RequestHandlerInterface
+    Pipeline --> MiddlewareInterface
+    CorsMiddleware ..|> MiddlewareInterface
+    ErrorHandlerMiddleware ..|> MiddlewareInterface
+    JsonBodyMiddleware ..|> MiddlewareInterface
+    AuthMiddleware ..|> MiddlewareInterface
+    ApiKeyMiddleware ..|> MiddlewareInterface
+    RateLimitMiddleware ..|> MiddlewareInterface
+    ETagMiddleware ..|> MiddlewareInterface
+    ErrorHandlerMiddleware --> ExceptionHandlerInterface
+    JsonExceptionHandler ..|> ExceptionHandlerInterface
+    AuthMiddleware --> TokenVerifierInterface
+    TokenVerifierInterface ..> IdentityInterface : renvoie
+    RateLimitMiddleware --> RateLimiterInterface
+    SlidingWindowRateLimiter ..|> RateLimiterInterface
+    RateLimiterInterface ..> RateLimitResult : renvoie
+```
+
+- **`AuthMiddleware`** :
+  - lit `Authorization: Bearer <jeton>` et appelle `TokenVerifierInterface::verify()` ;
+  - attache l'identité à la requête (attribut `identity`), ou lève 401 `UNAUTHENTICATED` ;
+  - **ne sait pas** comment un jeton est stocké : c'est l'application qui implémente le vérificateur, avec la table `auth_tokens`.
+- **`ApiKeyMiddleware`** compare la clé en temps constant (`hash_equals`). Il répond 401 si la clé manque, et 403 `FORBIDDEN` si un jeton Bearer est présenté à sa place.
+- **`RateLimitMiddleware`** applique `RATE_LIMIT_PER_MINUTE` (120), sauf si la route fixe sa propre limite avec `rateLimit()` (connexion et inscription : 10).
+- **`SlidingWindowRateLimiter`** compte les requêtes de la dernière minute dans la table technique `nyx_rate_limits`, dans une fenêtre glissante. La clé enregistrée est une **empreinte HMAC** de l'IP ou de l'identité (clé `APP_SECRET`), jamais l'IP en clair. Les lignes sont supprimées dès qu'elles sortent de la fenêtre (registre RGPD, T8).
+- **`ETagMiddleware`** ne s'applique qu'aux réponses 200 des `GET`. Il calcule l'empreinte du corps (`sha1`) et répond `304` si elle est égale à `If-None-Match`.
+
+### 4.3 Conteneur, configuration et services transverses
+
+```mermaid
+classDiagram
+    class ContainerInterface {
+        <<interface>>
+        +get(string id) mixed
+        +has(string id) bool
+    }
+    class Container {
+        -array bindings
+        -array instances
+        -array resolving
+        +bind(string abstract, string concrete) void
+        +singleton(string abstract, Closure|string|null concrete) void
+        +factory(string abstract, Closure factory) void
+        +instance(string abstract, object instance) void
+        +get(string id) mixed
+        +has(string id) bool
+        -build(string class) object
+    }
+    class ContainerException
+    class CircularDependencyException {
+        +array chain
+    }
+    class Config {
+        -array values
+        +fromEnvironment(array env)$ Config
+        +string(string key) string
+        +int(string key) int
+        +bool(string key) bool
+    }
+    class DotEnvLoader {
+        +load(string path) array
+    }
+    class ClockInterface {
+        <<interface>>
+        +now() DateTimeImmutable
+    }
+    class SystemClock
+    class FrozenClock {
+        +advance(string interval) void
+    }
+    class LoggerInterface {
+        <<interface>>
+        +error(string message, array context) void
+        +info(string message, array context) void
+    }
+    class StreamLogger
+    class Uuid {
+        +v4()$ string
+        +isValid(string value)$ bool
+    }
+
+    Container ..|> ContainerInterface
+    CircularDependencyException --|> ContainerException
+    Container ..> ContainerException : lève
+    Config ..> DotEnvLoader : utilise
+    SystemClock ..|> ClockInterface
+    FrozenClock ..|> ClockInterface
+    StreamLogger ..|> LoggerInterface
+```
+
+- **Autowiring** : `Container::build()` lit le constructeur avec `ReflectionClass`, puis résout chaque paramètre **par son type**, récursivement :
+  - un type **interface** est remplacé par l'implémentation liée avec `bind()` ;
+  - un paramètre **scalaire** sans valeur par défaut exige une fabrique (`factory()`), sinon une `ContainerException` explique quel paramètre manque.
+- **Dépendance circulaire** : la pile `resolving` contient les classes en cours de construction. Si une classe y est déjà, on lève une `CircularDependencyException` qui affiche **la chaîne complète** (`A → B → C → A`).
+- **`Config`** est un **Singleton géré par le conteneur** (`singleton(Config::class, …)`) et non un `getInstance()` statique. Il y a une seule instance par requête, comme un Singleton classique, mais un test peut en injecter une autre. Seule la fabrique `fromEnvironment()` est statique.
+- **`ClockInterface`** : le minuteur de 30 s, l'expiration des jetons et la limite de débit dépendent de l'heure. `FrozenClock` rend ces tests **reproductibles**.
+- **`StreamLogger`** écrit sur `php://stderr` au format JSON. Ces lignes deviennent les journaux Docker (`docker compose logs php`), sans fichier à gérer.
+
+### 4.4 Validation et événements
+
+```mermaid
+classDiagram
+    class Validator {
+        -RuleFactory rules
+        +validate(array data, array spec) array
+    }
+    class RuleFactory {
+        +create(string spec) RuleInterface
+        +register(string name, Closure factory) void
+    }
+    class RuleInterface {
+        <<interface>>
+        +name() string
+        +passes(mixed value) bool
+    }
+    class RequiredRule
+    class StringRule
+    class MinLengthRule
+    class MaxLengthRule
+    class EmailRule
+    class PatternRule
+    class InRule
+    class IntegerBetweenRule
+    class UuidRule
+    class ValidationException {
+        +array fields
+    }
+    class EventDispatcherInterface {
+        <<interface>>
+        +dispatch(object event) object
+    }
+    class EventDispatcher {
+        -array listeners
+        +listen(string eventClass, callable|string listener) void
+        +dispatch(object event) object
+    }
+
+    Validator --> RuleFactory
+    RuleFactory ..> RuleInterface : crée
+    RequiredRule ..|> RuleInterface
+    StringRule ..|> RuleInterface
+    MinLengthRule ..|> RuleInterface
+    MaxLengthRule ..|> RuleInterface
+    EmailRule ..|> RuleInterface
+    PatternRule ..|> RuleInterface
+    InRule ..|> RuleInterface
+    IntegerBetweenRule ..|> RuleInterface
+    UuidRule ..|> RuleInterface
+    Validator ..> ValidationException : lève
+    EventDispatcher ..|> EventDispatcherInterface
+```
+
+**Validation.**
+- **Décrire les règles.** Elles s'écrivent sous forme de texte : `['nickname' => ['required', 'string', 'min_length:3', 'max_length:20', 'pattern:/^[A-Za-z0-9_-]+$/']]`. `RuleFactory` transforme chaque texte en objet règle.
+- **Erreurs.** Le validateur passe sur **tous** les champs avant de répondre, puis lève une `ValidationException` qui hérite de `HttpException` (422 `VALIDATION_FAILED`). Son `details.fields` contient les règles en échec par champ, comme le prévoit le contrat.
+- **Extension.** L'application peut ajouter ses propres règles avec `RuleFactory::register()` sans modifier le framework.
+
+**Événements.**
+- Un écouteur est soit une fonction, soit un nom de classe ; dans ce cas, le conteneur crée la classe au moment de l'appel.
+- **Délai à respecter** : l'application déclenche ses événements **après** le `COMMIT`, avec `Connection::afterCommit()` (§ 4.5). Un écouteur lent (webhook) confie son travail à `DeferredTaskQueue`.
+
+### 4.5 Accès aux données
+
+```mermaid
+classDiagram
+    class Connection {
+        -PDO pdo
+        -int depth
+        +fromConfig(Config config)$ Connection
+        +select(string sql, array params) array
+        +selectOne(string sql, array params) array|null
+        +execute(string sql, array params) int
+        +transaction(Closure work, int lockTimeoutMs) mixed
+        +afterCommit(callable callback) void
+        +table(string name) QueryBuilder
+    }
+    class QueryBuilder {
+        +select(string columns) QueryBuilder
+        +where(string column, string operator, mixed value) QueryBuilder
+        +whereIn(string column, array values) QueryBuilder
+        +join(string table, string first, string operator, string second) QueryBuilder
+        +orderBy(string column, string direction) QueryBuilder
+        +limit(int limit) QueryBuilder
+        +offset(int offset) QueryBuilder
+        +forUpdate() QueryBuilder
+        +get() array
+        +first() array|null
+        +count() int
+        +insert(array values) string
+        +update(array values) int
+        +delete() int
+        +toSql() array
+    }
+    class Repository {
+        <<abstract>>
+        #Connection db
+        #HydratorInterface hydrator
+        #table()* string
+        #entityClass()* string
+        +find(int|string id) object|null
+        +findBy(array criteria) array
+        +paginate(QueryBuilder query, int page, int pageSize) Page
+        #query() QueryBuilder
+    }
+    class HydratorInterface {
+        <<interface>>
+        +hydrate(string class, array row) object
+        +extract(object entity) array
+    }
+    class ReflectionHydrator
+    class Page {
+        <<immutable>>
+        +array items
+        +int page
+        +int pageSize
+        +int totalItems
+        +toArray() array
+    }
+    class QueryException {
+        +string sqlState
+    }
+    class LockTimeoutException
+    class UniqueViolationException {
+        +string constraint
+    }
+    class Migrator {
+        +migrate() array
+        +status() array
+    }
+
+    Connection ..> QueryBuilder : crée
+    QueryBuilder --> Connection
+    Repository --> Connection
+    Repository --> HydratorInterface
+    Repository ..> Page : renvoie
+    ReflectionHydrator ..|> HydratorInterface
+    LockTimeoutException --|> QueryException
+    UniqueViolationException --|> QueryException
+    Connection ..> QueryException : lève
+    Migrator --> Connection
+```
+
+**Requêtes préparées seulement.**
+- `Connection` règle PDO en mode exceptions et désactive l'émulation des requêtes préparées (`ATTR_EMULATE_PREPARES = false`).
+- Elle n'offre **aucune** méthode qui exécute du SQL sans paramètres liés.
+- **Ce qui ne peut pas être lié** (noms de tables et de colonnes, opérateurs, sens du tri) est vérifié par le `QueryBuilder` :
+  - les noms suivent l'expression `^[a-z_][a-z0-9_.]*$` ;
+  - les opérateurs viennent d'une liste blanche (`=`, `<>`, `<`, `>`, `<=`, `>=`, `LIKE`, `IN`) ;
+  - le sens du tri vaut `ASC` ou `DESC`.
+
+**Transactions imbriquées.**
+- La première ouverture de `transaction()` fait `BEGIN`. Une ouverture à l'intérieur d'une autre fait `SAVEPOINT nyx_n`.
+- Une exception annule seulement le niveau en cours (`ROLLBACK TO SAVEPOINT`), puis remonte.
+- `lockTimeoutMs` exécute `SET LOCAL lock_timeout` (2 s pour une partie, voir concurrence.md).
+
+**Erreurs traduites.** `Connection` lit le code SQLSTATE de l'erreur PostgreSQL et lève une exception **générique** :
+- `55P03` donne `LockTimeoutException` ;
+- `23505` donne `UniqueViolationException`.
+
+L'application traduit ensuite ces exceptions en codes métier : `GAME_BUSY` pour la première, `VALUE_TAKEN` ou `ALREADY_REPORTED` pour la seconde.
+
+**`afterCommit()`.** Les fonctions enregistrées ne s'exécutent qu'après le `COMMIT` le plus extérieur. Elles sont abandonnées en cas de `ROLLBACK`. C'est la garantie « événements après COMMIT » de concurrence.md, étape ⑦.
+
+**`ReflectionHydrator`.** Il convertit une ligne SQL en objet typé, en passant par le constructeur :
+- les colonnes `snake_case` deviennent des paramètres `camelCase` ;
+- `timestamptz` donne `DateTimeImmutable` ;
+- `jsonb` donne `array` ;
+- `boolean` donne `bool`.
+
+**`Migrator`.** Il applique, dans l'ordre de leur nom :
+- d'abord les fichiers SQL du framework (`frameworks/nyx-php/migrations`) ;
+- puis ceux de l'application (`apps/ludo/api/migrations`).
+
+Il trace chaque fichier dans `nyx_migrations` et exécute chacun dans une transaction : un fichier en erreur n'est jamais appliqué à moitié.
+
+### 4.6 Console, tests et appels sortants
+
+```mermaid
+classDiagram
+    class ConsoleApplication {
+        -array commands
+        +register(CommandInterface command) void
+        +run(array argv) int
+    }
+    class CommandInterface {
+        <<interface>>
+        +name() string
+        +description() string
+        +execute(ConsoleInput input, ConsoleOutput output) int
+    }
+    class ConsoleInput {
+        +argument(int index) string|null
+        +option(string name) string|bool|null
+    }
+    class ConsoleOutput {
+        +writeln(string line) void
+        +error(string line) void
+        +table(array headers, array rows) void
+    }
+    class MigrateCommand
+    class SeedCommand
+    class RoutesListCommand
+    class TestCommand
+    class SeederInterface {
+        <<interface>>
+        +run(Connection db) void
+    }
+    class TestCase {
+        <<abstract>>
+        #setUp() void
+        #tearDown() void
+    }
+    class Assertions {
+        <<trait>>
+        +assertSame(mixed expected, mixed actual) void
+        +assertTrue(bool value) void
+        +assertThrows(string class, Closure code) void
+    }
+    class TestRunner {
+        +discover(string directory) array
+        +run(array testClasses) TestReport
+    }
+    class TestReport {
+        +int passed
+        +int failed
+        +array failures
+    }
+    class AssertionFailedError
+    class HttpClientInterface {
+        <<interface>>
+        +send(string method, string url, array headers, string body, int timeoutSeconds) HttpClientResponse
+    }
+    class CurlHttpClient
+    class HttpClientResponse {
+        <<immutable>>
+        +int status
+        +string body
+        +int durationMs
+    }
+    class HmacSigner {
+        -string secret
+        +sign(string timestamp, string body) string
+        +verify(string timestamp, string body, string signature, int toleranceSeconds) bool
+    }
+
+    MigrateCommand ..|> CommandInterface
+    SeedCommand ..|> CommandInterface
+    RoutesListCommand ..|> CommandInterface
+    TestCommand ..|> CommandInterface
+    ConsoleApplication --> CommandInterface
+    SeedCommand --> SeederInterface
+    TestCommand --> TestRunner
+    TestCase ..> Assertions : utilise
+    TestRunner ..> TestCase : exécute
+    TestRunner ..> TestReport : produit
+    Assertions ..> AssertionFailedError : lève
+    CurlHttpClient ..|> HttpClientInterface
+    HttpClientInterface ..> HttpClientResponse : renvoie
+```
+
+- **Commandes fournies** (exigence « CLI ≥ 3 commandes ») : `migrate`, `seed`, `routes:list`, `test`.
+- **Commandes de l'application.** L'application en ajoute avec `register()`, sans toucher au framework :
+  - `purge` : durées du registre RGPD ;
+  - `rooms:expire` : salles inactives depuis 30 min ;
+  - `timers:tick` : minuteurs expirés.
+- **`TestRunner`.** Il trouve les classes `*Test` qui héritent de `TestCase` et exécute leurs méthodes `test…`. Il renvoie un code de sortie différent de 0 en cas d'échec, pour que la CI échoue. Aucune bibliothèque de test n'est utilisée.
+- **`CurlHttpClient`** est le seul point de sortie réseau de PHP : webhooks vers n8n et API Claude. Son délai est obligatoire (5 s pour l'IA). Une coupure réseau ou un délai dépassé lève une exception que l'appelant traduit en repli : verdict « à examiner » ou nouvel essai du webhook.
+- **`HmacSigner`** produit `sha256=<hex>` sur `"<timestamp>.<corps>"`. La même classe sert à vérifier une signature dans les tests, ce qui documente le calcul que n8n refait.
+
+## 5. Patrons de conception
+
+L'exigence est de 4 patrons au minimum. En voici 11, chacun **nommé et situé**. Dans le code, chaque classe concernée portera l'annotation `/** @pattern Nom */` (CLAUDE.md § 6).
+
+| Patron | Où | Problème résolu | Alternative écartée |
+|---|---|---|---|
+| **Front Controller** | `public/index.php` + `Kernel` | Un seul endroit pour la sécurité, les erreurs et la configuration, quelle que soit l'adresse | Un fichier PHP par adresse : contrôles dupliqués, faciles à oublier |
+| **Chain of Responsibility** | `Pipeline` + `MiddlewareInterface` | Ajouter ou retirer une étape transversale (CORS, auth, débit, ETag) sans toucher aux contrôleurs ; chaque maillon peut couper court | Des `if` en tête de chaque contrôleur |
+| **Strategy** | `RuleInterface` et ses 9 règles ; `RateLimiterInterface` ; `TokenVerifierInterface` ; `HydratorInterface` | Changer un algorithme (règle, stockage du débit, vérification du jeton) sans modifier l'appelant | Un `switch` géant sur le nom de la règle |
+| **Factory** | `RuleFactory::create()`, `Request::fromGlobals()`, `Connection::fromConfig()`, `Container::factory()`, `HttpException::conflict()` | Centraliser une construction compliquée ou rendre l'intention lisible | `new` dispersés, paramètres répétés |
+| **Singleton** (géré par le conteneur) | `Config`, `Connection`, `EventDispatcher` | Une seule instance partagée pendant la requête (une seule connexion PDO, donc une seule transaction) | `getInstance()` statique : état global, impossible à remplacer dans un test |
+| **Observer** | `EventDispatcher` | L'application annonce « partie terminée » sans connaître les abonnés : ajouter un webhook, c'est ajouter un écouteur, sans refonte | Appeler le webhook directement depuis le code métier |
+| **Repository** | `Repository` (abstraite) | Le contrôleur ne voit jamais de SQL ; une requête optimisée change à un seul endroit (S3-15) | SQL dans les contrôleurs |
+| **Template Method** | `Repository` (`table()` et `entityClass()` à fournir), `TestCase` (`setUp`, `tearDown`) | Le squelette commun est écrit une fois, et seules les parties variables sont fournies | Copier-coller du code commun |
+| **Builder** | `QueryBuilder` | Construire une requête pas à pas, avec des paramètres **toujours** liés | Concaténation de chaînes SQL (interdite) |
+| **Adapter** | `CurlHttpClient`, `Connection` | Envelopper l'API procédurale de cURL et l'API de PDO derrière une interface simple et testable | Appeler `curl_*` et `PDO` partout |
+| **Dependency Injection** | `Container` (autowiring) | Les classes reçoivent leurs dépendances ; en test, on injecte des doublures (`FrozenClock`) | Instancier ses dépendances soi-même (couplage fort, D de SOLID non respecté) |
+
+**SOLID, en une ligne chacun :**
+
+| Lettre | Principe | Dans nyx-php |
+|---|---|---|
+| **S** | Une responsabilité par classe | Chaque middleware fait une seule chose |
+| **O** | Ouvert à l'extension, fermé à la modification | Nouvelles règles, commandes, écouteurs et middlewares sans modifier le framework |
+| **L** | Une implémentation peut en remplacer une autre | `FrozenClock` remplace `SystemClock` |
+| **I** | Interfaces petites | `TokenVerifierInterface` n'a qu'une méthode |
+| **D** | Dépendre d'abstractions | Les contrôleurs dépendent d'interfaces, résolues par le conteneur |
+
+## 6. Comment l'application se branche sur le framework
+
+| Le framework demande… | L'application fournit… | Exemple dans `Ludo\` |
+|---|---|---|
+| `TokenVerifierInterface` | La vérification d'un jeton dans `auth_tokens` (SHA-256, expiration, révocation) | `Auth\DbTokenVerifier` |
+| `IdentityInterface` | L'objet « compte connecté » | `Account\AuthenticatedUser` |
+| `SeederInterface` | Les données de démonstration (≥ 50 joueurs, ≥ 1 000 parties) | `Seed\DemoSeeder` |
+| `ExceptionHandlerInterface` (facultatif) | Rien : le gestionnaire par défaut suffit, car l'application lève des `HttpException` | — |
+| Des routes | `routes/api.php` : chemins du contrat OpenAPI, groupes et middlewares | — |
+| Des écouteurs d'événements | Envoi des webhooks `user.registered`, `message.reported`, `game.finished` | `Webhook\WebhookListener` |
+| Des commandes CLI | `purge`, `rooms:expire`, `timers:tick` | `Console\PurgeCommand`… |
+| Des migrations SQL | Les 13 tables du MLD | `migrations/0001_…sql` |
+
+```php
+<?php declare(strict_types=1);
+// apps/ludo/api/routes/api.php — extrait (paramètres typés, groupes, middlewares)
+use Nyx\Middleware\{AuthMiddleware, ApiKeyMiddleware, RateLimitMiddleware, ETagMiddleware};
+use Nyx\Routing\Router;
+
+$router->group('/api', [], function (Router $r) use ($config): void {
+    $r->post('/auth/login', [AuthController::class, 'login'])
+        ->middleware(RateLimitMiddleware::class)
+        ->rateLimit($config->int('RATE_LIMIT_AUTH_PER_MINUTE'));   // 10 par minute et par IP
+
+    $r->group('', [AuthMiddleware::class, RateLimitMiddleware::class], function (Router $r): void {
+        $r->get('/games', [LobbyController::class, 'index'])->middleware(ETagMiddleware::class);
+        $r->get('/games/{gameId:int}/state', [GameStateController::class, 'show']);
+        $r->post('/games/{gameId:int}/actions', [GameActionController::class, 'store']);
+    });
+
+    $r->group('/admin', [ApiKeyMiddleware::class, RateLimitMiddleware::class], function (Router $r): void {
+        $r->post('/messages/{messageId:int}/hide', [ModerationController::class, 'hide']);
+    });
+});
+```
+
+**Erreurs : qui produit quel code.** Le framework ne produit que des codes **génériques**. Tous les codes métier viennent de l'application, ce qui respecte la règle d'or.
+
+| Produits par nyx-php (10) | Produits par l'application (29) |
+|---|---|
+| `INVALID_JSON`, `UNSUPPORTED_MEDIA_TYPE`, `UNAUTHENTICATED`, `FORBIDDEN`, `ROUTE_NOT_FOUND`, `METHOD_NOT_ALLOWED`, `VALIDATION_FAILED`, `RATE_LIMITED`, `INTERNAL_ERROR`, `SERVICE_UNAVAILABLE` | Tous les autres codes du [catalogue](../api/contrat-api.md#5-catalogue-des-codes-derreur) (`NOT_YOUR_TURN`, `STALE_VERSION`, `GAME_BUSY`…), levés avec `HttpException` |
+
+## 7. Décisions et limites assumées
+
+| Décision | Raison |
+|---|---|
+| **Pas d'ORM**, mais un constructeur de requêtes, un Repository et un hydrateur | Le sujet demande ces trois briques. Un ORM (relations, chargement paresseux) coûterait des semaines pour peu de gain, et les requêtes optimisées de S3-15 s'écrivent mieux en SQL explicite |
+| **Routes déclarées dans un fichier**, pas par attributs PHP | Une seule liste lisible, que `routes:list` affiche, et rien à analyser par Reflection à chaque requête |
+| **Les contrôleurs reçoivent la `Request`**, et les paramètres de route sont des attributs typés | Plus simple qu'une injection des paramètres par nom dans la signature ; il suffit d'un `(int) $request->attribute('gameId')` déjà converti par le routeur |
+| **Pas de cache des routes ni du conteneur** | Une centaine de routes au plus : leur compilation à chaque requête coûte moins d'une milliseconde. On mesurera avant d'optimiser |
+| **Tâches différées après `fastcgi_finish_request()`** plutôt qu'une file de messages | Pas de service en plus (Redis, cron de file). Limite : si le processus PHP s'arrête juste après la réponse, un webhook peut être perdu. `webhook_logs` le rend visible, et le récapitulatif hebdomadaire ne dépend pas d'un webhook |
+| **Limite de débit en base** (table `nyx_rate_limits`) plutôt qu'en mémoire | PHP ne garde rien entre deux requêtes, et nous n'avons pas de Redis. Coût : une écriture par requête, acceptable à l'échelle d'une démonstration |
+
+## 8. Ce qui reste à faire au Sprint 1
+
+| Ticket | Livre | Tests prévus (cahier S4-01) |
+|---|---|---|
+| S1-02 | `Http`, `Config`, `Support` (horloge, journal, UUID) | Erreur JSON unique, aucune trace quand `APP_DEBUG=0`, lecture de `.env` |
+| S1-03 | `Routing` | Paramètres typés, groupes, 404, 405 avec `Allow` |
+| S1-04 | `Container` | Autowiring récursif, interface liée, dépendance circulaire détectée |
+| S1-05 | `Middleware`, `Event`, `HmacSigner`, `CurlHttpClient` | 415, 400, 401, 429 avec `Retry-After`, 304, ordre des écouteurs, signature vérifiable |
+| S1-06 | `Validation` | Les 9 règles, toutes les erreurs par champ en une fois |
+| S1-07 | `Database` | Paramètres toujours liés, noms refusés, savepoints, `afterCommit` annulé par un `ROLLBACK`, traduction des SQLSTATE |
+| S1-08 | `Console`, `Testing`, `Migrator` | `migrate` rejouable sans effet, code de sortie de `test` |
+
+## 9. Vérification
+
+- **Critères du ticket** :
+  - document présent : `docs/architecture/nyx-php.md` ;
+  - **88 classes, interfaces, traits et énumérations** dans les diagrammes, pour 15 demandées ;
+  - **11 patrons** nommés et situés, pour 4 demandés.
+- **Aucune classe des diagrammes ne mentionne le jeu.** Un script extrait les 6 blocs `classDiagram` et y cherche `pawn|board|card|player|game|turn|dice|ludo` (en ignorant la casse). Résultat : **aucune occurrence**. Seul le § 6 nomme des classes de l'application (`Ludo\`), et il est hors des diagrammes.
+- **Diagrammes** : les 8 blocs Mermaid sont validés par l'analyseur officiel (`mermaid.parse`).

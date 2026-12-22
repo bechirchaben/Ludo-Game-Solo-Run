@@ -119,3 +119,20 @@
 - Résultat : contrat OpenAPI 3.1 (31 opérations, 3 webhooks, schéma `Error` unique) et document d'accompagnement (conventions, 15 codes HTTP justifiés, catalogue de 39 codes d'erreur).
 - Vérification : validation par Redocly CLI (0 erreur, 0 avertissement ; le premier passage a trouvé une erreur de syntaxe YAML, une virgule dans un texte non cité, et des avertissements corrigés) ; un script a vérifié que chaque réponse 4xx/5xx utilise `Error`, que chaque exemple d'erreur est conforme, et que les codes du contrat, du catalogue et des machines à états concordent.
 - Analyse critique : l'IA a pris plusieurs décisions en écrivant le contrat (revanche unique, chat hors version, rejeu côté serveur, suppression sans mot de passe). Elles sont listées comme « à valider » au lieu d'être présentées comme acquises. Le ticket demandait une opération « piocher » : elle a été retirée car elle contredisait les règles v1, et l'écart est expliqué dans le contrat.
+
+## Session 4 — 22/12/2026 — Architecture de nyx-php (S0-12)
+
+**Objectif** : concevoir le framework PHP avant de l'écrire (cycle de requête, diagramme de classes, patrons).
+
+**Prompt (résumé)** : « Fusionne la PR #94 et passe au ticket #12. »
+
+**Résultat** : document d'architecture avec 8 diagrammes Mermaid (vue d'ensemble, séquence, 6 diagrammes de classes réunissant 88 éléments), 11 patrons nommés et situés, partage des responsabilités entre framework et application.
+
+**Corrections apportées / points de vigilance** :
+- Le premier jet annonçait « 63 classes » de tête ; le script de décompte en a trouvé 88. Le chiffre a été corrigé : un nombre cité dans un livrable doit venir d'une mesure.
+- L'exemple de routes utilisait une syntaxe PHP inexacte pour régler la limite de débit d'une route ; remplacé par une méthode `rateLimit()` ajoutée au diagramme.
+- En concevant la limite de débit, l'IA a relevé qu'elle stockerait une donnée personnelle (l'IP) absente du registre RGPD : ajout du traitement T8 avec une empreinte HMAC plutôt qu'un simple SHA-256 (réversible par force brute sur les IPv4).
+
+**Analyse critique** :
+- Un diagramme de 88 éléments est complet mais long : à l'oral, il vaudra mieux montrer la vue d'ensemble et un seul diagramme de classes (middlewares).
+- Plusieurs choix (pas d'ORM, tâches différées après la réponse au lieu d'une file de messages) ont des limites, écrites au § 7. Ils seront argumentés dans les ADR (S0-16).

@@ -18,6 +18,7 @@
 | 21/12/2026 | 3 (suite) — RGPD et validation (S0-09) | §3 : ajout de §3.8 « Le registre RGPD et la validation des champs » ; §5.21 : l'IA ne reçoit que le texte |
 | 21/12/2026 | 3 (suite) — Concurrence (S0-10) | §5.7 réécrit : « Transactions et concurrence » détaillé |
 | 21/12/2026 | 3 (suite) — Contrat d'API (S0-11) | §3 : ajout de §3.9 « Le contrat d'API (OpenAPI) » ; §5.16 complété (ETag pour le salon et le chat) ; §9 : questions 11 et 12 |
+| 22/12/2026 | 4 — Architecture de nyx-php (S0-12) | §4.3 aligné sur le contrat ; ajout de §4.4 « L'architecture de nyx-php » ; §5.4 : ordre des middlewares corrigé ; §9 : question 13 |
 
 ## Sommaire
 
@@ -419,7 +420,7 @@ Le schéma le rend visible : seul `me.hand` contient des cartes, les autres joue
 - **même clé, intention différente** : 422 `IDEMPOTENCY_KEY_REUSED`. C'est un bogue du client, et il ne faut pas lui renvoyer le résultat d'une autre demande. Ce cas a été ajouté par ce ticket ;
 - **deux copies en même temps** : le verrou de la partie les met en file, et la seconde voit la clé de la première.
 
-**Décisions prises dans ce ticket (à valider)** :
+**Décisions prises dans ce ticket (validées le 22/12/2026)** :
 - **Une seule revanche par partie.** Une colonne `games.rematch_of` est ajoutée au modèle, sinon deux joueurs qui cliquent « Revanche » créeraient deux salles.
 - **Le chat ne change pas la version de la partie.** Sinon un message reçu pendant qu'on réfléchit rendrait notre coup « périmé ».
 - **Le rejeu est calculé par le serveur**, avec les mains toujours cachées.
@@ -467,12 +468,73 @@ Un seul dépôt, mais des dossiers strictement séparés : c'est exactement ce q
 ### 4.3 Le trajet d'une action de jeu (à savoir raconter)
 
 1. Le joueur appuie sur Entrée sur un pion surligné (aperçu calculé **localement**).
-2. nyx-js envoie `POST /api/games/42/actions` avec `{type: "move", piece: "knight", version: 17}` + une clé d'idempotence.
-3. nginx → php-fpm → `index.php` (point d'entrée unique) → Kernel → middlewares (JSON, CORS, auth, limite de débit) → Router → `GameActionController`.
-4. Le contrôleur ouvre une **transaction**, **verrouille** la partie (`SELECT … FOR UPDATE`), vérifie la version (17 = version actuelle ?), vérifie que c'est son tour et que le coup est légal (**moteur de règles**), applique, enregistre le coup, incrémente la version (18), valide la transaction.
-5. Le répartiteur d'événements émet `move.played` → (éventuellement) webhook.
+2. nyx-js envoie `POST /api/games/42/actions` avec `{type: "move", expectedVersion: 17, character: "knight"}` et l'en-tête `Idempotency-Key` (un UUID par intention).
+3. nginx → php-fpm → `index.php` (point d'entrée unique) → Kernel → middlewares globaux (CORS, barrière d'erreurs, corps JSON) → Router → middlewares de la route (auth, limite de débit) → `GameActionController`, créé par le conteneur.
+4. Le contrôleur valide le **format** puis appelle `GameCommandHandler` : **transaction**, **verrou** de la partie (`SELECT … FOR UPDATE`), clé déjà vue ?, minuteur expiré ?, version (17 = version actuelle ?), son tour et coup légal (**moteur de règles**), écriture des événements dans `moves`, version 18, `COMMIT`.
+5. Après le `COMMIT` seulement (`afterCommit`), les événements sont diffusés. Si la partie est finie, le webhook `game.finished` part en **tâche différée**, une fois la réponse envoyée.
 6. Réponse JSON avec le nouvel état. Les autres joueurs le récupèrent à leur prochaine interrogation (`GET /state?since=17` → reçoivent la version 18).
 7. nyx-js met à jour l'état → nouveau DOM virtuel → diff → **seuls les nœuds modifiés** changent → annonce ARIA : « Bechir déplace son Chevalier de 4 cases ».
+
+### 4.4 L'architecture de nyx-php
+
+> Document : [docs/architecture/nyx-php.md](docs/architecture/nyx-php.md) (ticket S0-12).
+
+**À quoi sert ce document ?** Le sujet demande de **concevoir** le framework avant de l'écrire. Le document fixe trois choses :
+- le **cycle de vie** d'une requête (par où elle passe, qui peut l'arrêter) ;
+- les **classes** et leurs liens (diagrammes de classes UML) ;
+- les **patrons de conception** utilisés.
+
+Au Sprint 1, on code en suivant ce plan.
+
+**Le cycle d'une requête, à savoir raconter.**
+1. **nginx** envoie la requête à **`index.php`**. C'est la seule porte d'entrée : le patron *Front Controller*.
+2. `index.php` en fait un objet `Request` et le donne au **Kernel**.
+3. Le Kernel fait traverser les **middlewares globaux** : CORS, **barrière d'erreurs**, lecture du corps JSON.
+4. Le **routeur** trouve la route. Sinon : 404 si le chemin est inconnu, 405 si la méthode ne va pas.
+5. Viennent ensuite les **middlewares de la route** (authentification, limite de débit, ETag).
+6. Le **conteneur** crée le contrôleur et toutes ses dépendances.
+7. Le contrôleur répond, et la réponse JSON repart.
+8. **Après** l'envoi, `terminate()` libère le navigateur puis exécute les tâches lentes (webhooks, IA). Le joueur n'attend jamais n8n ni l'IA.
+
+**Pourquoi une « barrière d'erreurs » en middleware**, et pas seulement un `try/catch` dans le Kernel ?
+- Si une exception remontait jusqu'au Kernel, elle sauterait le middleware CORS. La réponse d'erreur n'aurait alors pas ses en-têtes CORS, et le navigateur la bloquerait.
+- En plaçant la barrière **juste après** CORS, toute erreur devient une réponse JSON **avant** de repasser par CORS. Le Kernel garde quand même un `try/catch` de dernier recours.
+
+**Lire un diagramme de classes (UML).**
+- Chaque boîte est une classe, avec ses attributs puis ses méthodes. `+` veut dire public, `-` privé, `#` protégé, et `$` marque une méthode statique.
+- `<<interface>>` est un contrat sans code. `<<abstract>>` est une classe incomplète, à hériter. `<<trait>>` est un morceau de code réutilisable.
+- Pour les flèches :
+  - flèche pleine à triangle (`--|>`) : **hérite de** ;
+  - pointillés à triangle (`..|>`) : **implémente** ;
+  - flèche simple : **utilise** ou **possède**.
+- Les 6 diagrammes contiennent 88 éléments (15 exigés), et **aucun** ne parle du jeu (vérifié par script).
+
+**Les patrons, avec une phrase chacun pour l'oral** :
+
+| Patron | En une phrase |
+|---|---|
+| *Front Controller* | Une seule porte d'entrée |
+| *Chain of Responsibility* | Les middlewares, chacun peut laisser passer ou arrêter |
+| *Strategy* | Les 9 règles de validation sont interchangeables derrière une même interface |
+| *Factory* | `Request::fromGlobals()` construit l'objet à notre place |
+| *Singleton* | Une seule `Config` et une seule connexion par requête |
+| *Observer* | Le répartiteur d'événements : on ajoute un webhook sans toucher au jeu |
+| *Repository* | Le SQL est caché derrière `findBy()` |
+| *Template Method* | `Repository` et `TestCase` : un squelette commun, on ne remplit que les trous |
+| *Builder* | Le constructeur de requêtes construit le SQL pas à pas |
+| *Adapter* | cURL et PDO cachés derrière des interfaces simples |
+| *Injection de dépendances* | Le conteneur fournit les objets dont une classe a besoin |
+
+**Un point subtil à savoir défendre : le Singleton.** Le Singleton classique est une méthode statique `Config::getInstance()`. Il pose un problème : c'est un état **global**, qu'on ne peut pas remplacer dans un test. Ici, c'est le **conteneur** qui garantit l'instance unique (`singleton(Config::class)`). On garde l'avantage (une seule instance), sans l'inconvénient (un test peut injecter sa propre `Config`).
+
+**Comment le framework reste ignorant du jeu.**
+- Il définit des **interfaces** que le jeu implémente. Exemple : `TokenVerifierInterface`. Le framework sait qu'il faut vérifier un jeton, mais c'est le jeu qui sait que les jetons sont dans `auth_tokens`.
+- Il ne produit que **10 codes d'erreur génériques** (`VALIDATION_FAILED`, `RATE_LIMITED`…). Les 29 codes métier (`NOT_YOUR_TURN`…) sont levés par l'application avec `HttpException`.
+- Une erreur PostgreSQL de délai de verrou devient une `LockTimeoutException` générique. C'est le jeu qui la traduit en `GAME_BUSY`.
+
+**Deux ajouts au registre RGPD à cause du framework.**
+- La limite de débit enregistre une **empreinte HMAC** de l'adresse IP (avec le secret `APP_SECRET`), jamais l'IP elle-même. Pourquoi pas un simple SHA-256 ? Il n'existe qu'environ 4 milliards d'adresses IPv4 : on retrouverait l'IP en les essayant toutes. Avec un secret, c'est impossible.
+- Ces lignes sont effacées au bout de 2 minutes. C'est le traitement **T8** du registre.
 
 ---
 
@@ -511,8 +573,9 @@ On lie aussi des **interfaces** à des implémentations (`TokenVerifier` → `Db
 ### 5.4 Middlewares (chaîne de responsabilité)
 Des « couches d'oignon » autour du contrôleur. Chacune peut agir avant/après, ou couper court.
 ```
-Requête → [Corps JSON] → [CORS] → [Limite de débit] → [Auth] → Contrôleur → Réponse
+Requête → [CORS] → [Barrière d'erreurs] → [Corps JSON] → Routeur → [Auth] → [Limite de débit] → [ETag] → Contrôleur → Réponse
 ```
+Les trois premiers s'appliquent à toutes les requêtes ; les suivants sont choisis **par route** (les routes d'administration ont une clé à la place de l'auth). L'auth passe **avant** la limite de débit pour compter les requêtes **par compte** et non par IP (détail : [nyx-php.md](docs/architecture/nyx-php.md) § 3.3).
 Si l'auth échoue, le middleware Auth renvoie 401 sans jamais appeler le contrôleur. **Patron** : *Chain of Responsibility*. C'est aussi un **bonus** du sujet.
 
 ### 5.5 Répartiteur d'événements (Observer) et webhooks signés HMAC
@@ -734,3 +797,4 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 10. Comment prouves-tu que ton framework ne connaît pas le jeu ?
 11. Pourquoi un 409 pour `STALE_VERSION` et un 422 pour `ILLEGAL_MOVE` ? (409 : l'état a changé, il faut le recharger ; 422 : l'état est juste, c'est le choix qui est mauvais.)
 12. Pourquoi une seule adresse pour toutes les actions de jeu ? (Elles passent toutes par le même chemin : verrou, idempotence, version, règles, journal ; une seule entrée évite qu'une action oublie une étape.)
+13. Ton framework utilise un Singleton : ce n'est pas un anti-patron ? (Le Singleton classique, statique, l'est souvent car il crée un état global non remplaçable en test. Ici, c'est le conteneur qui garantit l'instance unique : même avantage, et un test peut injecter sa propre instance.)

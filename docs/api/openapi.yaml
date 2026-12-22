@@ -1485,7 +1485,7 @@ components:
         Projection de l'état **pour le joueur qui demande** (salle d'attente ou partie). `board` et `turn` sont
         `null` avant le lancement. Seul `me.hand` contient des cartes ; les autres joueurs n'exposent que
         `cardCount`.
-      required: [gameId, version, status, visibility, hostUserId, serverTime, players, me, board, turn, result]
+      required: [gameId, version, status, visibility, hostUserId, serverTime, players, me, board, turn, recentEvents, result]
       properties:
         gameId: { type: integer, format: int64 }
         version: { type: integer, minimum: 0, description: À renvoyer dans `since` et `expectedVersion`. }
@@ -1524,6 +1524,14 @@ components:
           oneOf:
             - type: 'null'
             - $ref: '#/components/schemas/TurnView'
+        recentEvents:
+          type: array
+          maxItems: 20
+          description: |
+            Les 20 derniers événements **publics** de la partie (ordre croissant de `seq`), vide en salle d'attente.
+            Le client annonce aux lecteurs d'écran ceux dont le `seq` est supérieur au dernier annoncé, et les
+            affiche dans le journal de partie (ajouté par S0-13, architecture de nyx-js § 6).
+          items: { $ref: '#/components/schemas/PublicEvent' }
         result:
           description: Classement final, présent quand `status` = `finished`.
           oneOf:
@@ -1867,9 +1875,10 @@ components:
         - player_excluded
         - player_abandoned
         - game_finished
-    ReplayStep:
+    PublicEvent:
       type: object
-      required: [seq, round, seat, type, isAutomatic, params, board]
+      description: Événement de `moves` tel que tout joueur peut le voir (règles § 10).
+      required: [seq, round, seat, type, isAutomatic, params]
       properties:
         seq: { type: integer, minimum: 1 }
         round: { type: integer, minimum: 0, maximum: 40 }
@@ -1878,13 +1887,19 @@ components:
         isAutomatic: { type: boolean }
         params:
           type: object
-          description: Paramètres **publics** de l'événement (carte jouée, cible, valeur du dé…). La carte piochée n'y figure pas.
+          description: Paramètres **publics** de l'événement (carte jouée, cible, valeur du dé…). La carte piochée n'y figure jamais.
           additionalProperties: true
-        board: { $ref: '#/components/schemas/BoardView' }
-        cardCounts:
-          type: object
-          description: Nombre de cartes en main par siège après l'événement.
-          additionalProperties: { type: integer, minimum: 0, maximum: 4 }
+    ReplayStep:
+      allOf:
+        - $ref: '#/components/schemas/PublicEvent'
+        - type: object
+          required: [board]
+          properties:
+            board: { $ref: '#/components/schemas/BoardView' }
+            cardCounts:
+              type: object
+              description: Nombre de cartes en main par siège après l'événement.
+              additionalProperties: { type: integer, minimum: 0, maximum: 4 }
     ReplayPage:
       type: object
       required: [gameId, players, totalSteps, steps, nextFromSeq]

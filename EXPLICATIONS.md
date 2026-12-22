@@ -19,6 +19,7 @@
 | 21/12/2026 | 3 (suite) — Concurrence (S0-10) | §5.7 réécrit : « Transactions et concurrence » détaillé |
 | 21/12/2026 | 3 (suite) — Contrat d'API (S0-11) | §3 : ajout de §3.9 « Le contrat d'API (OpenAPI) » ; §5.16 complété (ETag pour le salon et le chat) ; §9 : questions 11 et 12 |
 | 22/12/2026 | 4 — Architecture de nyx-php (S0-12) | §4.3 aligné sur le contrat ; ajout de §4.4 « L'architecture de nyx-php » ; §5.4 : ordre des middlewares corrigé ; §9 : question 13 |
+| 22/12/2026 | 4 (suite) — Architecture de nyx-js (S0-13) | Ajout de §4.5 « L'architecture de nyx-js » ; §5.10 complété (diff par clé, LIS) ; §9 : question 14 |
 
 ## Sommaire
 
@@ -536,6 +537,50 @@ Au Sprint 1, on code en suivant ce plan.
 - La limite de débit enregistre une **empreinte HMAC** de l'adresse IP (avec le secret `APP_SECRET`), jamais l'IP elle-même. Pourquoi pas un simple SHA-256 ? Il n'existe qu'environ 4 milliards d'adresses IPv4 : on retrouverait l'IP en les essayant toutes. Avec un secret, c'est impossible.
 - Ces lignes sont effacées au bout de 2 minutes. C'est le traitement **T8** du registre.
 
+### 4.5 L'architecture de nyx-js
+
+> Document : [docs/architecture/nyx-js.md](docs/architecture/nyx-js.md) (ticket S0-13).
+
+**Le cycle de rendu en une phrase** : un événement change un état, le composant redessine un **DOM virtuel**, `diff` calcule les différences, puis `patch` modifie **seulement** ces nœuds du vrai DOM. Trois détails à connaître :
+- **Rendu groupé.** Dix `setState` dans le même clic donnent **un seul** rendu, programmé avec `queueMicrotask`. Une microtâche s'exécute juste après le code en cours, avant que le navigateur redessine l'écran.
+- **Du parent vers l'enfant.** Un enfant déjà redessiné par son parent n'est pas redessiné une deuxième fois.
+- **`diff` est une fonction pure.** Elle ne touche pas au DOM : elle renvoie une liste d'opérations (`create`, `remove`, `move`…). On peut donc la tester avec `node --test`, sans navigateur et sans bibliothèque. Seul `patch` a besoin du DOM.
+
+**Le diff par clé, et la plus longue sous-suite croissante.** On compare d'abord les enfants **par clé** (l'identifiant de la donnée). Une `Map` des anciennes clés retrouve chaque ancien enfant en temps constant. Reste à savoir **qui déplacer**. On écrit, dans le nouvel ordre, les anciennes positions des enfants retrouvés.
+
+Exemple : `A B C D` devient `D A B C`. Les anciennes positions, dans le nouvel ordre, sont `[3, 0, 1, 2]`.
+- La plus longue suite **croissante** est `0 1 2` : `A`, `B` et `C` sont déjà dans le bon ordre entre eux, donc ils ne bougent pas.
+- Seul `D` est déplacé : **une seule opération**, au lieu de quatre.
+
+C'est la méthode de Vue 3. Elle garantit le **minimum de déplacements**, donc des nœuds conservés, et donc **le focus conservé**. Pour un joueur au clavier, c'est essentiel.
+
+**Pourquoi une clé et pas l'index ?** Insérer `X` au milieu de `A B C` sans clé décale tout : `B` reçoit le contenu de `X`, `C` celui de `B`… Le nœud qui avait le focus affiche soudain autre chose. Avec une clé, seul `X` est créé.
+
+**Les trois niveaux d'état :**
+
+| Niveau | Contenu | Qui l'écrit |
+|---|---|---|
+| **Données du serveur**, dans le store | Salon, état de la partie, chat | Seulement les réponses de l'API |
+| **État global du client** | Session, thème | L'utilisateur |
+| **État local d'un composant** | Pion sélectionné, champ en cours de saisie, « envoi en cours » | Le composant lui-même |
+
+Tout le reste (aperçu des coups, « est-ce mon tour ? ») est **dérivé** par des sélecteurs. C'est recalculé, jamais stocké : une donnée stockée deux fois finit par se contredire.
+
+**Deux règles qui évitent des bugs subtils :**
+- **Pas de mise à jour optimiste pour le jeu.** Le serveur est l'arbitre. On envoie l'intention, on désactive le bouton, puis on affiche **la réponse du serveur**.
+- **La version ne recule jamais.** Une réponse d'interrogation lente (version 17) peut arriver **après** la réponse à mon coup (version 18). Le store ignore toute version inférieure ou égale à celle qu'il connaît. Sans cette règle, mon pion reculerait à l'écran.
+
+**Annonces « sans rafale ».** Pendant un même coup, plusieurs choses arrivent : le lancer, le déplacement, la capture. Le module `Announcer` les regroupe sur 500 ms en **une seule phrase**, puis attend au moins 1,5 s avant l'annonce suivante. Sinon, NVDA couperait chaque phrase par la suivante. Pour savoir **quoi** annoncer, le contrat d'API a reçu un champ `recentEvents` : les 20 derniers événements publics. Sans lui, impossible de savoir qu'une carte a été jouée.
+
+**Focus.** Plusieurs mécanismes se complètent :
+- le diff conserve le nœud qui a le focus ;
+- si ce nœud disparaît, le focus va à un repli déclaré, jamais à `<body>` ;
+- à chaque changement de page, le focus va au `h1` ;
+- les fenêtres modales piègent le focus, puis le rendent au bouton d'ouverture ;
+- dans le plateau, c'est le *roving tabindex* : une seule case est atteignable avec `Tab`, les flèches font le reste.
+
+**Point encore ouvert** : le format du `type_checker` « version 3 » du cours de JS. L'API proposée (`T.string`, `T.shape({...})`…) est à confirmer avec le support de cours.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -624,7 +669,7 @@ Compter les requêtes par utilisateur (ou IP) sur une fenêtre de temps ; au-del
 ```js
 const vnode = h('button', { class: 'nyx-button', onClick: roll }, 'Lancer le dé');
 ```
-Règles du diff : type différent → on remplace ; même type → on met à jour les attributs puis on compare les enfants ; listes → on apparie les enfants par **clé** (`key`) pour ne pas tout recréer quand un élément est inséré au milieu. Le texte est toujours inséré via `textContent` → les données d'un joueur ne peuvent pas injecter de HTML (**protection XSS**).
+Règles du diff : type différent → on remplace ; même type → on met à jour les attributs puis on compare les enfants ; listes → on apparie les enfants par **clé** (`key`) pour ne pas tout recréer quand un élément est inséré au milieu. Pour déplacer le moins de nœuds possible, on garde immobiles ceux qui forment la **plus longue sous-suite croissante** d'anciennes positions (détail et exemple : §4.5). Le texte est toujours inséré via `textContent` → les données d'un joueur ne peuvent pas injecter de HTML (**protection XSS**).
 
 ### 5.11 Composants et cycle de vie
 Un composant = props (données reçues) + état local + `render()`. Cycle : **montage** (`onMount` : abonnements, minuteurs) → **mises à jour** (`setState` → nouveau rendu) → **démontage** (`onUnmount`). Le framework retient les écouteurs et minuteurs enregistrés pour les **nettoyer automatiquement** : sinon, un minuteur continue de tourner sur une page quittée (fuite mémoire, appels réseau fantômes).
@@ -798,3 +843,4 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 11. Pourquoi un 409 pour `STALE_VERSION` et un 422 pour `ILLEGAL_MOVE` ? (409 : l'état a changé, il faut le recharger ; 422 : l'état est juste, c'est le choix qui est mauvais.)
 12. Pourquoi une seule adresse pour toutes les actions de jeu ? (Elles passent toutes par le même chemin : verrou, idempotence, version, règles, journal ; une seule entrée évite qu'une action oublie une étape.)
 13. Ton framework utilise un Singleton : ce n'est pas un anti-patron ? (Le Singleton classique, statique, l'est souvent car il crée un état global non remplaçable en test. Ici, c'est le conteneur qui garantit l'instance unique : même avantage, et un test peut injecter sa propre instance.)
+14. Pourquoi une clé dans les listes, et comment ton diff décide-t-il quoi déplacer ? (La clé identifie la donnée, pas sa position : une insertion ne décale rien. Les enfants dont les anciennes positions forment la plus longue sous-suite croissante restent en place, les autres sont déplacés : le minimum de déplacements, donc le focus conservé.)

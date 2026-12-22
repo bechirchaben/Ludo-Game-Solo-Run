@@ -14,7 +14,7 @@
 | A1 ≥ 15 user stories MoSCoW + critères | docs/conception/user-stories.md | S0-06 | ☑ |
 | A1 Analyse des risques + parades | docs/conception/risques.md | S0-07 | ☑ |
 | A2 PHP : cycle de requête + UML ≥ 15 classes | docs/architecture/nyx-php.md | S0-12 | ☑ |
-| A2 JS : cycle de rendu + flux de données | docs/architecture/nyx-js.md | S0-13 | ☐ |
+| A2 JS : cycle de rendu + flux de données | docs/architecture/nyx-js.md | S0-13 | ☑ |
 | A2 SASS : architecture, nommage, tokens | docs/architecture/nyx-sass.md | S0-14 | ☐ |
 | A2 Synchronisation (protocole, fréquence, versions, perte de connexion) | docs/architecture/synchronisation.md | S0-15 | ☐ |
 | A2 ≥ 5 ADR (vDOM, synchro, auth, DI, SASS, no code) | docs/adr/ | S0-16 | ☐ |

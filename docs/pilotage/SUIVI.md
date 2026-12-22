@@ -15,8 +15,8 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-12** (#12) : fusionner la PR `docs/12-architecture-nyx-php`.
-3. **S0-13 à S0-15** : architecture de nyx-js (client HTTP avec `Idempotency-Key`, `Poller`, annonces ARIA), nyx-sass et de la synchronisation (s'appuyer sur le contrat et sur [nyx-php.md](../architecture/nyx-php.md)).
+2. **S0-13** (#13) : fusionner la PR `docs/13-architecture-nyx-js`.
+3. **S0-14 et S0-15** : architecture de nyx-sass, puis de la synchronisation (reprendre le `Poller`, le garde-fou de version et la réaction aux erreurs de [nyx-js.md](../architecture/nyx-js.md)).
 4. **S0-16** : ADR (instantané JSON, fichier de cas de règles partagé, PostgreSQL, interrogation courte).
 5. Puis S0-17 à S0-21 : charte, composants, maquettes, stratégie de tests, dossier J3 / Go-No-Go.
 
@@ -28,6 +28,10 @@
 - [nyx-php.md](../architecture/nyx-php.md) (S0-12) : périmètre, organisation des dossiers, cycle de vie d'une requête (vue d'ensemble, séquence, tableau des étapes et de l'ordre des middlewares), 6 diagrammes de classes (88 éléments, aucun mot du jeu), 11 patrons nommés et situés, points d'extension pour l'application, partage des codes d'erreur (10 génériques, 29 métier), limites assumées, plan de tests du Sprint 1. Diagrammes validés par l'analyseur Mermaid ; décompte et règle d'or vérifiés par script.
 - Registre RGPD : traitement **T8** (limite de débit, empreintes HMAC, 2 min) ; `APP_SECRET` ajouté à `.env.example`.
 - EXPLICATIONS § 4.3 aligné sur le contrat, § 4.4 ajouté, § 5.4 (ordre des middlewares) corrigé.
+
+- PR #95 fusionnée (#12 terminé).
+- [nyx-js.md](../architecture/nyx-js.md) (S0-13) : cycle de rendu (schéma et étapes), format du DOM virtuel et règles des props (XSS), **algorithme de diff par clé** (pseudo-code, plus longue sous-suite croissante, exemples chiffrés), composants et nettoyage automatique, **flux de données** (schéma, trois niveaux d'état, garde-fou de version, réaction à chaque code HTTP), annonces ARIA sans rafale, focus, routeur, client HTTP, `Poller`, `type_checker` (format v3 à confirmer). Diagrammes validés ; exemples de code génériques vérifiés par script.
+- Contrat d'API : `GameView.recentEvents` + schéma `PublicEvent` (validé par Redocly).
 
 **Blocage** : inchangé (projet n°3 privé, message S0-01 à envoyer).
 

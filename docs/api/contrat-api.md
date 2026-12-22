@@ -208,3 +208,5 @@ Ces décisions ont été déduites de documents existants, sans question posée.
 | **`IDEMPOTENCY_KEY_REUSED`** (422) | Une clé réutilisée pour une autre intention est un bogue, qui doit se voir | concurrence.md, § 2.3 complété |
 | **`RATE_LIMIT_AUTH_PER_MINUTE` = 10** | La limite générale (120) est trop haute contre la force brute sur la connexion | `.env.example` complété |
 | **Joueurs en ligne** : pseudonyme et avatar seulement, jamais l'horodatage | Minimisation (RGPD) | — |
+
+**Ajout ultérieur (S0-13, 22/12/2026).** `GameView.recentEvents` contient les 20 derniers événements publics (schéma `PublicEvent`, réutilisé par `ReplayStep`). Sans ce champ, le client ne pourrait pas **annoncer** aux lecteurs d'écran ce qui vient de se passer (une carte jouée n'est pas visible dans l'état). C'est un ajout compatible, puisque rien n'est encore implémenté ([nyx-js.md](../architecture/nyx-js.md) § 8.1).

@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="912" viewBox="0 0 1320 912" role="img" aria-labelledby="titre desc" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<title id="titre">E6b · Classement général — ordinateur (1280 de large)</title>
+<desc id="desc">Tableau triable du classement général, paginé, ligne du joueur mise en évidence.</desc>
+<defs><marker id="fleche" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1F2328"/></marker></defs>
+<rect width="1320" height="912" fill="#FFFFFF"/>
+<text x="20" y="30" font-size="16" font-weight="700" fill="#1F2328">E6b · Classement général — ordinateur (1280 de large)</text>
+<g transform="translate(20 48)">
+<rect x="0" y="0" width="1280" height="800" fill="#FFFFFF" stroke="#1F2328" stroke-width="2"/>
+<rect x="0" y="0" width="1280" height="64" rx="0" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.5"/>
+<rect x="16" y="12" width="170" height="40" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="101" y="37" font-size="14" font-weight="500" text-anchor="middle" fill="#1F2328">Aller au contenu</text>
+<text x="204" y="39" font-size="18" font-weight="700" text-anchor="start" fill="#1F2328">◆ Ludo: Realm of Shadows</text>
+<rect x="560" y="12" width="100" height="40" rx="6" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
+<text x="610" y="37" font-size="14" font-weight="500" text-anchor="middle" fill="#1F2328">Salon</text>
+<rect x="670" y="12" width="100" height="40" rx="6" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
+<text x="720" y="37" font-size="14" font-weight="500" text-anchor="middle" fill="#1F2328">Profil</text>
+<rect x="780" y="12" width="100" height="40" rx="6" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
+<text x="830" y="37" font-size="14" font-weight="500" text-anchor="middle" fill="#1F2328">Classement</text>
+<line x1="794" y1="47" x2="866" y2="47" stroke="#1F2328" stroke-width="3"/>
+<circle cx="1060" cy="32" r="16" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="1060" y="37.6" font-size="15" font-weight="700" text-anchor="middle" fill="#4B5563">S</text>
+<text x="1082" y="37" font-size="13" font-weight="600" text-anchor="start" fill="#1F2328">Sami</text>
+<rect x="1124" y="12" width="140" height="40" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"/>
+<text x="1194" y="37" font-size="14" font-weight="500" text-anchor="middle" fill="#1F2328">Se déconnecter</text>
+<text x="80" y="112" font-size="26" font-weight="700" text-anchor="start" fill="#1F2328">Classement général</text>
+<text x="80" y="140" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563" font-style="italic">Classé par nombre de victoires, puis par taux de victoire. 50 joueurs par page (10 dessinés ici).</text>
+<text x="80" y="176" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">Classement général, page 1 sur 3</text>
+<rect x="80" y="184" width="1120" height="44" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="94" y="211" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">Rang</text>
+<text x="194" y="211" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">Joueur</text>
+<rect x="606" y="190" width="188" height="32" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1"/>
+<text x="614" y="211" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">Parties ▴▾</text>
+<rect x="806" y="190" width="188" height="32" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1"/>
+<text x="814" y="211" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">Victoires ▼</text>
+<rect x="1006" y="190" width="188" height="32" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1"/>
+<text x="1014" y="211" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">Taux ▴▾</text>
+<rect x="80" y="228" width="1120" height="44" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="94" y="255" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">1</text>
+<circle cx="205" cy="250" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="205" y="253.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">I</text>
+<text x="224" y="255" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Inès</text>
+<text x="614" y="255" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">41</text>
+<text x="814" y="255" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">22</text>
+<text x="1014" y="255" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">54 %</text>
+<rect x="80" y="272" width="1120" height="44" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="94" y="299" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">2</text>
+<circle cx="205" cy="294" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="205" y="297.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">M</text>
+<text x="224" y="299" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Malo</text>
+<text x="614" y="299" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">38</text>
+<text x="814" y="299" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">17</text>
+<text x="1014" y="299" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">45 %</text>
+<rect x="80" y="316" width="1120" height="44" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="94" y="343" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">3</text>
+<circle cx="205" cy="338" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="205" y="341.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">L</text>
+<text x="224" y="343" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Lina</text>
+<text x="614" y="343" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">29</text>
+<text x="814" y="343" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">12</text>
+<text x="1014" y="343" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">41 %</text>
+<rect x="80" y="360" width="1120" height="44" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="94" y="387" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">4</text>
+<circle cx="205" cy="382" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="205" y="385.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">Y</text>
+<text x="224" y="387" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Yanis</text>
+<text x="614" y="387" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">33</text>
+<text x="814" y="387" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">11</text>
+<text x="1014" y="387" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">33 %</text>
+<rect x="80" y="404" width="1120" height="44" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="94" y="431" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">5</text>
+<circle cx="205" cy="426" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="205" y="429.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">N</text>
+<text x="224" y="431" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Nora</text>
+<text x="614" y="431" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">25</text>
+<text x="814" y="431" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">9</text>
+<text x="1014" y="431" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">36 %</text>
+<rect x="80" y="448" width="1120" height="44" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="94" y="475" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">6</text>
+<circle cx="205" cy="470" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="205" y="473.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">T</text>
+<text x="224" y="475" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Théo</text>
+<text x="614" y="475" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">27</text>
+<text x="814" y="475" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">8</text>
+<text x="1014" y="475" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">30 %</text>
+<rect x="80" y="492" width="1120" height="44" rx="0" fill="#F3F4F6" stroke="#6B7280" stroke-width="2.5"/>
+<text x="94" y="519" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">7</text>
+<circle cx="205" cy="514" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="205" y="517.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">S</text>
+<text x="224" y="519" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">Sami (vous)</text>
+<text x="614" y="519" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">23</text>
+<text x="814" y="519" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">7</text>
+<text x="1014" y="519" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">30 %</text>
+<rect x="80" y="536" width="1120" height="44" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="94" y="563" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">8</text>
+<circle cx="205" cy="558" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="205" y="561.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">A</text>
+<text x="224" y="563" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Aya</text>
+<text x="614" y="563" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">19</text>
+<text x="814" y="563" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">6</text>
+<text x="1014" y="563" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">32 %</text>
+<rect x="80" y="580" width="1120" height="44" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="94" y="607" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">9</text>
+<circle cx="205" cy="602" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="205" y="605.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">J</text>
+<text x="224" y="607" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Jules</text>
+<text x="614" y="607" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">22</text>
+<text x="814" y="607" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">5</text>
+<text x="1014" y="607" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">23 %</text>
+<rect x="80" y="624" width="1120" height="44" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="94" y="651" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">10</text>
+<circle cx="205" cy="646" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="205" y="649.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">L</text>
+<text x="224" y="651" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Léa</text>
+<text x="614" y="651" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">14</text>
+<text x="814" y="651" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">4</text>
+<text x="1014" y="651" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">29 %</text>
+<rect x="80" y="700" width="140" height="44" rx="6" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="150" y="727" font-size="14" font-weight="500" text-anchor="middle" fill="#4B5563">Précédent</text>
+<text x="640" y="727" font-size="13" font-weight="600" text-anchor="middle" fill="#1F2328">Page 1 sur 3</text>
+<rect x="1060" y="700" width="140" height="44" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"/>
+<text x="1130" y="727" font-size="14" font-weight="500" text-anchor="middle" fill="#1F2328">Suivant</text>
+<text x="80" y="772" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563" font-style="italic">« Précédent » est désactivé sur la page 1 (bouton natif disabled, donc hors tabulation). La ligne « (vous) » est en gras et encadrée (aria-current). Les en-têtes triables</text>
+<text x="80" y="789" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563" font-style="italic">sont des boutons dans les &lt;th&gt;, avec aria-sort.</text>
+<circle cx="16" cy="12" r="10" fill="#B3125E"/><text x="16" y="16" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text>
+<rect x="164" y="-2" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="182" y="9" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G1</text>
+<circle cx="560" cy="12" r="10" fill="#B3125E"/><text x="560" y="16" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">2</text>
+<circle cx="670" cy="12" r="10" fill="#B3125E"/><text x="670" y="16" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">3</text>
+<circle cx="780" cy="12" r="10" fill="#B3125E"/><text x="780" y="16" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">4</text>
+<circle cx="1124" cy="12" r="10" fill="#B3125E"/><text x="1124" y="16" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">5</text>
+<circle cx="606" cy="190" r="10" fill="#B3125E"/><text x="606" y="194" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">6</text>
+<circle cx="806" cy="190" r="10" fill="#B3125E"/><text x="806" y="194" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">7</text>
+<circle cx="1006" cy="190" r="10" fill="#B3125E"/><text x="1006" y="194" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">8</text>
+<rect x="1129" y="163" width="71" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="1196" y="174" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">L15 · G13</text>
+<rect x="238" y="229" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="256" y="240" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G9</text>
+<circle cx="1060" cy="700" r="10" fill="#B3125E"/><text x="1060" y="704" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">9</text>
+</g>
+<circle cx="30" cy="874" r="9" fill="#B3125E"/><text x="30" y="878" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text><text x="46" y="878" font-size="12" fill="#4B5563">ordre de tabulation</text><rect x="190" y="864" width="30" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8"/><text x="216" y="875" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G1</text><text x="228" y="878" font-size="12" fill="#4B5563">composant (composants.md)</text><rect x="20" y="890" width="30" height="14" fill="none" stroke="#6B7280" stroke-dasharray="6 4"/><text x="58" y="902" font-size="12" fill="#4B5563">état conditionnel ou masqué</text>
+</svg>

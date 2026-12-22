@@ -216,9 +216,16 @@ paths:
       tags: [Après-partie]
       operationId: listMyInvitations
       summary: Mes invitations en attente (revanches)
+      description: |
+        Interrogée toutes les 10 s par le salon (synchronisation.md § 5.1) : envoyer `If-None-Match` avec
+        l'`ETag` reçu ; réponse **304** si rien n'a changé.
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
         '200':
           description: Invitations au statut `pending`.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
               schema:
@@ -228,7 +235,9 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/Invitation' }
+        '304': { $ref: '#/components/responses/NotModified' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /api/invitations/{invitationId}:

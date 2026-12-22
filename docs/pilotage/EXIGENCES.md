@@ -16,7 +16,7 @@
 | A2 PHP : cycle de requête + UML ≥ 15 classes | docs/architecture/nyx-php.md | S0-12 | ☑ |
 | A2 JS : cycle de rendu + flux de données | docs/architecture/nyx-js.md | S0-13 | ☑ |
 | A2 SASS : architecture, nommage, tokens | docs/architecture/nyx-sass.md | S0-14 | ☑ |
-| A2 Synchronisation (protocole, fréquence, versions, perte de connexion) | docs/architecture/synchronisation.md | S0-15 | ☐ |
+| A2 Synchronisation (protocole, fréquence, versions, perte de connexion) | docs/architecture/synchronisation.md | S0-15 | ☑ |
 | A2 ≥ 5 ADR (vDOM, synchro, auth, DI, SASS, no code) | docs/adr/ | S0-16 | ☐ |
 | A2 Blocs réutilisables + ajout sans refonte | docs/conception/README.md | S0-21 | ☐ |
 | A2 Arborescence framework / jeu | README.md | — | ☑ |

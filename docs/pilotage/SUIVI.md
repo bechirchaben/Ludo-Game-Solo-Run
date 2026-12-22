@@ -15,7 +15,7 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-16** (#16) : fusionner la PR `docs/16-adr` ; faire valider l'expiration glissante des jetons (ADR 003).
+2. **S0-16** (#16) : fusionner la PR `docs/16-adr` (expiration glissante des jetons validée le 22/12/2026).
 3. **S1-01** (à ne pas oublier) : ajouter le service `scheduler` à Docker Compose (`timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` chaque jour), voir [synchronisation.md](../architecture/synchronisation.md) § 6 ; fixer la version de l'image n8n après lecture des ruptures de la 2.0 ([ADR 007](../adr/007-plateforme-no-code.md)).
 4. Puis S0-17 à S0-21 : charte (confirmer ou remplacer la palette provisoire de nyx-sass.md § 4.1 et relancer `node scripts/contraste-tokens.mjs`), composants, maquettes, stratégie de tests, dossier J3 / Go-No-Go. Une partie sera probablement reportée : à décider à la revue du Sprint 0.
 

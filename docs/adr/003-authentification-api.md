@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | Accepté (l'expiration glissante est une règle déduite, voir « Décision ») |
+| **Statut** | Accepté (l'expiration glissante, règle déduite, a été validée le 22/12/2026) |
 | **Date** | 22/12/2026 |
 | **Tickets** | S1-05 (middleware), S2-02 et S2-03 (comptes, sessions), S4-03 (audit de sécurité) |
 | **Exigences** | A2 (ADR « auth »), B4 (hash, jetons à durée limitée), règle de CLAUDE.md : jamais de jeton dans une réponse, sauf à son propriétaire |

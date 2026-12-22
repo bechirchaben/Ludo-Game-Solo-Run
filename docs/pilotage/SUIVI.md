@@ -15,10 +15,9 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-15** (#15) : fusionner la PR `docs/15-synchronisation` ; faire valider les deux règles déduites (fréquences inversées, échéance repartant de l'action automatique).
-3. **S1-01** (à ne pas oublier) : ajouter le service `scheduler` à Docker Compose (`timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` chaque jour), voir [synchronisation.md](../architecture/synchronisation.md) § 6.
-4. **S0-16** : ADR (vDOM, synchro, auth, DI, SASS — ITCSS et tokens en propriétés CSS de [nyx-sass.md](../architecture/nyx-sass.md) —, no code, instantané JSON, fichier de cas de règles partagé, PostgreSQL, pas d'ORM, tâches différées).
-5. Puis S0-17 à S0-21 : charte (confirmer ou remplacer la palette provisoire de nyx-sass.md § 4.1 et relancer `node scripts/contraste-tokens.mjs`), composants, maquettes, stratégie de tests, dossier J3 / Go-No-Go. Une partie sera probablement reportée : à décider à la revue du Sprint 0.
+2. **S0-16** (#16) : fusionner la PR `docs/16-adr` ; faire valider l'expiration glissante des jetons (ADR 003).
+3. **S1-01** (à ne pas oublier) : ajouter le service `scheduler` à Docker Compose (`timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` chaque jour), voir [synchronisation.md](../architecture/synchronisation.md) § 6 ; fixer la version de l'image n8n après lecture des ruptures de la 2.0 ([ADR 007](../adr/007-plateforme-no-code.md)).
+4. Puis S0-17 à S0-21 : charte (confirmer ou remplacer la palette provisoire de nyx-sass.md § 4.1 et relancer `node scripts/contraste-tokens.mjs`), composants, maquettes, stratégie de tests, dossier J3 / Go-No-Go. Une partie sera probablement reportée : à décider à la revue du Sprint 0.
 
 ## Sessions
 
@@ -41,6 +40,11 @@
 - PR #97 fusionnée (#14 terminé).
 - [synchronisation.md](../architecture/synchronisation.md) (S0-15) : contraintes, ressources synchronisées et 5 écrans auto-actualisés (B4), règle de la version (ce qui l'augmente ou non, 304 seulement à égalité), traitement serveur de `/state` (appartenance avant le 304), **fréquences revues** (1 s pendant le tour des autres, 3 s pendant le sien, réveil à l'échéance), charge estimée, minuteur à trois déclencheurs (interrogation, commande, `timers:tick` toutes les 15 s), **hors ligne et reconnexion** (états du `Poller`, bandeau, annonces, action à l'issue inconnue), 2 diagrammes de séquence + 1 diagramme d'états, comparaison courte / longue / SSE / WebSocket, limites, 12 cas de test SYNC.
 - Contrat : `ETag` + 304 + 429 sur `GET /me/invitations` ; § 6 aligné (Redocly : valide, 0 avertissement). nyx-js.md (`setInterval`, hors ligne) et risques R15 alignés.
+
+- PR #98 fusionnée (#15 terminé) ; fréquences inversées et règle de l'échéance **validées**.
+- [docs/adr/](../adr/README.md) (S0-16) : **8 ADR** (diff du DOM virtuel, synchronisation, authentification, conteneur, SASS, SGBD et accès aux données, plateforme no code, outillage de tests), chacun avec au moins 2 options comparées, et un index qui relie les décisions de decisions.md à leur ADR.
+- ADR 007 : **grille pondérée à 8 critères** sur 4 plateformes (n8n 72, Node-RED 71, Activepieces 66, Make 45) et 7 sources consultées. Elle a révélé que `N8N_BASIC_AUTH_*` (dans `.env.example`) n'existe plus depuis n8n 1.0 : remplacé par `N8N_ENCRYPTION_KEY`.
+- ADR 003 : **expiration glissante** des jetons (2 h, 24 h au plus) pour éviter une déconnexion en pleine partie ; contrat, dictionnaire, registre RGPD (T2) et `.env.example` (`AUTH_TOKEN_MAX_AGE`) mis à jour.
 
 **Blocage** : inchangé (projet n°3 privé, message S0-01 à envoyer).
 

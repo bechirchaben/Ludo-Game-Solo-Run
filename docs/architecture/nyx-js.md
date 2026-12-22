@@ -451,7 +451,7 @@ Cette partie est la seule qui parle du jeu : elle décrit `apps/ludo/web`, et no
 | `diff` **pur**, séparé de `patch` | Testable avec `node --test`, sans navigateur ni bibliothèque | Une liste d'opérations est construite à chaque rendu (négligeable à notre échelle) |
 | LIS pour l'ordre des enfants | Le moins de déplacements possible, donc focus et état conservés | Un peu plus complexe que la méthode du « dernier index placé » ; testée avec les exemples du § 5.4 |
 | Rendu groupé par **microtâche** | Plusieurs `setState` donnent un seul rendu, sans attendre l'image suivante | — |
-| Jeton en `localStorage` | Partagé par les onglets (le joueur n'a pas à se reconnecter dans un deuxième onglet) ; pas envoyé automatiquement comme un cookie, donc pas de CSRF ; expire de toute façon au bout de 2 h côté serveur | Lisible par un script injecté : d'où l'importance de la protection XSS du § 4. Sur un ordinateur partagé, il faut se déconnecter (la déconnexion révoque le jeton) |
+| Jeton en `localStorage` | Partagé par les onglets (le joueur n'a pas à se reconnecter dans un deuxième onglet) ; pas envoyé automatiquement comme un cookie, donc pas de CSRF ; expire de toute façon côté serveur (2 h glissantes, 24 h au plus : ADR 003) | Lisible par un script injecté : d'où l'importance de la protection XSS du § 4. Sur un ordinateur partagé, il faut se déconnecter (la déconnexion révoque le jeton) |
 | Pas de JSX ni de gabarits | Interdits sans outil de build ; `h()` suffit | Un peu moins lisible que du HTML |
 
 ## 14. Vérification

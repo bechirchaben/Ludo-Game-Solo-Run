@@ -19,7 +19,7 @@
 | Identifiants | Entiers (`bigint` en base, `int64` dans le contrat) | Suffisent : l'accès est contrôlé par les droits, pas par l'opacité des identifiants |
 | Dates | ISO 8601 en UTC (`2026-12-21T14:03:00Z`) ; `serverTime` dans l'état | Le minuteur s'affiche sans dépendre de l'horloge du client |
 | Pagination | `?page=1&pageSize=20` (50 au plus) → `{data, pagination: {page, pageSize, totalItems, totalPages}}` | Salon, historique, classement, signalements. Le rejeu est paginé par numéro d'événement (`fromSeq`) |
-| Authentification | `Authorization: Bearer <jeton opaque>` (2 h) ; routes `/api/admin/*` : `X-Admin-Key` | Jeton révocable (déconnexion), stocké haché ; clé d'administration à portée limitée pour n8n |
+| Authentification | `Authorization: Bearer <jeton opaque>` (2 h, glissantes, 24 h au plus : ADR 003) ; routes `/api/admin/*` : `X-Admin-Key` | Jeton révocable (déconnexion), stocké haché ; clé d'administration à portée limitée pour n8n |
 | Version de l'API | **Une seule version**, sans `/v1` dans les adresses | Un seul client (le nôtre), déployé avec l'API. On ajoute des champs facultatifs, on n'en retire pas |
 | Commandes | Les transitions de la machine à états sont des **sous-chemins en POST** : `/join`, `/ready`, `/start`, `/leave`, `/rematch`, `/actions` | Une partie est une machine à états, pas une simple ressource à modifier. `POST /start` correspond une à une à la transition P5, alors que `PATCH {status: "in_progress"}` cacherait les gardes. Le reste suit le style REST : noms au pluriel et méthodes HTTP standard |
 
@@ -207,7 +207,7 @@ Ces décisions ont été déduites de documents existants, sans question posée.
 | **Revanche unique par partie** : colonne `games.rematch_of` (unique). Un second joueur qui propose la revanche reçoit 409 `REMATCH_ALREADY_PROPOSED` | Sans ce lien, deux joueurs qui cliquent « Revanche » créeraient deux salles concurrentes avec les mêmes invités | Dictionnaire et MLD mis à jour |
 | **Chat hors version de la partie** (ETag séparé) | Éviter des 409 sans raison de jeu (§ 6) | — |
 | **Rejeu calculé par le serveur**, étape par étape, avec la **projection publique** (mains cachées) | Le client n'a pas à embarquer le moteur de règles complet, et les règles § 10 sont respectées même après la partie | — |
-| **Suppression du compte sans ressaisir le mot de passe** ; la confirmation (saisie du pseudonyme) est faite par l'interface | Principe de simplicité. Le risque (jeton volé) est limité par la durée de 2 h du jeton | À revoir à l'audit de sécurité (S4-03) |
+| **Suppression du compte sans ressaisir le mot de passe** ; la confirmation (saisie du pseudonyme) est faite par l'interface | Principe de simplicité. Le risque (jeton volé) est limité par la durée du jeton (2 h glissantes, 24 h au plus) | À revoir à l'audit de sécurité (S4-03) |
 | **`IDEMPOTENCY_KEY_REUSED`** (422) | Une clé réutilisée pour une autre intention est un bogue, qui doit se voir | concurrence.md, § 2.3 complété |
 | **`RATE_LIMIT_AUTH_PER_MINUTE` = 10** | La limite générale (120) est trop haute contre la force brute sur la connexion | `.env.example` complété |
 | **Joueurs en ligne** : pseudonyme et avatar seulement, jamais l'horodatage | Minimisation (RGPD) | — |

@@ -1,0 +1,464 @@
+# Architecture de nyx-js
+
+> Ticket **S0-13** (#13), partie **A2** du sujet. Décrit le framework JavaScript maison **avant** son écriture (Sprint 1 : S1-09 à S1-13 ; Sprint 2 : S2-06 ; Sprint 3 : S3-09). Tout écart à l'implémentation sera reporté ici, dans la même PR que le code.
+> S'appuie sur le [contrat d'API](../api/contrat-api.md), la [stratégie de concurrence](../donnees/concurrence.md) et l'[architecture de nyx-php](nyx-php.md). La synchronisation est détaillée dans `synchronisation.md` (S0-15) et le choix du DOM virtuel dans un ADR (S0-16).
+
+## 1. Rôle et limites
+
+nyx-js est un framework front-end de type « mini-React », écrit en **JavaScript ES6 natif, en modules** (`import` / `export`).
+
+**Contraintes.**
+- Aucune bibliothèque, aucun outil de build : nginx sert les fichiers `.js` tels quels, et le navigateur charge les modules lui-même (`<script type="module">`).
+- `var` est interdit ; on utilise `const`, ou `let` pour une variable réassignée.
+- **Règle d'or** : aucun mot du jeu dans `frameworks/nyx-js`.
+
+| Il fournit | Il ne contient pas |
+|---|---|
+| `h()`, DOM virtuel, diff et patch | Aucun composant du jeu (plateau, main, chat…) : ils sont dans `apps/ludo/web` |
+| Composants (props, état local, cycle de vie, nettoyage automatique) | Aucune règle du jeu ni calcul de coups |
+| Store global et actions asynchrones | Aucun style : ils viennent de nyx-sass |
+| Routeur côté client (History, paramètres, gardes, 404) | Pas de rendu côté serveur, pas de JSX |
+| Client HTTP (délai, nouvelles tentatives, idempotence, ETag), interrogation adaptative (`Poller`) | — |
+| Annonces ARIA live, gestion du focus, navigation au clavier dans une grille, `type_checker` | — |
+
+**Un mode « développement ».** `configure({ dev: true })` active :
+- la vérification des props par le `type_checker` ;
+- les avertissements (clés manquantes ou en double) ;
+- les messages d'erreur détaillés.
+
+En production, ces contrôles coûteux sont **désactivés**.
+
+## 2. Organisation du code
+
+```
+frameworks/nyx-js/
+├── src/
+│   ├── index.js             point d'entrée : réexporte l'API publique
+│   ├── config.js            configure({ dev }), mode courant
+│   ├── vdom/                h(), création du DOM (mount), diff (pur), patch (DOM)      S1-09
+│   ├── component/           Component, ordonnanceur de rendu, montage de l'application S1-10
+│   ├── store/               createStore, actions asynchrones, sélecteurs               S1-10
+│   ├── router/              Router (History), correspondance des chemins, gardes       S1-11
+│   ├── http/                HttpClient, HttpError                                      S1-12
+│   ├── types/               type_checker                                               S1-13
+│   ├── sync/                Poller (interrogation adaptative)                          S2-06
+│   └── a11y/                Announcer (ARIA live), FocusManager, RovingGrid            S1-11, S3-09
+├── tests/                   tests Node (node --test) des modules purs
+└── docs/                    guide de démarrage et référence (S4-06)
+```
+
+**Modules purs et modules qui touchent au DOM.** Les fichiers qui ne touchent pas au DOM sont **purs** : `h`, `diff`, `store`, la correspondance des chemins du routeur, `type_checker`, la logique de file de l'`Announcer`, la logique du `Poller` (avec une horloge injectée). Ils sont testés directement avec `node --test`, sans navigateur et sans bibliothèque. Seuls `patch`, `mount` et les écouteurs du DOM demandent un navigateur. Ils sont vérifiés par l'application de démonstration (S2-11) et par les tests manuels du cahier (S4-01).
+
+## 3. Cycle de rendu
+
+### 3.1 Schéma 1 : d'une action au DOM réel
+
+```mermaid
+flowchart TD
+    A["Événement<br/>(clic, touche, réponse HTTP, tic du Poller)"] --> B{Quel état change ?}
+    B -- état local --> C["component.setState(partiel)"]
+    B -- état global --> D["store.dispatch(action)"]
+    D --> E["reducer pur : nouvel état<br/>(objets copiés, jamais modifiés)"]
+    E --> F["abonnés : le sélecteur de chaque composant<br/>a-t-il changé ? (Object.is)"]
+    F -- non --> Z[Rien à faire]
+    F -- oui --> C
+    C --> G["Composant marqué « à redessiner »<br/>rendu groupé dans une microtâche"]
+    G --> H["render() : nouveau DOM virtuel"]
+    H --> I["diff(ancien, nouveau) : liste d'opérations<br/>(fonction pure)"]
+    I --> J["patch(opérations) : seuls les nœuds<br/>concernés du DOM réel changent"]
+    J --> K["onUpdate() ; focus vérifié<br/>(FocusManager)"]
+    K --> L["Announcer : annonces mises en file<br/>(sans rafale)"]
+```
+
+### 3.2 Les étapes
+
+| # | Étape | Qui | Détail |
+|---|---|---|---|
+| 1 | Un changement d'état est demandé | Composant ou store | `setState()` fusionne un objet partiel dans l'état local ; `dispatch()` passe l'action au reducer |
+| 2 | Regroupement | Ordonnanceur (`scheduler`) | Les composants à redessiner sont mis dans un `Set`, et un seul rendu est programmé avec `queueMicrotask`. Dix `setState` dans le même gestionnaire d'événement donnent **un seul** rendu |
+| 3 | Ordre | Ordonnanceur | Les composants sont redessinés **du parent vers l'enfant**. Un enfant déjà redessiné par son parent sort de la file, pour ne pas être dessiné deux fois |
+| 4 | Rendu | `render()` du composant | Renvoie un arbre de nœuds virtuels (VNode). C'est une fonction **sans effet de bord** de `props` et `state` |
+| 5 | Comparaison | `diff()` | Compare l'ancien et le nouvel arbre et produit une **liste d'opérations** (§ 5). Elle ne touche pas au DOM |
+| 6 | Application | `patch()` | Applique les opérations au DOM réel. Les nœuds non modifiés sont **conservés** : focus, sélection et position de défilement restent en place |
+| 7 | Après rendu | Cycle de vie + `FocusManager` | `onUpdate(prevProps, prevState)` est appelé. Si l'élément qui avait le focus a disparu, le focus va à un repli déclaré (§ 8.2) |
+| 8 | Annonces | `Announcer` | Les messages demandés pendant le rendu sont lus plus tard, regroupés (§ 8.1) |
+
+**Pourquoi ne jamais reconstruire la page (exigence B3).**
+- **Performance** : seuls les nœuds qui changent sont touchés.
+- **Accessibilité** : un nœud recréé **perd le focus**, et un lecteur d'écran repart au début de la page. Avec le diff, un joueur qui navigue sur le plateau au clavier ne perd pas sa position quand l'état arrive du serveur toutes les secondes.
+
+## 4. Le DOM virtuel
+
+Un **nœud virtuel** (VNode) est un objet JavaScript léger qui décrit un élément :
+
+```js
+// h(type, props, ...enfants) — exemple générique (une liste de tâches)
+const view = h('ul', { class: 'nyx-list' },
+  tasks.map((task) => h('li', { key: task.id, class: 'nyx-list__item' },
+    h('input', { type: 'checkbox', checked: task.done, onChange: () => toggle(task.id), 'aria-label': task.title }),
+    task.title,                                   // texte : toujours inséré avec un nœud texte
+  )),
+);
+// → { type: 'ul', props: { class: 'nyx-list' }, key: null, children: [ { type: 'li', key: 7, … }, … ] }
+```
+
+| Forme | Représente |
+|---|---|
+| `{ type: 'li', props, key, children }` | Un élément HTML |
+| `{ type: '#text', text }` | Un texte. Les chaînes et nombres passés comme enfants sont convertis ainsi |
+| `{ type: MaClasse, props, key }` | Un composant (§ 6). `MaClasse` hérite de `Component` |
+| `null`, `false`, `undefined` | Rien n'est affiché (rendu conditionnel : `cond && h(...)`) |
+
+**Règles appliquées aux props.**
+
+| Prop | Traitement | Pourquoi |
+|---|---|---|
+| `key` | Retirée des props et rangée dans le VNode | Identité d'un élément dans une liste (§ 5) |
+| `onClick`, `onKeyDown`… (`on` + majuscule) | **Un seul** écouteur par type d'événement et par élément, qui appelle le gestionnaire **courant** gardé sur l'élément | Changer de gestionnaire à chaque rendu ne retire ni ne rajoute d'écouteur |
+| `value`, `checked`, `selected`, `disabled` | Affectées comme **propriétés** du DOM (`el.checked = …`) | L'attribut ne reflète pas l'état courant d'un champ |
+| `class`, `aria-*`, `data-*`, `role`, autres | `setAttribute` ; `null` ou `false` retire l'attribut | — |
+| `style` | Objet de **propriétés CSS personnalisées** seulement (`{ '--nyx-x': 3 }`) via `style.setProperty` | Toute valeur visuelle vient des tokens de nyx-sass (CLAUDE.md) |
+| `ref` | Fonction appelée avec l'élément réel après le montage, et avec `null` au retrait | Donner le focus à un élément précis |
+| `innerHTML`, `outerHTML` | **Refusées** : erreur en mode développement, ignorées en production | **Protection XSS** (risque R09) : aucun texte venu d'un joueur ne peut devenir du HTML |
+
+**Échappement.** Tout texte passe par `document.createTextNode()` ou `textContent`. Le navigateur l'affiche tel quel : `<script>` s'affiche comme du texte et ne s'exécute pas. C'est le framework qui le garantit, et non la vigilance de chaque composant.
+
+## 5. L'algorithme de diff
+
+### 5.1 Principe
+
+`diff(ancien, nouveau)` est une **fonction pure**. Elle compare deux arbres virtuels et renvoie la **liste des opérations** à faire sur le DOM. Chaque VNode déjà monté garde une référence vers son nœud réel (`vnode.el`). Les opérations désignent donc les nœuds **par référence**, pas par position, et `patch()` n'a plus qu'à les exécuter.
+
+| Opération | Effet de `patch()` |
+|---|---|
+| `create` | Créer le nœud (et ses enfants) et l'insérer avant un nœud d'ancrage |
+| `remove` | Retirer le nœud ; démonter les composants qu'il contient (`onUnmount`, nettoyage) |
+| `replace` | Remplacer un nœud par un autre (type différent) |
+| `text` | Changer le texte d'un nœud texte |
+| `props` | Ajouter, modifier ou retirer des attributs, propriétés et écouteurs |
+| `move` | Déplacer un nœud existant avant un nœud d'ancrage, **sans le recréer** |
+
+### 5.2 Comparaison de deux nœuds
+
+```js
+function diffNode(oldNode, newNode, ops) {
+  if (oldNode.type !== newNode.type || oldNode.key !== newNode.key) {
+    ops.push({ op: 'replace', oldNode, newNode });          // type ou identité différents : on remplace
+    return;
+  }
+  newNode.el = oldNode.el;                                   // même nœud réel, réutilisé
+  if (newNode.type === '#text') {
+    if (oldNode.text !== newNode.text) ops.push({ op: 'text', node: newNode, text: newNode.text });
+    return;
+  }
+  if (isComponent(newNode)) { updateComponent(oldNode, newNode, ops); return; }   // § 6
+  const changes = diffProps(oldNode.props, newNode.props);  // { set: {…}, remove: […] }
+  if (changes) ops.push({ op: 'props', node: newNode, changes });
+  diffChildren(oldNode, newNode, ops);
+}
+```
+
+### 5.3 Comparaison des enfants, par clé
+
+C'est le cœur de l'algorithme. Une liste venue des données (parties du salon, messages, pions) doit avoir une **clé** stable et unique : son identifiant, **jamais son index**. Les enfants sans clé (le contenu fixe d'un composant) sont identifiés par leur position.
+
+```js
+function diffChildren(parent, newParent, ops) {
+  const oldChildren = parent.children;
+  const newChildren = newParent.children;
+  const oldIndexByKey = new Map(oldChildren.map((child, i) => [identity(child, i), i]));
+  const matchedOldIndex = new Array(newChildren.length).fill(-1);   // -1 : enfant nouveau
+  const reused = new Set();
+
+  // Passe 1 — appariement : chaque nouvel enfant cherche son ancien par clé, puis on compare les deux
+  newChildren.forEach((child, newIndex) => {
+    const oldIndex = oldIndexByKey.get(identity(child, newIndex));
+    if (oldIndex === undefined || oldChildren[oldIndex].type !== child.type) return;
+    matchedOldIndex[newIndex] = oldIndex;
+    reused.add(oldIndex);
+    diffNode(oldChildren[oldIndex], child, ops);
+  });
+
+  // Les anciens enfants non appariés sont retirés
+  oldChildren.forEach((child, i) => { if (!reused.has(i)) ops.push({ op: 'remove', node: child }); });
+
+  // Passe 2 — ordre : ceux qui forment la plus longue sous-suite croissante d'anciens index ne bougent pas
+  const stay = longestIncreasingSubsequence(matchedOldIndex.filter((i) => i !== -1));
+  let anchor = null;                                              // on place de droite à gauche
+  for (let newIndex = newChildren.length - 1; newIndex >= 0; newIndex -= 1) {
+    const child = newChildren[newIndex];
+    const oldIndex = matchedOldIndex[newIndex];
+    if (oldIndex === -1) ops.push({ op: 'create', parent: newParent, node: child, before: anchor });
+    else if (!stay.has(oldIndex)) ops.push({ op: 'move', parent: newParent, node: child, before: anchor });
+    anchor = child;                                               // le suivant s'insère avant celui-ci
+  }
+}
+// identity(child, i) = child.key ?? `#${i}` ; en mode développement : avertissement si deux clés sont égales
+```
+
+**Pourquoi « la plus longue sous-suite croissante » (LIS) ?** Les enfants dont les anciens index restent **dans le même ordre relatif** n'ont pas besoin de bouger ; il suffit de déplacer **les autres**. La LIS trouve le plus grand groupe déjà bien rangé, donc le **moins de déplacements possible**.
+
+### 5.4 Exemples
+
+| Situation | Avant → après | Sans clé (par position) | Avec clé (nyx-js) |
+|---|---|---|---|
+| Insertion au milieu | `A B C` → `A X B C` | `B` devient `X`, `C` devient `B`, un nouveau `C` est créé : 2 mises à jour et 1 création ; le focus sur `B` passe à `X` | 1 `create` (`X` avant `B`) ; `B` et `C` intacts |
+| Le dernier passe en tête | `A B C D` → `D A B C` | 4 mises à jour de contenu | Anciens index dans le nouvel ordre : `[3, 0, 1, 2]`. LIS = `0 1 2` (`A B C` restent) : **1 seul `move`** (`D` avant `A`) |
+| Suppression | `A B C` → `A C` | `B` devient `C`, et `C` est retiré | 1 `remove` (`B`) |
+| Changement de type | `div` → `section` | — | 1 `replace` : le sous-arbre est recréé (cas rare, assumé) |
+
+**Coût.**
+- Appariement : **O(n)**, grâce à la `Map` des clés.
+- Calcul de la LIS : **O(n log n)**.
+- Pour un plateau de 52 cases et 16 pions, cela représente quelques dizaines d'opérations au plus par rendu.
+
+**Ce que l'algorithme ne fait pas** : il ne compare pas deux sous-arbres de types différents pour en sauver des morceaux (`div` → `section` recrée tout). React fait le même choix : c'est rare, et la comparaison complète d'arbres coûterait O(n³).
+
+## 6. Composants
+
+```js
+import { Component, h, T } from '../../frameworks/nyx-js/src/index.js';
+
+/** Exemple générique : un compte à rebours. */
+export class Countdown extends Component {
+  static props = { deadline: T.instanceOf(Date), label: T.string, onExpire: T.func.optional };
+
+  state = { secondsLeft: 0 };
+
+  onMount() {
+    this.every(250, () => this.tick());           // minuteur enregistré : nettoyé au démontage
+    this.listen(document, 'visibilitychange', () => this.tick());
+  }
+
+  tick() {
+    const secondsLeft = Math.max(0, Math.ceil((this.props.deadline - Date.now()) / 1000));
+    if (secondsLeft !== this.state.secondsLeft) this.setState({ secondsLeft });
+    if (secondsLeft === 0) this.props.onExpire?.();
+  }
+
+  render() {
+    return h('p', { class: 'nyx-countdown', role: 'timer' }, `${this.props.label} : ${this.state.secondsLeft} s`);
+  }
+}
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> Créé : new Classe(props), props vérifiées (dev)
+    Créé --> Monté : render(), DOM créé et inséré, puis onMount()
+    Monté --> Monté : setState() ou nouvelles props, puis render, diff, patch, onUpdate()
+    Monté --> Démonté : retiré par le diff du parent ou par le routeur
+    Démonté --> [*] : onUnmount(), puis nettoyage automatique (écouteurs, minuteurs, abonnements, requêtes en cours)
+```
+
+| Méthode | Rôle |
+|---|---|
+| `static props` | Schéma du `type_checker`, vérifié au montage et à chaque nouvelle valeur des props (mode développement) |
+| `setState(partiel)` | Fusionne et programme un rendu groupé |
+| `shouldUpdate(nextProps, nextState)` | Facultative (vrai par défaut). Une cellule du plateau peut ignorer un rendu si ses props n'ont pas changé |
+| `onMount()`, `onUpdate(prevProps, prevState)`, `onUnmount()` | Cycle de vie |
+| `this.listen(cible, type, fn)` | `addEventListener` **retenu** : retiré au démontage |
+| `this.after(ms, fn)`, `this.every(ms, fn)` | `setTimeout` et `setInterval` **retenus** : annulés au démontage |
+| `this.connect(store, selecteur)` | Abonnement au store : redessine si `selecteur(état)` change ; désabonnement au démontage |
+| `this.request(promesse)` | Suit une requête (`loading`, `error`) et l'**annule** (`AbortController`) au démontage |
+
+**Le nettoyage automatique** répond à l'exigence « écouteurs et minuteurs nettoyés au démontage ». Le composant n'a pas à se souvenir de ce qu'il a ouvert : le framework tient la liste et la vide. Sans cela, quitter la page de partie laisserait tourner l'interrogation du serveur et le minuteur : appels réseau fantômes et fuite de mémoire.
+
+**Un composant enfant dans le diff.** Si le parent rend toujours la **même classe** à la même place (même clé), l'instance est **conservée** : elle reçoit les nouvelles props et garde son état local. Si la classe change, l'ancienne instance est démontée, puis la nouvelle est montée.
+
+## 7. Flux de données
+
+### 7.1 Schéma 2 : trois niveaux d'état
+
+```mermaid
+flowchart LR
+    subgraph Serveur
+        API["API nyx-php<br/>(source de vérité)"]
+    end
+    subgraph Navigateur
+        HTTP["HttpClient<br/>délai, nouvelles tentatives,<br/>Idempotency-Key, ETag"]
+        POLL["Poller<br/>1 à 3 s, pause si onglet masqué"]
+        subgraph Store["Store global (immuable)"]
+            S1["session : jeton, mon profil"]
+            S2["données serveur : salon,<br/>état de la partie, chat"]
+            S3["interface : thème, préférences"]
+        end
+        SEL["Sélecteurs<br/>données dérivées (mémorisées)"]
+        subgraph Composants
+            L["état local : sélection, champ saisi,<br/>fenêtre ouverte, envoi en cours"]
+            V["render() : DOM virtuel"]
+        end
+    end
+    POLL -- "GET (304 si inchangé)" --> HTTP
+    HTTP <--> API
+    HTTP -- "réponse 200 : dispatch(received)" --> S2
+    S1 --> SEL
+    S2 --> SEL
+    S3 --> SEL
+    SEL -- "connect()" --> V
+    L --> V
+    V -- "événement utilisateur" --> L
+    L -- "intention : dispatch(thunk)" --> HTTP
+```
+
+| Niveau | Contenu | Qui l'écrit | Durée de vie |
+|---|---|---|---|
+| **Données serveur** (dans le store) | Salon, état de la partie (`GameView`), messages, profil | **Seulement** les réponses de l'API, via `dispatch` | Tant que la page est ouverte ; rien n'est gardé entre deux visites, sauf le jeton |
+| **État global client** (dans le store) | Session (jeton recopié dans `localStorage`), thème, préférences d'annonce | Actions de l'utilisateur (connexion, réglages) | Session du navigateur |
+| **État local** (dans un composant) | Personnage sélectionné, case qui a le focus, texte en cours de saisie, fenêtre ouverte, « envoi en cours » | Le composant lui-même | Tant que le composant est monté |
+| **Données dérivées** (sélecteurs) | Aperçu des coups possibles, « est-ce mon tour ? », secondes restantes | **Personne** : elles sont recalculées à partir des trois niveaux | Jamais stockées |
+
+**Les cinq règles du flux de données :**
+1. **Le serveur fait autorité.** Une action de jeu n'est **jamais** appliquée de façon « optimiste » au store. Le client envoie l'intention, désactive le bouton (état local « envoi en cours »), puis remplace l'état par la réponse. L'aperçu des coups est **dérivé** et n'est jamais écrit.
+2. **La version ne recule jamais.** Le reducer de l'état de partie ignore toute réponse dont la `version` est **inférieure ou égale** à celle déjà connue. Sinon, une réponse d'interrogation lente (v17) arrivant après la réponse à mon coup (v18) ferait reculer l'affichage.
+3. **Immutabilité.** Un reducer renvoie un **nouvel objet** et ne modifie jamais l'ancien. Le test « a changé ? » d'un sélecteur se réduit alors à `Object.is`, qui coûte presque rien.
+4. **Données dérivées mémorisées.** Un sélecteur garde son dernier résultat. L'aperçu des coups n'est recalculé que si l'état ou la valeur du dé ont changé.
+5. **Une seule source par donnée.** Une donnée vient du serveur ou du client, jamais des deux. Par exemple, le minuteur affiché se calcule à partir de `turnDeadline`, envoyé par le serveur. À chaque réponse, le client mesure l'écart entre `serverTime` et sa propre horloge, et corrige l'échéance de cet écart : une horloge locale en avance ou en retard ne fausse pas le compte à rebours.
+
+### 7.2 Store et actions asynchrones
+
+```js
+const store = createStore(rootReducer, initialState);
+store.subscribe(listener);              // renvoie une fonction de désabonnement
+store.dispatch({ type: 'list/received', payload });              // action synchrone : passe par le reducer
+store.dispatch(async ({ dispatch, getState, http }) => {         // action asynchrone (« thunk »)
+  dispatch({ type: 'list/pending' });
+  try { dispatch({ type: 'list/received', payload: await http.get('/api/items') }); }
+  catch (error) { dispatch({ type: 'list/failed', error }); }
+});
+```
+
+Chaque donnée chargée suit le même schéma d'état : `{ status: 'idle' | 'loading' | 'success' | 'error', data, error }`. Un composant affiche ainsi toujours un état de **chargement**, de **vide**, d'**erreur** ou de **succès**, jamais un écran blanc.
+
+### 7.3 Réagir à une erreur de l'API
+
+C'est la traduction côté client de la règle de lecture du contrat (contrat-api.md § 4) :
+
+| Réponse | Réaction de l'application | Fait par |
+|---|---|---|
+| 401 | Session effacée, retour à la connexion, avec l'adresse demandée conservée | Garde du routeur + store |
+| 403 | Message « ce n'est pas à vous d'agir », rien d'autre | Composant |
+| 409 | **Rechargement immédiat** de l'état (`poller.now()`), puis message | Store (thunk d'action) |
+| 422 | Message sous le champ (`details.fields`) ou « coup impossible » ; le joueur choisit autre chose | Composant |
+| 429, 503 | Nouvel essai **automatique** après `Retry-After` | HttpClient |
+| Réseau coupé, 5xx | Nouveaux essais avec attente croissante, bandeau « connexion perdue » annoncé, puis reprise | HttpClient + Poller |
+
+## 8. Accessibilité : annonces et focus
+
+### 8.1 Annonces ARIA live, sans rafale
+
+Le framework crée **une seule fois** deux régions invisibles mais lues par les lecteurs d'écran : `aria-live="polite"` et `aria-live="assertive"`. L'application n'écrit jamais directement dedans. Elle appelle `announcer.say(texte, { priority })`.
+
+| Règle de la file | Valeur | Pourquoi |
+|---|---|---|
+| Regroupement | Les messages reçus pendant **500 ms** sont lus en une seule annonce | Trois événements d'un même coup (lancer, déplacement, capture) forment une seule phrase |
+| Intervalle minimal | **1,5 s** entre deux annonces polies | Laisser le temps de finir la lecture (NVDA coupe une annonce par la suivante) |
+| Limite | Au-delà de **3** messages en attente, les plus anciens sont résumés (« et 2 autres événements ») | Éviter qu'une file en retard lise des événements dépassés |
+| Doublons | Deux messages identiques consécutifs ne sont lus qu'une fois | — |
+| Relecture d'un même texte | La région est vidée, puis remplie au tic suivant | Sinon le lecteur d'écran ne relit pas un texte identique |
+| Priorité « assertive » | Hors regroupement, réservée à l'urgent (fin du minuteur dans 5 s, erreur) | Interrompt la lecture en cours : à utiliser rarement |
+
+**D'où viennent les annonces dans le jeu ?** L'état de la partie contient désormais `recentEvents`, les 20 derniers événements publics, ajoutés au contrat par ce ticket. L'application annonce ceux dont le `seq` dépasse le dernier annoncé, puis les affiche dans un **journal de partie** visible. Ce journal sert d'alternative textuelle au plateau. Sans ce champ, le client devrait deviner ce qui s'est passé en comparant deux états, ce qui est impossible pour une carte jouée.
+
+### 8.2 Le focus
+
+| Situation | Comportement | Module |
+|---|---|---|
+| Rendu d'un état reçu du serveur | Le nœud qui a le focus est **conservé** par le diff (même clé), donc le focus ne bouge pas | `diff` / `patch` |
+| Le nœud qui avait le focus disparaît | Le focus va au plus proche ancêtre marqué `data-nyx-focus-fallback`, sinon au titre `h1` de la page. Il ne retombe jamais sur `<body>` | `FocusManager` |
+| Changement de page | Le focus va au `h1` de la nouvelle page (`tabindex="-1"`), et `document.title` change | `Router` |
+| Fenêtre modale | Focus piégé dans la fenêtre ; `Échap` la ferme ; au retour, le focus revient au bouton qui l'a ouverte | `FocusManager.trap()` |
+| Grille (le plateau) | Une seule cellule est atteignable avec `Tab` (`tabindex="0"`, les autres à `-1`). Les flèches déplacent le focus, `Début` et `Fin` vont aux bords. C'est le motif *roving tabindex* du guide WAI-ARIA (motif « grid ») | `RovingGrid` |
+
+## 9. Routeur côté client
+
+```js
+const router = new Router({
+  routes: [
+    { path: '/connexion', view: LoginPage },
+    { path: '/items/:id', view: ItemPage, guard: requireSession },   // paramètre nommé
+  ],
+  notFound: NotFoundPage,
+});
+```
+
+- **Navigation sans rechargement.**
+  - `pushState` change l'adresse ; `popstate` gère les boutons précédent et suivant.
+  - Les liens internes (`<a href="/…">`) sont interceptés, sauf avec une touche de modification (`Ctrl+clic` ouvre un nouvel onglet) ou `target="_blank"`.
+- **Paramètres** : `:id` est capturé ; les correspondances sont testées dans l'ordre de déclaration.
+- **Garde** : une fonction qui renvoie `true`, ou une adresse de redirection. Par exemple, sans session, on renvoie vers `/connexion?retour=/items/42`.
+- **Page introuvable** : affichée sans changer l'adresse, avec un titre explicite.
+- **Accessibilité** : focus sur le `h1` et nouveau `document.title`. Ce sont les deux signaux qu'un lecteur d'écran utilise pour comprendre que la page a changé.
+
+## 10. Client HTTP et interrogation
+
+| `HttpClient` | Comportement |
+|---|---|
+| Délai maximal | 8 s par défaut (`AbortController`) |
+| Nouveaux essais | Sur coupure réseau, 5xx, 429 et 503 seulement, **jamais** sur les autres 4xx. Attente croissante (0,5 s, 1 s, 2 s, avec une part aléatoire) ou `Retry-After` s'il est fourni ; 3 essais au plus |
+| Idempotence | Un `POST` n'est réessayé **que** s'il porte une `Idempotency-Key`. La clé (`crypto.randomUUID()`) est créée **une fois par intention** par l'appelant, puis réutilisée telle quelle à chaque essai |
+| ETag | Avec `{ cache: 'etag' }`, le client mémorise l'`ETag` d'une adresse, envoie `If-None-Match`, et sur **304** renvoie la donnée déjà connue |
+| Jeton | Ajouté par une fonction `getToken()` fournie par l'application (le framework ne sait pas où il est rangé) |
+| Erreurs | Toujours une `HttpError` (`status`, `code`, `message`, `details`, `retryAfter`), construite à partir du format d'erreur unique de l'API |
+
+**`Poller` (S2-06).**
+- **Pas de chevauchement** : une boucle de `setTimeout` (et non `setInterval`) attend la fin d'une requête avant de programmer la suivante.
+- **Fréquence** : elle est fournie par l'application (par exemple 1 s pendant son tour, 2 s sinon).
+- **Onglet masqué** : pause (`visibilitychange`), puis reprise **immédiate** au retour.
+- **Erreur** : l'attente double à chaque échec, jusqu'à 30 s au plus ; elle revient à la normale après un succès.
+- **Forcer une interrogation** : `now()` lance une requête tout de suite, après un 409 par exemple.
+
+Le protocole complet (versions, 304, perte de connexion) est décrit dans `synchronisation.md` (S0-15).
+
+## 11. `type_checker`
+
+```js
+static props = {
+  title: T.string,
+  count: T.number.optional,
+  tags: T.arrayOf(T.string),
+  owner: T.shape({ id: T.number, name: T.string }),
+  mode: T.oneOf(['view', 'edit']),
+  onSave: T.func,
+};
+// En mode développement : « [nyx] <TaskItem> prop "count" : nombre attendu, reçu "3" (chaîne) »
+```
+
+- **Composants** : props vérifiées au montage et à chaque nouvelle valeur.
+- **Constructeurs** : `checkArgs(schema, options)` contrôle les options de `HttpClient`, `Poller`, `Router` et `createStore` (exigence « props **et constructeurs** »).
+- **En production**, `T` reste importable, mais les vérifications ne font plus rien : aucun coût.
+- ⚠️ **À confirmer** : le sujet demande la « version 3 » du `type_checker` vue en cours de JavaScript. L'API ci-dessus est une **proposition**, à aligner sur le support de cours avant S1-13. Le point est suivi dans SUIVI.md.
+
+## 12. Comment le jeu utilise nyx-js
+
+Cette partie est la seule qui parle du jeu : elle décrit `apps/ludo/web`, et non le framework.
+
+| Élément du jeu | Ce qu'il utilise de nyx-js |
+|---|---|
+| `main.js` | `configure`, `createStore`, `HttpClient` (avec `getToken`), `Router`, montage de l'application |
+| Routes | `/connexion`, `/inscription`, `/salon`, `/parties/:id` (salle d'attente, partie ou fin selon `status`), `/parties/:id/rejeu`, `/profil`, `/joueurs/:id`, `/classement`, `/donnees-personnelles` — garde « session requise » sauf sur les deux premières |
+| `api.js` | Une fonction par `operationId` du contrat OpenAPI (`submitAction`, `getGameState`…), au-dessus de `HttpClient` |
+| Store | Tranches `session`, `lobby`, `game` (avec le garde-fou de version), `chat`, `ui` |
+| Écran de partie | `Poller` sur `/state?since=` ; `RovingGrid` pour le plateau ; `announcer` pour les `recentEvents` ; `Countdown` pour le minuteur |
+| Aperçu des coups | Un sélecteur mémorisé qui appelle le module de règles JavaScript du jeu, testé avec le même fichier de cas que le PHP (risque R06) |
+
+## 13. Décisions et limites assumées
+
+| Décision | Raison | Limite |
+|---|---|---|
+| Composants en **classes** seulement, sans « hooks » | Le cycle de vie demandé par le sujet se lit directement dans les méthodes, et c'est plus simple à écrire et à expliquer | Plus verbeux pour les petits composants |
+| `diff` **pur**, séparé de `patch` | Testable avec `node --test`, sans navigateur ni bibliothèque | Une liste d'opérations est construite à chaque rendu (négligeable à notre échelle) |
+| LIS pour l'ordre des enfants | Le moins de déplacements possible, donc focus et état conservés | Un peu plus complexe que la méthode du « dernier index placé » ; testée avec les exemples du § 5.4 |
+| Rendu groupé par **microtâche** | Plusieurs `setState` donnent un seul rendu, sans attendre l'image suivante | — |
+| Jeton en `localStorage` | Partagé par les onglets (le joueur n'a pas à se reconnecter dans un deuxième onglet) ; pas envoyé automatiquement comme un cookie, donc pas de CSRF ; expire de toute façon au bout de 2 h côté serveur | Lisible par un script injecté : d'où l'importance de la protection XSS du § 4. Sur un ordinateur partagé, il faut se déconnecter (la déconnexion révoque le jeton) |
+| Pas de JSX ni de gabarits | Interdits sans outil de build ; `h()` suffit | Un peu moins lisible que du HTML |
+
+## 14. Vérification
+
+- **Critères du ticket** :
+  - document `docs/architecture/nyx-js.md` ;
+  - **2 schémas** demandés : le cycle de rendu (§ 3.1) et le flux de données (§ 7.1), plus le cycle de vie d'un composant (§ 6) ;
+  - **algorithme de diff par clé** décrit, avec son pseudo-code et des exemples (§ 5).
+- **« Relu avec l'ADR vDOM »** : l'ADR n'existe pas encore (S0-16). Cette relecture sera faite en écrivant l'ADR, et l'ADR renverra au § 5.
+- **Diagrammes** : les 3 blocs Mermaid sont validés par l'analyseur officiel (`mermaid.parse`).
+- **Règle d'or** : les exemples de **code** des § 4 à § 11 sont génériques (liste de tâches, compte à rebours, `/api/items`), et aucun nom d'API du framework ne parle du jeu. Le jeu n'est cité dans le texte que pour illustrer un besoin (plateau au clavier, état reçu chaque seconde). Son usage réel du framework est décrit au § 12.

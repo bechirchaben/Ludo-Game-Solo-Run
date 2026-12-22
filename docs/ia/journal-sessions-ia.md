@@ -136,3 +136,10 @@
 **Analyse critique** :
 - Un diagramme de 88 éléments est complet mais long : à l'oral, il vaudra mieux montrer la vue d'ensemble et un seul diagramme de classes (middlewares).
 - Plusieurs choix (pas d'ORM, tâches différées après la réponse au lieu d'une file de messages) ont des limites, écrites au § 7. Ils seront argumentés dans les ADR (S0-16).
+
+**Suite de la session 4 — Architecture de nyx-js (S0-13)** :
+- Prompt : « Fusionne la PR #95 et passe au ticket #13. »
+- Résultat : cycle de rendu et flux de données (2 schémas + cycle de vie), algorithme de diff par clé décrit en pseudo-code avec la plus longue sous-suite croissante et des exemples chiffrés, règles d'accessibilité (annonces, focus).
+- Vérification : diagrammes validés par l'analyseur Mermaid ; un script a vérifié que les exemples de code n'utilisent ni `var` ni mot du jeu (il a relevé `TaskCard`, renommé `TaskItem`) ; contrat revalidé par Redocly après ajout.
+- Correction : en décrivant les annonces ARIA, l'IA a relevé que le contrat ne permettait pas de savoir **ce qui vient de se passer** (une carte jouée n'est pas visible dans l'état) : ajout de `recentEvents`. Le premier jet rangeait le jeton en `sessionStorage`, ce qui aurait obligé à se reconnecter dans chaque nouvel onglet : remplacé par `localStorage`, avec la limite écrite.
+- Analyse critique : le format du `type_checker` « v3 » reste une proposition faute d'accès au support de cours. La vérification « relu avec l'ADR vDOM » ne peut être faite qu'au ticket S0-16.

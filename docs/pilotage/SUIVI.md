@@ -15,10 +15,10 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-13** (#13) : fusionner la PR `docs/13-architecture-nyx-js`.
-3. **S0-14 et S0-15** : architecture de nyx-sass, puis de la synchronisation (reprendre le `Poller`, le garde-fou de version et la réaction aux erreurs de [nyx-js.md](../architecture/nyx-js.md)).
-4. **S0-16** : ADR (instantané JSON, fichier de cas de règles partagé, PostgreSQL, interrogation courte).
-5. Puis S0-17 à S0-21 : charte, composants, maquettes, stratégie de tests, dossier J3 / Go-No-Go.
+2. **S0-14** (#14) : fusionner la PR `docs/14-architecture-nyx-sass`.
+3. **S0-15** : architecture de la synchronisation (reprendre le `Poller`, le garde-fou de version et la réaction aux erreurs de [nyx-js.md](../architecture/nyx-js.md)).
+4. **S0-16** : ADR (vDOM, synchro, auth, DI, SASS — ITCSS et tokens en propriétés CSS de [nyx-sass.md](../architecture/nyx-sass.md) —, no code, instantané JSON, fichier de cas de règles partagé, PostgreSQL, pas d'ORM, tâches différées).
+5. Puis S0-17 à S0-21 : charte (confirmer ou remplacer la palette provisoire de nyx-sass.md § 4.1 et relancer `node scripts/contraste-tokens.mjs`), composants, maquettes, stratégie de tests, dossier J3 / Go-No-Go. Une partie sera probablement reportée : à décider à la revue du Sprint 0.
 
 ## Sessions
 
@@ -32,6 +32,11 @@
 - PR #95 fusionnée (#12 terminé).
 - [nyx-js.md](../architecture/nyx-js.md) (S0-13) : cycle de rendu (schéma et étapes), format du DOM virtuel et règles des props (XSS), **algorithme de diff par clé** (pseudo-code, plus longue sous-suite croissante, exemples chiffrés), composants et nettoyage automatique, **flux de données** (schéma, trois niveaux d'état, garde-fou de version, réaction à chaque code HTTP), annonces ARIA sans rafale, focus, routeur, client HTTP, `Poller`, `type_checker` (format v3 à confirmer). Diagrammes validés ; exemples de code génériques vérifiés par script.
 - Contrat d'API : `GameView.recentEvents` + schéma `PublicEvent` (validé par Redocly).
+
+- PR #96 fusionnée (#13 terminé).
+- [nyx-sass.md](../architecture/nyx-sass.md) (S0-14) : couches ITCSS et arborescence, deux points d'entrée (`_index` sans CSS, `nyx.scss` complet), nommage BEM `nyx-` / `nyx-o-` / `nyx-u-` / états par attributs ARIA, **87 tokens** (palette privée + 24 rôles de couleur × 2 thèmes, typo, espacements, formes, mouvement, plans, dimensions), règle « rem uniquement » et ses exceptions, thèmes clair/sombre/choix du joueur et thèmes locaux, préférences système (reduced-motion, forced-colors, contrast), 7 fonctions, 9 mixins, utilitaires par boucles, 12 composants, piège de la règle d'or (`.nyx-card` → `.nyx-tile`), compilation et contrôles CI.
+- [scripts/contraste-tokens.mjs](../../scripts/contraste-tokens.mjs) : 52 couples vérifiés, 0 échec (code de sortie 1 en cas d'échec). Extraits SCSS du document compilés avec Dart Sass 2.3.0 et `--fatal-deprecation=1.80.0`.
+- Palette **provisoire** : la charte (S0-17) la confirme ou la remplace (les noms des tokens restent).
 
 **Blocage** : inchangé (projet n°3 privé, message S0-01 à envoyer).
 

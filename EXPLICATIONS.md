@@ -20,6 +20,7 @@
 | 21/12/2026 | 3 (suite) — Contrat d'API (S0-11) | §3 : ajout de §3.9 « Le contrat d'API (OpenAPI) » ; §5.16 complété (ETag pour le salon et le chat) ; §9 : questions 11 et 12 |
 | 22/12/2026 | 4 — Architecture de nyx-php (S0-12) | §4.3 aligné sur le contrat ; ajout de §4.4 « L'architecture de nyx-php » ; §5.4 : ordre des middlewares corrigé ; §9 : question 13 |
 | 22/12/2026 | 4 (suite) — Architecture de nyx-js (S0-13) | Ajout de §4.5 « L'architecture de nyx-js » ; §5.10 complété (diff par clé, LIS) ; §9 : question 14 |
+| 22/12/2026 | 4 (suite) — Architecture de nyx-sass (S0-14) | Ajout de §4.6 « L'architecture de nyx-sass » ; §5.17 réécrit (exemple `.nyx-card` remplacé : il violait la règle d'or) ; §9 : question 15 |
 
 ## Sommaire
 
@@ -581,6 +582,45 @@ Tout le reste (aperçu des coups, « est-ce mon tour ? ») est **dérivé** par 
 
 **Point encore ouvert** : le format du `type_checker` « version 3 » du cours de JS. L'API proposée (`T.string`, `T.shape({...})`…) est à confirmer avec le support de cours.
 
+### 4.6 L'architecture de nyx-sass
+
+> Document : [docs/architecture/nyx-sass.md](docs/architecture/nyx-sass.md) (ticket S0-14). Script : [scripts/contraste-tokens.mjs](scripts/contraste-tokens.mjs).
+
+**Les sept couches ITCSS, dans l'ordre.** Chaque dossier de `src/` est une couche, de la plus générale à la plus ciblée :
+
+| Couche | Contenu | Produit du CSS ? |
+|---|---|---|
+| `settings` | les tokens (valeurs) | non |
+| `tools` | fonctions et mixins | non |
+| `generic` | `:root { --nyx-… }`, reset, coupure des animations | oui |
+| `elements` | balises nues (`body`, `h1`, `a`) | oui |
+| `objects` | mise en page sans décor (`.nyx-o-stack`, `.nyx-o-grid`) | oui |
+| `components` | les 12 composants (`.nyx-button`…) | oui |
+| `utilities` | classes à usage unique (`.nyx-u-mt-4`) | oui |
+
+Une règle placée plus bas l'emporte parce qu'elle arrive **plus tard** dans le fichier, pas parce que son sélecteur est plus lourd. On n'a donc jamais besoin de surenchérir (`div.a .b .c`) ni d'abuser de `!important` (réservé aux utilitaires).
+
+**Deux étages de couleurs.**
+1. La **palette** : des couleurs brutes, nommées par teinte et luminosité (`n900` = neutre très sombre, `p600` = primaire moyen). Elle est privée.
+2. Les **tokens sémantiques** : nommés par **rôle** (`text`, `surface`, `danger`). Chaque thème dit quelle couleur de la palette joue quel rôle.
+
+Les composants ne connaissent **que les rôles**. Le thème sombre ne change donc aucun composant : il change seulement l'association rôle → couleur. Le joueur bascule de thème **sans recharger ni recompiler**, parce que `nyx.color(text)` produit `var(--nyx-color-text)` et pas la couleur elle-même.
+
+**Le thème suit trois règles**, dans cet ordre de priorité :
+1. le choix du joueur (`<html data-nyx-theme="dark">`, gardé dans `localStorage`) ;
+2. sinon, la préférence du système (`prefers-color-scheme`) ;
+3. sinon, le clair.
+
+Le sélecteur `:root:not([data-nyx-theme='light'])` garantit qu'un joueur qui a choisi le clair ne bascule pas tout seul le soir quand son système passe en sombre.
+
+**Pourquoi `rem` partout.** Si le joueur règle une taille de texte plus grande dans son navigateur, tout ce qui est en `rem` grandit avec : texte, marges, boutons. Un `px` resterait figé et le texte finirait par déborder (critère RGAA 10.4 : texte agrandi à 200 % sans perte). La fonction `nyx.rem(120)` convertit une valeur de maquette (`7.5rem`) et **refuse** `nyx.rem(120px)` : le mot `px` n'apparaît ainsi jamais dans le code, et un simple `grep` le vérifie. Ce qui n'est pas une longueur garde son unité : `%`, `fr`, `vh`, durées en `ms`, interlignes sans unité.
+
+**Les contrastes sont calculés, pas estimés.** Le script `scripts/contraste-tokens.mjs` applique la formule WCAG (luminance relative de chaque couleur, puis `(L1 + 0,05) / (L2 + 0,05)`) à 26 couples dans chaque thème. Résultat : 52 couples, **0 échec** ; le plus juste est le vert « succès » sur son fond pâle (4,56:1 pour un minimum de 4,5:1). Le script renvoie un code d'erreur en cas d'échec : la CI pourra le lancer.
+
+**Le thème « nuit » appartient au jeu.** Le framework fournit le mixin `theme()`, applicable à une **partie** de la page. Le jeu l'utilise sur `.ludo-game[data-ludo-cycle='night']`. Le framework ne connaît pas le mot « nuit » : il sait seulement appliquer un thème à une zone.
+
+**Le piège découvert.** La vérification de la règle d'or cherche des morceaux de mots. `.nyx-card` contient `card`, `keyboard` et `dashboard` contiennent `board` : ces noms très courants feraient échouer la CI. Le composant « carte » s'appelle donc `.nyx-tile`.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -697,9 +737,12 @@ Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation court
 - **Tokens** = les valeurs de base du design (couleurs, tailles, espacements) dans des **maps** SASS : `$spacing: (1: 0.25rem, 2: 0.5rem, 4: 1rem);`
 - **Exposés en propriétés CSS** (`--nyx-space-4: 1rem;`) générées par une boucle `@each` → changeables à l'exécution, donc **thème clair/sombre** en changeant juste les variables.
 - **Mixin** = bloc réutilisable (`@include breakpoint(md) { … }`, `@include focus-ring;`). **Fonction** = calcule une valeur (`rem(24)` → `1.5rem`).
-- **BEM** : `.nyx-card` (bloc), `.nyx-card__title` (élément), `.nyx-card--highlight` (modificateur).
-- **ITCSS** : ordre des couches du plus général au plus spécifique (settings → tools → generic → elements → objects → components → utilities) → moins de conflits de spécificité.
-- **Ta règle perso** : tout en `rem`, jamais de `px`.
+- **BEM** : `.nyx-tile` (bloc), `.nyx-tile__title` (élément), `.nyx-tile--selected` (modificateur). On évite `.nyx-card` : le mot `card` ferait échouer la vérification de la règle d'or.
+- **États** : stylés par l'attribut ARIA quand il existe (`[aria-invalid='true']`, `[aria-selected='true']`), pas par une classe. Le style suit alors ce qui est vraiment annoncé au lecteur d'écran.
+- **ITCSS** : ordre des couches du plus général au plus spécifique (settings → tools → generic → elements → objects → components → utilities) → moins de conflits de spécificité. Détails au §4.6.
+- **Modules Sass** : `@use` et `@forward` uniquement. `@import` et les fonctions globales (`map-get`) sont dépréciés depuis Dart Sass 1.80 ; la compilation utilise `--fatal-deprecation=1.80.0` pour qu'ils deviennent des erreurs.
+- **`!default` et `with`** : les maps du framework sont des valeurs par défaut ; l'application les remplace au premier `@use 'nyx' with (...)`.
+- **Ta règle perso** : tout en `rem`, jamais de `px`. `nyx.rem(24)` → `1.5rem` ; `nyx.rem(24px)` → erreur de compilation.
 
 ### 5.18 Accessibilité (RGAA)
 - **Clavier** : tout doit être faisable sans souris. Le plateau est une grille où l'on se déplace avec les flèches, Entrée pour sélectionner.
@@ -844,3 +887,4 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 12. Pourquoi une seule adresse pour toutes les actions de jeu ? (Elles passent toutes par le même chemin : verrou, idempotence, version, règles, journal ; une seule entrée évite qu'une action oublie une étape.)
 13. Ton framework utilise un Singleton : ce n'est pas un anti-patron ? (Le Singleton classique, statique, l'est souvent car il crée un état global non remplaçable en test. Ici, c'est le conteneur qui garantit l'instance unique : même avantage, et un test peut injecter sa propre instance.)
 14. Pourquoi une clé dans les listes, et comment ton diff décide-t-il quoi déplacer ? (La clé identifie la donnée, pas sa position : une insertion ne décale rien. Les enfants dont les anciennes positions forment la plus longue sous-suite croissante restent en place, les autres sont déplacés : le minimum de déplacements, donc le focus conservé.)
+15. Comment ton thème sombre fonctionne-t-il sans recompiler ? (Les composants n'utilisent que des propriétés CSS `var(--nyx-color-…)`. Le thème redéfinit ces propriétés sur `:root`, selon le choix du joueur (`data-nyx-theme`) ou celui du système (`prefers-color-scheme`). Le navigateur recalcule tout seul.)

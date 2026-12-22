@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 21/12/2026 (session 3) |
+| **Date de mise à jour** | 22/12/2026 (session 4) |
 | **Sprint en cours** | Sprint 0 — Conception (18/12 → 23/12) |
 | **Prochain jalon** | J1 (studio, jeu, angle A) puis J3 Go/No-Go le mer. 23/12 |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -15,12 +15,21 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-11** (#11) : fusionner la PR `docs/11-openapi` ; valider les décisions du § 9 de [contrat-api.md](../api/contrat-api.md).
-3. **S0-12 à S0-15** : architecture de nyx-php, nyx-js, nyx-sass et de la synchronisation (s'appuyer sur le contrat : middlewares JSON, CORS, auth, débit, ETag ; client HTTP avec `Idempotency-Key`).
+2. **S0-12** (#12) : fusionner la PR `docs/12-architecture-nyx-php`.
+3. **S0-13 à S0-15** : architecture de nyx-js (client HTTP avec `Idempotency-Key`, `Poller`, annonces ARIA), nyx-sass et de la synchronisation (s'appuyer sur le contrat et sur [nyx-php.md](../architecture/nyx-php.md)).
 4. **S0-16** : ADR (instantané JSON, fichier de cas de règles partagé, PostgreSQL, interrogation courte).
 5. Puis S0-17 à S0-21 : charte, composants, maquettes, stratégie de tests, dossier J3 / Go-No-Go.
 
 ## Sessions
+
+### Session 4 — 22/12/2026 — Architecture de nyx-php (S0-12)
+**Fait** :
+- PR #94 (contrat d'API) fusionnée ; #11 terminé. Décisions du § 9 de contrat-api.md **validées** (decisions.md, EXPLICATIONS § 3.9).
+- [nyx-php.md](../architecture/nyx-php.md) (S0-12) : périmètre, organisation des dossiers, cycle de vie d'une requête (vue d'ensemble, séquence, tableau des étapes et de l'ordre des middlewares), 6 diagrammes de classes (88 éléments, aucun mot du jeu), 11 patrons nommés et situés, points d'extension pour l'application, partage des codes d'erreur (10 génériques, 29 métier), limites assumées, plan de tests du Sprint 1. Diagrammes validés par l'analyseur Mermaid ; décompte et règle d'or vérifiés par script.
+- Registre RGPD : traitement **T8** (limite de débit, empreintes HMAC, 2 min) ; `APP_SECRET` ajouté à `.env.example`.
+- EXPLICATIONS § 4.3 aligné sur le contrat, § 4.4 ajouté, § 5.4 (ordre des middlewares) corrigé.
+
+**Blocage** : inchangé (projet n°3 privé, message S0-01 à envoyer).
 
 ### Session 3 — 21/12/2026 — Validation (S0-01) et fiche studio et jeu (S0-02)
 **Fait** :

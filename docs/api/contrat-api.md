@@ -197,7 +197,7 @@ Toute requête refusée avec un code 403, 409 ou 422 sur une action de jeu est *
 
 ## 9. Décisions prises dans ce ticket
 
-Ces décisions ont été déduites de documents existants, sans question posée. Elles sont signalées pour validation.
+Ces décisions ont été déduites de documents existants, sans question posée. Elles ont été **validées le 22/12/2026**.
 
 | Décision | Raison | Effet sur d'autres documents |
 |---|---|---|

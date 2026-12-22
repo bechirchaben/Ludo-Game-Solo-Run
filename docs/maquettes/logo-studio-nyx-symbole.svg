@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="nyx-symbole-titre">
+  <title id="nyx-symbole-titre">Studio Nyx</title>
+  <!-- Symbole seul (icône d'onglet, avatar du studio). Fond nuit fixe pour rester lisible sur tous les fonds. -->
+  <defs>
+    <mask id="nyx-symbole-croissant">
+      <rect width="64" height="64" fill="#fff"/>
+      <circle cx="41" cy="25" r="17" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="64" height="64" rx="12" fill="#0F1116"/>
+  <circle cx="30" cy="34" r="22" fill="#F6F7F9" mask="url(#nyx-symbole-croissant)"/>
+  <path d="M46 9 L48.2 15.8 L55 18 L48.2 20.2 L46 27 L43.8 20.2 L37 18 L43.8 15.8 Z" fill="#E0A526"/>
+</svg>

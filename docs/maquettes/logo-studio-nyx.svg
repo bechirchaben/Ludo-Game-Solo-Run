@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 188 64" width="188" height="64" role="img" aria-labelledby="nyx-logo-titre">
+  <title id="nyx-logo-titre">Studio Nyx</title>
+  <!-- Symbole : croissant de lune (Nyx, déesse de la nuit) et étoile à quatre branches.
+       La couleur suit le texte (currentColor) : le logo s'adapte aux thèmes clair, sombre et nuit. -->
+  <defs>
+    <mask id="nyx-logo-croissant">
+      <rect width="64" height="64" fill="#fff"/>
+      <circle cx="41" cy="25" r="17" fill="#000"/>
+    </mask>
+  </defs>
+  <circle cx="30" cy="34" r="22" fill="currentColor" mask="url(#nyx-logo-croissant)"/>
+  <path d="M46 9 L48.2 15.8 L55 18 L48.2 20.2 L46 27 L43.8 20.2 L37 18 L43.8 15.8 Z" fill="#E0A526"/>
+  <!-- Logotype « NYX » dessiné en traits : aucune police nécessaire. -->
+  <g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="square" stroke-linejoin="bevel">
+    <path d="M80 50 V14 L104 50 V14"/>
+    <path d="M116 14 L128 32 L140 14 M128 32 V50"/>
+    <path d="M152 14 L176 50 M176 14 L152 50"/>
+  </g>
+</svg>

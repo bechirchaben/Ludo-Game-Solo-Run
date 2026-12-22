@@ -15,9 +15,9 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-17** (#17) : valider les choix déduits de la charte (teintes des sièges, palette nuit, règle mobile, Lucide), puis fusionner la PR `docs/17-charte-graphique`.
+2. **S0-18** (#18) : valider les décisions D1 à D8 de l'inventaire (surtout D3 : `src/ui/` dans nyx-js), puis fusionner la PR `docs/18-inventaire-composants`. Si D3 est validée, compléter le ticket S2-10 (#47) avec les 5 composants de nyx-js.
 3. **S1-01** (à ne pas oublier) : ajouter le service `scheduler` à Docker Compose (`timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` chaque jour), voir [synchronisation.md](../architecture/synchronisation.md) § 6 ; fixer la version de l'image n8n après lecture des ruptures de la 2.0 ([ADR 007](../adr/007-plateforme-no-code.md)).
-4. Puis S0-18 à S0-21 : inventaire des composants (≥ 12, à partir des tokens de la charte), maquettes fil de fer, stratégie de tests, dossier J3 / Go-No-Go. Une partie sera probablement reportée : à décider à la revue du Sprint 0.
+4. Puis S0-19 à S0-21 : maquettes fil de fer (7 écrans, uniquement avec les composants de l'inventaire), stratégie de tests, dossier J3 / Go-No-Go. Une partie sera probablement reportée : à décider à la revue du Sprint 0.
 
 ## Sessions
 
@@ -49,7 +49,11 @@
 - PR #99 fusionnée (#16 terminé).
 - [charte.md](../maquettes/charte.md) (S0-17) : direction (jour lisible, nuit néon), **logo du Studio Nyx** en SVG (complet et symbole, sans police), palette de nyx-sass **confirmée**, couleurs du jeu (or, magenta), **thème nuit** (24 rôles redéfinis sur la zone de jeu), **4 sièges** couleur + forme + lettre ([planche](../maquettes/formes-sieges.svg)), typographie système, iconographie, plateau, tailles mobiles, mouvement, ajustements d'accessibilité.
 - [scripts/contraste-tokens.mjs](../../scripts/contraste-tokens.mjs) étendu : thème nuit, sièges (lettre et bord) et zones teintées : **110 couples, 0 échec** ; 4 couples recoupés avec WebAIM. nyx-sass.md (§ 4.1, § 6.2) et ADR 005 alignés.
-- Choix déduits **à valider** : teintes Okabe-Ito (rouge assombri), palette nuit, cases ≥ 1.5rem + liste des coups sur mobile, Lucide.
+- Choix déduits (teintes Okabe-Ito, palette nuit, cases ≥ 1.5rem + liste des coups sur mobile, Lucide) **validés** le 22/12/2026.
+
+- PR #100 fusionnée (#17 terminé).
+- [composants.md](../maquettes/composants.md) (S0-18) : principes communs (deux couches, où vit le comportement, états communs, règles d'accessibilité), **29 composants** (14 `nyx-`, 15 `ludo-`) avec variantes, états, élément ou rôle ARIA et clavier, matrice écrans × composants (E1-E7), 8 décisions à valider.
+- nyx-sass.md § 8.1 (14 blocs, `.nyx-countdown`) et nyx-js.md § 1-2 (`src/ui/`) alignés.
 
 **Blocage** : inchangé (projet n°3 privé, message S0-01 à envoyer).
 

@@ -467,9 +467,9 @@ Familles prévues : marges et remplissages (`m`, `mt`, `mb`, `p`, `px`, `py`), `
 
 ## 8. Composants et règle d'or
 
-### 8.1 Composants prévus (≥ 12, réalisés en S2-10)
+### 8.1 Composants prévus (14, réalisés en S2-10)
 
-L'inventaire détaillé (variantes, états, rôle ARIA, clavier) sera fait au ticket S0-18. La liste des **blocs** est fixée ici :
+L'inventaire détaillé (variantes, états, rôle ARIA, clavier, écrans) est dans [composants.md](../maquettes/composants.md) (S0-18). Il a renommé `.nyx-timer` en `.nyx-countdown` (même nom que le composant `Countdown` de nyx-js) et ajouté deux blocs (13 et 14). La liste des **blocs** :
 
 | # | Bloc | Variantes principales | État stylé par |
 |---|---|---|---|
@@ -482,9 +482,11 @@ L'inventaire détaillé (variantes, états, rôle ARIA, clavier) sera fait au ti
 | 7 | `.nyx-avatar` | `--sm`, `--lg` | `.is-offline` |
 | 8 | `.nyx-tabs` | — | `[aria-selected='true']` |
 | 9 | `.nyx-list` | `--divided`, `--interactive` | `[aria-current]` |
-| 10 | `.nyx-timer` (anneau ou barre de temps restant) | `--warning` (temps presque écoulé) | `[data-state]` |
+| 10 | `.nyx-countdown` (anneau ou barre de temps restant) | `--warning` (temps presque écoulé), `--ring`, `--bar` | `[data-state]` |
 | 11 | `.nyx-table` | `--compact`, `--striped` | `[aria-sort]` |
-| 12 | `.nyx-panel` (zone latérale repliable) | `--collapsible` | `[aria-expanded]` |
+| 12 | `.nyx-panel` (zone latérale repliable) | `--collapsible`, `--side` | `[aria-expanded]` |
+| 13 | `.nyx-choice` (groupe de boutons radio) | `--list`, `--segmented`, `--visual` | `:checked` |
+| 14 | `.nyx-banner` (bandeau d'état de la page) | `--info`, `--warning`, `--danger`, `--success` | — |
 
 Bonus si le temps le permet : `.nyx-spinner`, `.nyx-tooltip`, `.nyx-progress`.
 

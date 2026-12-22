@@ -24,6 +24,7 @@
 | 22/12/2026 | 4 (suite) — Synchronisation (S0-15) | §5.16 réécrit (version, fréquences revues, minuteur, hors ligne, action à l'issue inconnue, comparaison) ; §9 : questions 16 et 17 |
 | 22/12/2026 | 4 (suite) — ADR 001 à 008 (S0-16) | Ajout de §4.7 « Les décisions d'architecture (ADR) » ; §5.8 complété (expiration glissante) ; §9 : questions 18 et 19 |
 | 22/12/2026 | 4 (suite) — Charte graphique (S0-17) | Ajout de §3.10 « La charte graphique » ; §5.18 complété (sièges, nuit, mobile) ; §9 : questions 20 et 21 |
+| 22/12/2026 | 4 (suite) — Inventaire des composants (S0-18) | Ajout de §3.11 « L'inventaire des composants » ; §4.6 : 14 composants nyx ; §9 : questions 22 et 23 |
 
 ## Sommaire
 
@@ -465,6 +466,40 @@ Il n'y a **aucun échec**. Quatre couples ont été recontrôlés avec l'outil e
 
 **Choix déduits, à faire valider** : les teintes des sièges, la palette nuit, la taille minimale des cases sur mobile avec la liste des coups, et Lucide pour les icônes génériques.
 
+### 3.11 L'inventaire des composants
+
+> Document : [docs/maquettes/composants.md](docs/maquettes/composants.md) (ticket S0-18).
+
+**À quoi sert un inventaire ?** C'est la liste fermée des « briques » avec lesquelles tous les écrans seront construits. Pour chaque brique, il fixe :
+- ses **variantes** (bouton principal, secondaire, dangereux…) ;
+- ses **états** (focus, désactivé, chargement, erreur, sélectionné) ;
+- son **rôle ARIA** et son **comportement au clavier** ;
+- les écrans où elle sert.
+
+Les maquettes (S0-19) n'ont le droit d'utiliser que ces briques. On obtient ainsi un code cohérent, et une seule fiche à relire à l'audit d'accessibilité.
+
+**29 composants en deux couches.**
+- **14 génériques `nyx-`** : bouton, champ, groupe de choix, tuile, modale, notification, bandeau, pastille, avatar, onglets, liste, compte à rebours, tableau, panneau. Ils ne savent rien du jeu.
+- **15 du jeu `ludo-`** : plateau, case, personnage, marqueur de siège, liste des joueurs, dé, main, barre d'actions, choix de la cible, liste des coups, journal, bandeau jour / nuit, discussion, commandes du rejeu, classement. Ils **assemblent** les génériques. Par exemple, une carte de la main est une tuile interactive, et le classement est un tableau.
+
+**Qui fait quoi.** La plupart des composants génériques sont du **HTML natif habillé par nyx-sass** : un `<button>`, un `<dialog>` ou un `<table>` savent déjà se comporter au clavier. Cinq composants ont un vrai comportement : la modale (focus piégé), les onglets (flèches), les notifications (file et durée), le compte à rebours et le panneau repliable. nyx-js les fournit dans `src/ui/`, une seule fois pour toutes les applications.
+
+**Les idées d'accessibilité à savoir expliquer.**
+
+| Idée | Exemple dans le jeu |
+|---|---|
+| **Une seule voix** : aucun composant n'a sa propre région `aria-live`, tout passe par `announcer` | Le journal de partie n'est **pas** une région live. Sinon « Rouge lance 6 » serait lu deux fois : par le journal et par l'annonceur |
+| **Un état désactivé doit pouvoir s'expliquer** | Une carte non jouable a `aria-disabled` (elle reste atteignable par Tab) et affiche sa raison : « Pas pendant la nuit ». Avec `disabled`, le clavier la sauterait et la raison serait introuvable |
+| **Le plateau n'est jamais le seul chemin** | Chaque coup existe aussi dans la liste des coups, et chaque cible dans le choix de la cible, en toutes lettres. Le plateau et la liste sont synchronisés |
+| **Le temps doit rester maîtrisable** | Les notifications d'erreur restent affichées (critère 2.2.1) ; la lecture automatique du rejeu a un bouton Pause (critère 2.2.2) |
+| **Pas de surprise** | La liste des coups commence par le coup que le serveur jouerait si le minuteur expirait |
+
+**Ce que l'inventaire a corrigé.**
+- Le bloc `.nyx-timer` de nyx-sass et le composant `Countdown` de nyx-js (qui produisait `.nyx-countdown`) portaient deux noms pour la même chose. Les deux s'appellent désormais `countdown`.
+- Il manquait deux briques génériques, ajoutées : le **groupe de choix** (valeur du *Dé Pipé*, motif d'un signalement, avatar) et le **bandeau** (« Connexion perdue » de la synchronisation).
+
+**Choix déduits, à faire valider** : les décisions D1 à D8 du § 6 du document. La principale est D3 : les 5 composants à comportement vont dans nyx-js plutôt que dans l'application.
+
 ---
 
 ## 4. Architecture globale
@@ -629,7 +664,7 @@ Tout le reste (aperçu des coups, « est-ce mon tour ? ») est **dérivé** par 
 | `generic` | `:root { --nyx-… }`, reset, coupure des animations | oui |
 | `elements` | balises nues (`body`, `h1`, `a`) | oui |
 | `objects` | mise en page sans décor (`.nyx-o-stack`, `.nyx-o-grid`) | oui |
-| `components` | les 12 composants (`.nyx-button`…) | oui |
+| `components` | les 14 composants (`.nyx-button`…) | oui |
 | `utilities` | classes à usage unique (`.nyx-u-mt-4`) | oui |
 
 Une règle placée plus bas l'emporte parce qu'elle arrive **plus tard** dans le fichier, pas parce que son sélecteur est plus lourd. On n'a donc jamais besoin de surenchérir (`div.a .b .c`) ni d'abuser de `!important` (réservé aux utilitaires).
@@ -959,3 +994,5 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 19. Ta grille met n8n et Node-RED à un point d'écart : pourquoi n8n ? (La grille montre qu'ils se valent techniquement. Ce qui tranche, ce sont les utilisateurs : l'outil interne sert à des modérateurs non développeurs, et n8n fournit des formulaires et un éditeur no code, alors que Node-RED demande souvent du JavaScript. La sortie vers Node-RED reste possible, car les workflows n'utilisent que des webhooks et l'API.)
 20. Comment un joueur daltonien distingue-t-il les pions ? (Trois indices indépendants : la couleur, tirée d'une palette conçue pour les daltoniens et de luminosités différentes ; la forme, cercle, triangle, carré, losange ; la lettre, R, V, J, B, reprise dans le nom accessible. Une seule suffit. Les contrastes sont vérifiés par script : 110 couples, 0 échec.)
 21. Ton plateau 15 × 15 tient-il sur un téléphone ? (Les cases font au moins 1.5rem et le plateau peut défiler. Surtout, la liste des coups légaux s'affiche en boutons pleine largeur de 2.75rem : on peut jouer tout un tour sans toucher une case. C'est l'exception prévue par le critère 2.5.8 : une commande équivalente de taille suffisante.)
+22. Pourquoi ton journal de partie n'est-il pas une région `aria-live` ? (Les mêmes événements sont déjà annoncés par l'annonceur de nyx-js, qui les regroupe et les espace. Deux régions live liraient chaque événement deux fois et se couperaient la parole. Le journal est une simple liste : on la consulte quand on veut.)
+23. Comment un joueur au clavier joue-t-il une carte qui vise un adversaire ? (Tab jusqu'à la carte, Entrée : le choix de la cible s'ouvre et reçoit le focus. Il énumère les cibles possibles en toutes lettres, comme « Mage bleu (B), case 30 », et le plateau les met en évidence en même temps. Flèches pour choisir, puis le bouton de validation résume l'action. Échap annule et rend le focus à la carte.)

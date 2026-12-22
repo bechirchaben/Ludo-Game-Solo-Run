@@ -61,3 +61,4 @@ Trois choix sont liés :
 - ⚠️ Les noms courants `card`, `keyboard`, `dashboard` violent la règle d'or. Le composant « carte » s'appelle `.nyx-tile`.
 - ⚠️ Les propriétés personnalisées ne marchent pas dans les conditions `@media`. Les points de rupture restent donc des variables SASS.
 - ⚠️ Les valeurs de couleur restent provisoires jusqu'à la charte (S0-17). Les noms des tokens, eux, sont figés.
+  - *Mise à jour du 22/12/2026* : la [charte](../maquettes/charte.md) confirme les valeurs sans changement et étend le script (thème nuit du jeu, sièges, zones teintées : 110 couples, 0 échec).

@@ -1,7 +1,7 @@
 # Architecture de nyx-sass
 
 > Ticket **S0-14** (#14), partie **A2** du sujet. Décrit le framework SASS maison **avant** son écriture (Sprint 1 : S1-14 ; Sprint 2 : S2-10). Tout écart à l'implémentation sera reporté ici, dans la même PR que le code.
-> Les **valeurs** de couleur sont provisoires : la charte graphique (S0-17, `docs/maquettes/charte.md`) les confirmera ou les remplacera. Les **noms** des tokens, eux, sont figés par ce document : la charte change les valeurs, pas les noms.
+> Les **valeurs** de couleur ont été **confirmées telles quelles** par la [charte graphique](../maquettes/charte.md) (S0-17, 22/12/2026). Les **noms** des tokens sont figés par ce document ; la charte fixe les valeurs et ajoute les tokens propres au jeu (`--ludo-*`).
 
 ## 1. Rôle et limites
 
@@ -119,7 +119,7 @@ Ce découpage permet d'ajouter le thème sombre sans toucher un seul composant :
 
 Chaque map de tokens est émise en propriétés personnalisées dans `:root` par une boucle `@each` (§ 6). Les fonctions (`nyx.color(text)`) renvoient `var(--nyx-color-text)`, jamais la valeur brute : c'est ce qui permet de basculer de thème **sans recompiler**.
 
-### 4.1 Couleurs (provisoires, à confirmer par la charte S0-17)
+### 4.1 Couleurs (confirmées par la charte S0-17)
 
 **Palette.**
 
@@ -164,7 +164,7 @@ Le primaire est volontairement **sobre** (bleu-vert), pas violet : l'identité f
 node scripts/contraste-tokens.mjs
 ```
 
-Le script sera repris par la charte (S0-17) : si une valeur change, on le relance avant de valider.
+La charte (S0-17) a étendu le script au thème nuit du jeu, aux sièges et à leurs zones teintées : **110 couples, 0 échec** (détail dans [charte.md § 3.5](../maquettes/charte.md)). Si une valeur change, on le relance avant de valider.
 
 `disabled-text` n'a pas d'exigence de contraste (un contrôle désactivé en est exempté par le critère 1.4.3), mais on garde ≥ 3:1 pour qu'il reste lisible : 4,29:1 en clair, 4,76:1 en sombre.
 
@@ -375,12 +375,16 @@ Le mixin `theme()` peut aussi s'appliquer à une **partie** de la page. C'est ce
 @use 'nyx';
 
 .ludo-game[data-ludo-cycle='night'] {
-  @include nyx.theme(dark);                 // bascule toute la zone de jeu en sombre
-  --nyx-color-primary: var(--ludo-color-moon); // et reprend une couleur du jeu pour l'ambiance
+  @include nyx.theme(dark);                    // part du thème sombre (couleurs d'état, ombres)
+  --nyx-color-bg: #{map.get($night, 'q0')};     // puis redéfinit les rôles avec la palette nuit
+  --nyx-color-surface: #{map.get($night, 'q1')};
+  --nyx-color-primary: #{map.get($night, 'c4')}; // cyan néon
+  --nyx-color-focus: #{map.get($night, 'm4')};   // magenta clair, distinct du primaire
+  // … liste complète des rôles : charte.md § 3.3
 }
 ```
 
-Les tokens propres au jeu (`--ludo-seat-1` à `--ludo-seat-4`, couleurs de la nuit) sont déclarés dans `apps/ludo/web/styles/_tokens.scss`. Chaque couleur de siège est **toujours** accompagnée d'une forme et d'un libellé (règle « jamais la couleur seule »), fixés par la charte S0-17.
+Les tokens propres au jeu (`--ludo-seat-rouge`, `--ludo-seat-vert`, `--ludo-seat-jaune`, `--ludo-seat-bleu`, la map `$night`, l'or) sont déclarés dans `apps/ludo/web/styles/_tokens.scss`. Chaque couleur de siège est **toujours** accompagnée d'une forme et d'une lettre (règle « jamais la couleur seule »), fixées par la [charte](../maquettes/charte.md) § 3.4. Le framework ne connaît aucun de ces noms : il ne fait que lire les `--nyx-color-*` redéfinis.
 
 ### 6.3 Préférences d'accessibilité du système
 

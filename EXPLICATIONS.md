@@ -23,6 +23,7 @@
 | 22/12/2026 | 4 (suite) — Architecture de nyx-sass (S0-14) | Ajout de §4.6 « L'architecture de nyx-sass » ; §5.17 réécrit (exemple `.nyx-card` remplacé : il violait la règle d'or) ; §9 : question 15 |
 | 22/12/2026 | 4 (suite) — Synchronisation (S0-15) | §5.16 réécrit (version, fréquences revues, minuteur, hors ligne, action à l'issue inconnue, comparaison) ; §9 : questions 16 et 17 |
 | 22/12/2026 | 4 (suite) — ADR 001 à 008 (S0-16) | Ajout de §4.7 « Les décisions d'architecture (ADR) » ; §5.8 complété (expiration glissante) ; §9 : questions 18 et 19 |
+| 22/12/2026 | 4 (suite) — Charte graphique (S0-17) | Ajout de §3.10 « La charte graphique » ; §5.18 complété (sièges, nuit, mobile) ; §9 : questions 20 et 21 |
 
 ## Sommaire
 
@@ -433,6 +434,37 @@ Le schéma le rend visible : seul `me.hand` contient des cartes, les autres joue
 
 **Validation.** `npx @redocly/cli lint docs/api/openapi.yaml --config docs/api/redocly.yaml` donne « valide », sans aucun avertissement. Redocly applique les mêmes règles que l'éditeur Swagger, plus des bonnes pratiques : chaque opération a un `operationId`, au moins une réponse 4xx, et des exemples conformes au schéma.
 
+### 3.10 La charte graphique
+
+> Document : [docs/maquettes/charte.md](docs/maquettes/charte.md) (ticket S0-17). Fichiers : [logo complet](docs/maquettes/logo-studio-nyx.svg), [symbole](docs/maquettes/logo-studio-nyx-symbole.svg), [planche des sièges](docs/maquettes/formes-sieges.svg).
+
+**À quoi sert une charte ?** Elle fixe l'identité visuelle **avant** de dessiner les écrans : logo, couleurs, polices, icônes et règles d'accessibilité. Sans elle, chaque écran invente ses propres choix et l'ensemble paraît bricolé. Ici, elle a aussi un rôle technique : chaque couleur devient un **token**, et un script vérifie les contrastes de tous ces tokens.
+
+**Ce qu'elle décide, et pourquoi.**
+
+| Choix | Raison |
+|---|---|
+| **Palette de nyx-sass confirmée telle quelle** (primaire bleu-vert) | Elle passait déjà les contrastes. L'interface reste sobre, et le violet est **réservé à la nuit du jeu**, pour que son arrivée se remarque |
+| **Logo dessiné en formes SVG** (croissant, étoile à 4 branches, lettres en traits) | Aucune police à charger ; `currentColor` le rend automatiquement lisible en clair comme en sombre. Nyx est la déesse de la nuit, et l'étoile à 4 branches rappelle les 4 joueurs |
+| **Thème « nuit » néon** sur la seule zone de jeu | Le jeu redéfinit les `--nyx-color-*` sur `.ludo-game[data-ludo-cycle='night']`. Le framework ne connaît pas le mot « nuit » (règle d'or) |
+| **Focus magenta la nuit**, primaire cyan | Un focus de la même couleur qu'une sélection serait invisible. Deux teintes différentes évitent toute confusion |
+| **Sièges Okabe-Ito** + forme + lettre | Palette conçue pour les daltoniens, avec des luminosités différentes (lisible même en niveaux de gris). Le vermillon a été assombri (`#D55E00` → `#C24E00`) pour que la lettre blanche atteigne 4,5:1 |
+| **Contour encre obligatoire le jour** | Le jaune sur une case blanche ne contraste qu'à 1,3:1 : sans contour, le pion jaune serait invisible pour un malvoyant |
+| **Aucune police téléchargée** ; serif du système pour les titres | RGPD (pas d'appel à un service tiers), sobriété, et des polices système très lisibles. La serif donne le ton fantastique |
+| **Icônes : Lucide (licence ISC) pour l'interface, dessins maison pour le jeu** | Pas de bibliothèque JavaScript : on copie les SVG. Les icônes du jeu (personnages, pièges) n'existent nulle part |
+| **Cases d'au moins 1.5rem + liste des coups en boutons** | Sur un téléphone de 320 px, une case du plateau 15 × 15 ne fait que 21 px. Le critère 2.5.8 accepte une petite cible **si une commande équivalente de taille suffisante existe** : c'est la liste des coups |
+
+**Comment les contrastes sont prouvés.** Le contraste (WCAG) compare la **luminance relative** de deux couleurs : (claire + 0,05) / (sombre + 0,05). Le résultat va de 1:1 (identiques) à 21:1 (noir sur blanc). Seuils : **4,5:1** pour le texte, **3:1** pour un contour, un focus ou une icône qui porte une information. Le script `node scripts/contraste-tokens.mjs` vérifie maintenant **110 couples** :
+- 26 couples dans chacun des trois thèmes (clair, sombre, nuit) ;
+- la lettre et le bord des 4 pions, de jour et de nuit ;
+- le texte posé sur les zones teintées des sièges.
+
+Il n'y a **aucun échec**. Quatre couples ont été recontrôlés avec l'outil en ligne de WebAIM : mêmes valeurs à 0,01 près (WebAIM tronque, le script arrondit).
+
+**Une erreur évitée.** La première version de la planche mettait une lettre blanche sur le vermillon d'origine : 3,87:1, sous le seuil. Le script l'a signalée ; assombrir légèrement le rouge a suffi (4,79:1) sans le confondre avec l'orange ou le jaune.
+
+**Choix déduits, à faire valider** : les teintes des sièges, la palette nuit, la taille minimale des cases sur mobile avec la liste des coups, et Lucide pour les icônes génériques.
+
 ---
 
 ## 4. Architecture globale
@@ -779,7 +811,8 @@ Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation court
 ### 5.18 Accessibilité (RGAA)
 - **Clavier** : tout doit être faisable sans souris. Le plateau est une grille où l'on se déplace avec les flèches, Entrée pour sélectionner.
 - **Focus visible** : un contour bien visible (`:focus-visible`), jamais `outline: none` sans alternative.
-- **Pas la couleur seule** : chaque joueur a une couleur **+ une forme + une lettre** (un daltonien doit pouvoir jouer).
+- **Pas la couleur seule** : chaque joueur a une couleur **+ une forme + une lettre** (un daltonien doit pouvoir jouer). Rouge = cercle R, Vert = triangle V, Jaune = carré J, Bleu = losange B ([charte § 3.4](docs/maquettes/charte.md)). Même règle pour la nuit (bandeau, icône de lune, annonce) et pour l'aperçu des coups (contour, flèche, liste textuelle).
+- **Cibles tactiles** : 2.75rem pour les boutons. Sur mobile, les cases du plateau sont plus petites : la liste des coups légaux en boutons pleine largeur sert de commande équivalente (critère 2.5.8).
 - **ARIA live** : une zone `aria-live="polite"` où on écrit « C'est au tour de Lina » → le lecteur d'écran le lit. « **Sans rafale** » : une file d'attente qui regroupe les annonces (sinon NVDA lit 10 messages d'affilée).
 - **Test réel** avec **NVDA** (gratuit, Windows).
 
@@ -924,3 +957,5 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 17. Le réseau coupe juste après que le joueur a cliqué « Déplacer ». Le coup est-il joué deux fois ? (Non : le nouvel essai porte la même clé d'idempotence, et le serveur reconnaît la clé. Si l'issue reste inconnue, on attend l'état suivant : une version plus récente signifie que l'intention est réglée, et on ne crée jamais de nouvelle clé.)
 18. Pourquoi pas un JWT ? (Un JWT ne peut pas être révoqué avant son expiration sans liste noire en base, ce qui annule son seul avantage, l'absence de lecture en base. Le jeton opaque est révocable à la déconnexion, et sa fuite depuis la base est inutile car seul son SHA-256 est stocké.)
 19. Ta grille met n8n et Node-RED à un point d'écart : pourquoi n8n ? (La grille montre qu'ils se valent techniquement. Ce qui tranche, ce sont les utilisateurs : l'outil interne sert à des modérateurs non développeurs, et n8n fournit des formulaires et un éditeur no code, alors que Node-RED demande souvent du JavaScript. La sortie vers Node-RED reste possible, car les workflows n'utilisent que des webhooks et l'API.)
+20. Comment un joueur daltonien distingue-t-il les pions ? (Trois indices indépendants : la couleur, tirée d'une palette conçue pour les daltoniens et de luminosités différentes ; la forme, cercle, triangle, carré, losange ; la lettre, R, V, J, B, reprise dans le nom accessible. Une seule suffit. Les contrastes sont vérifiés par script : 110 couples, 0 échec.)
+21. Ton plateau 15 × 15 tient-il sur un téléphone ? (Les cases font au moins 1.5rem et le plateau peut défiler. Surtout, la liste des coups légaux s'affiche en boutons pleine largeur de 2.75rem : on peut jouer tout un tour sans toucher une case. C'est l'exception prévue par le critère 2.5.8 : une commande équivalente de taille suffisante.)

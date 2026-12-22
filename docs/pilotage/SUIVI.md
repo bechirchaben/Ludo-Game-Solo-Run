@@ -15,9 +15,9 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-16** (#16) : fusionner la PR `docs/16-adr` (expiration glissante des jetons validée le 22/12/2026).
+2. **S0-17** (#17) : valider les choix déduits de la charte (teintes des sièges, palette nuit, règle mobile, Lucide), puis fusionner la PR `docs/17-charte-graphique`.
 3. **S1-01** (à ne pas oublier) : ajouter le service `scheduler` à Docker Compose (`timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` chaque jour), voir [synchronisation.md](../architecture/synchronisation.md) § 6 ; fixer la version de l'image n8n après lecture des ruptures de la 2.0 ([ADR 007](../adr/007-plateforme-no-code.md)).
-4. Puis S0-17 à S0-21 : charte (confirmer ou remplacer la palette provisoire de nyx-sass.md § 4.1 et relancer `node scripts/contraste-tokens.mjs`), composants, maquettes, stratégie de tests, dossier J3 / Go-No-Go. Une partie sera probablement reportée : à décider à la revue du Sprint 0.
+4. Puis S0-18 à S0-21 : inventaire des composants (≥ 12, à partir des tokens de la charte), maquettes fil de fer, stratégie de tests, dossier J3 / Go-No-Go. Une partie sera probablement reportée : à décider à la revue du Sprint 0.
 
 ## Sessions
 
@@ -45,6 +45,11 @@
 - [docs/adr/](../adr/README.md) (S0-16) : **8 ADR** (diff du DOM virtuel, synchronisation, authentification, conteneur, SASS, SGBD et accès aux données, plateforme no code, outillage de tests), chacun avec au moins 2 options comparées, et un index qui relie les décisions de decisions.md à leur ADR.
 - ADR 007 : **grille pondérée à 8 critères** sur 4 plateformes (n8n 72, Node-RED 71, Activepieces 66, Make 45) et 7 sources consultées. Elle a révélé que `N8N_BASIC_AUTH_*` (dans `.env.example`) n'existe plus depuis n8n 1.0 : remplacé par `N8N_ENCRYPTION_KEY`.
 - ADR 003 : **expiration glissante** des jetons (2 h, 24 h au plus) pour éviter une déconnexion en pleine partie ; contrat, dictionnaire, registre RGPD (T2) et `.env.example` (`AUTH_TOKEN_MAX_AGE`) mis à jour.
+
+- PR #99 fusionnée (#16 terminé).
+- [charte.md](../maquettes/charte.md) (S0-17) : direction (jour lisible, nuit néon), **logo du Studio Nyx** en SVG (complet et symbole, sans police), palette de nyx-sass **confirmée**, couleurs du jeu (or, magenta), **thème nuit** (24 rôles redéfinis sur la zone de jeu), **4 sièges** couleur + forme + lettre ([planche](../maquettes/formes-sieges.svg)), typographie système, iconographie, plateau, tailles mobiles, mouvement, ajustements d'accessibilité.
+- [scripts/contraste-tokens.mjs](../../scripts/contraste-tokens.mjs) étendu : thème nuit, sièges (lettre et bord) et zones teintées : **110 couples, 0 échec** ; 4 couples recoupés avec WebAIM. nyx-sass.md (§ 4.1, § 6.2) et ADR 005 alignés.
+- Choix déduits **à valider** : teintes Okabe-Ito (rouge assombri), palette nuit, cases ≥ 1.5rem + liste des coups sur mobile, Lucide.
 
 **Blocage** : inchangé (projet n°3 privé, message S0-01 à envoyer).
 

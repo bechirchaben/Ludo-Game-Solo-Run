@@ -165,3 +165,10 @@
 - Corrections : le premier calcul de la grille donnait Node-RED à 68 et Make à 42 ; le recalcul a donné 71 et 45, ce qui rend n8n et Node-RED presque égaux. L'ADR le dit franchement et explique ce qui les départage (formulaires pour modérateurs, public no code). La recherche a aussi révélé que `.env.example` utilisait des variables n8n supprimées depuis la version 1.0.
 - Règle déduite : en rédigeant l'ADR 003, l'IA a remarqué qu'un jeton de 2 h fixes expirerait en pleine partie ; elle propose une expiration glissante plafonnée à 24 h, validée par l'utilisateur le 22/12/2026.
 - Analyse critique : les notes de la grille restent un jugement, appuyé sur la documentation mais non sur un essai de chaque outil ; un prototype n8n (S2-12) confirmera la vérification HMAC.
+
+**Suite de la session 4 — Charte graphique (S0-17)** :
+- Prompt : « Fusionne la PR #99 et passe au ticket #17. »
+- Résultat : charte (direction, logo, couleurs, thème nuit, sièges, typographie, icônes, plateau, mobile, mouvement, accessibilité), logo du studio et planche des sièges en SVG, script de contrastes étendu.
+- Vérification : skill `ui-ux-pro-max` consulté pour la direction (style plat retenu ; ses polices Google refusées pour raison RGPD) ; SVG validés comme XML puis rendus en image et relus visuellement ; contrastes calculés par script (110 couples, 0 échec) et 4 couples recoupés avec l'outil de WebAIM, plus un couple témoin volontairement en échec.
+- Corrections : la lettre blanche sur le vermillon d'origine n'atteignait que 3,87:1 (rouge assombri à 4,79:1) ; les pointes du « N » du logo débordaient (angles biseautés) ; les chiffres des zones teintées, d'abord estimés, ont été recalculés et ajoutés au script pour être reproductibles ; une ligne du tableau de synthèse renvoyait à « la sortie du script » au lieu de donner la valeur.
+- Analyse critique : les teintes des sièges, la palette nuit, la règle mobile et le choix de Lucide sont des propositions de l'IA, marquées « à valider ». La lisibilité pour les daltoniens repose sur la palette d'Okabe et Ito et sur les formes ; elle sera contrôlée par simulation à l'audit (S4-04).

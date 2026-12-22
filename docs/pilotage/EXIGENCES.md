@@ -26,7 +26,7 @@
 | A3 Stratégie de concurrence | docs/donnees/concurrence.md | S0-10 | ☑ |
 | A3 OpenAPI 3 ≥ 15 endpoints, erreur unique, codes HTTP | docs/api/openapi.yaml | S0-11 | ☑ |
 | A4 Maquettes BF puis HF, 6 écrans, mobile + ordinateur | docs/maquettes/ | S0-19, S1-15 | ☐ |
-| A4 Charte (logo, palette, typo, icônes) + ajustements a11y | docs/maquettes/charte.md | S0-17 | ☐ |
+| A4 Charte (logo, palette, typo, icônes) + ajustements a11y | docs/maquettes/charte.md | S0-17 | ☑ |
 | A4 Inventaire ≥ 12 composants | docs/maquettes/composants.md | S0-18 | ☐ |
 | A4 Accessibilité dès la conception | maquettes annotées | S0-19 | ☐ |
 
@@ -76,7 +76,7 @@
 | B6 Clavier, focus visible, ordre logique | jeu | S2-09 | ☐ |
 | B6 ARIA live sans rafale | nyx-js | S3-09 | ☐ |
 | B6 Gestion du focus par le framework | nyx-js | S1-11, S3-09 | ☐ |
-| B6 Contrastes, pas la couleur seule, formulaires | jeu | S0-17, S2-02 | ☐ |
+| B6 Contrastes, pas la couleur seule, formulaires | jeu | S0-17, S2-02 | ☐ (conception faite : 110 contrastes vérifiés, couleur + forme + lettre ; reste l'implémentation S2-02) |
 | B6 Audit RGAA 5 écrans + NVDA + taux + plan | docs/accessibilite | S4-04 | ☐ |
 | B7 Grille de choix no code (≥ 5 critères, ≥ 2 plateformes) + ADR | docs/adr/007 | S0-16 | ☑ |
 | B7 Webhooks HMAC ≥ 3 événements + routes admin à clé dédiée | API | S2-12 | ☐ |

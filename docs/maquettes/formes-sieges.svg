@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220" width="400" height="220" role="img" aria-labelledby="sieges-titre sieges-desc">
+  <title id="sieges-titre">Couleurs, formes et lettres des quatre sièges</title>
+  <desc id="sieges-desc">Rouge : cercle, lettre R. Vert : triangle, lettre V. Jaune : carré, lettre J. Bleu : losange, lettre B. Ligne du haut : thème jour, sur fond clair. Ligne du bas : thème nuit, sur fond sombre.</desc>
+  <style>
+    .lettre { font: 700 22px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; text-anchor: middle; dominant-baseline: central; }
+    .legende { font: 400 13px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; text-anchor: middle; }
+  </style>
+  <!-- Thème jour : contour encre n900 obligatoire (la forme reste visible même quand le remplissage contraste peu avec la case). -->
+  <rect x="0" y="0" width="400" height="110" fill="#FFFFFF"/>
+  <g stroke="#181B22" stroke-width="3">
+    <circle cx="50" cy="45" r="26" fill="#C24E00"/>
+    <path d="M150 17 L178 70 L122 70 Z" fill="#009E73" stroke-linejoin="round"/>
+    <rect x="226" y="19" width="48" height="48" fill="#F0E442"/>
+    <path d="M350 15 L380 45 L350 75 L320 45 Z" fill="#0072B2" stroke-linejoin="round"/>
+  </g>
+  <text class="lettre" x="50" y="45" fill="#FFFFFF">R</text>
+  <text class="lettre" x="150" y="53" fill="#181B22">V</text>
+  <text class="lettre" x="250" y="43" fill="#181B22">J</text>
+  <text class="lettre" x="350" y="45" fill="#FFFFFF">B</text>
+  <g class="legende" fill="#181B22">
+    <text x="50" y="98">Rouge</text><text x="150" y="98">Vert</text><text x="250" y="98">Jaune</text><text x="350" y="98">Bleu</text>
+  </g>
+  <!-- Thème nuit : couleurs néon, lettres en encre nuit. -->
+  <rect x="0" y="110" width="400" height="110" fill="#141833"/>
+  <g stroke="#0B0D1C" stroke-width="3">
+    <circle cx="50" cy="155" r="26" fill="#FF8A4C"/>
+    <path d="M150 127 L178 180 L122 180 Z" fill="#3DDBA5" stroke-linejoin="round"/>
+    <rect x="226" y="129" width="48" height="48" fill="#F2E25C"/>
+    <path d="M350 125 L380 155 L350 185 L320 155 Z" fill="#5CB3FF" stroke-linejoin="round"/>
+  </g>
+  <g class="lettre" fill="#0B0D1C">
+    <text x="50" y="155">R</text><text x="150" y="163">V</text><text x="250" y="153">J</text><text x="350" y="155">B</text>
+  </g>
+  <g class="legende" fill="#EEF0FF">
+    <text x="50" y="208">Rouge</text><text x="150" y="208">Vert</text><text x="250" y="208">Jaune</text><text x="350" y="208">Bleu</text>
+  </g>
+</svg>

@@ -15,10 +15,10 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-10** (#10) : fusionner la PR `docs/10-concurrence`.
-3. **S0-11** (#11) : contrat OpenAPI (reprendre les chemins provisoires des parcours et tous les codes d'erreur X1 à X18, `VALIDATION_FAILED`, `GAME_BUSY`).
-4. Puis S0-12 à S0-16 (architecture des 3 frameworks, synchronisation, ADR) : machines à états partie + tour (le tour est déjà décrit au § 4.1 des règles v1 : le passer en Mermaid).
-5. Puis S0-08 (données) → S0-11 (OpenAPI) → architecture et ADR → charte et maquettes.
+2. **S0-11** (#11) : fusionner la PR `docs/11-openapi` ; valider les décisions du § 9 de [contrat-api.md](../api/contrat-api.md).
+3. **S0-12 à S0-15** : architecture de nyx-php, nyx-js, nyx-sass et de la synchronisation (s'appuyer sur le contrat : middlewares JSON, CORS, auth, débit, ETag ; client HTTP avec `Idempotency-Key`).
+4. **S0-16** : ADR (instantané JSON, fichier de cas de règles partagé, PostgreSQL, interrogation courte).
+5. Puis S0-17 à S0-21 : charte, composants, maquettes, stratégie de tests, dossier J3 / Go-No-Go.
 
 ## Sessions
 
@@ -51,6 +51,9 @@
 
 - PR #92 fusionnée (#9 terminé).
 - [concurrence.md](../donnees/concurrence.md) (S0-10) : 6 situations concurrentes, stratégie verrou de ligne + version + idempotence, règles d'implémentation, scénario des deux onglets pas à pas (diagramme + tableau), comparaison avec 3 alternatives, 8 cas de test. Code `ALREADY_IN_GAME` ajouté (X18). EXPLICATIONS § 5.7 réécrit.
+
+- PR #93 fusionnée (#10 terminé).
+- [openapi.yaml](../api/openapi.yaml) et [contrat-api.md](../api/contrat-api.md) (S0-11) : 31 opérations + 3 webhooks (OpenAPI 3.1), schéma `Error` unique, tableau des 15 codes HTTP justifiés, catalogue de 39 codes d'erreur relié à X1-X18. Validé par Redocly (0 erreur, 0 avertissement) ; cohérence des codes vérifiée par script. Colonne `games.rematch_of` ajoutée (dictionnaire, MCD, MLD) ; `RATE_LIMIT_AUTH_PER_MINUTE` ajouté à `.env.example` ; `IDEMPOTENCY_KEY_REUSED` ajouté à concurrence.md.
 
 **Blocage** : le projet n°3 est **privé** ; le rendre visible avant d'envoyer le lien aux enseignants.
 

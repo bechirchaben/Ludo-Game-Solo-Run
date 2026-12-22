@@ -49,6 +49,7 @@ Chaque intention envoyée par le client porte la **version de l'état** sur laqu
 ### 2.3 Clé d'idempotence, contre le double envoi
 
 Le client génère un **UUID par intention** (pas par requête) : un double clic ou un renvoi réseau réutilise la même clé. Sous verrou, le serveur cherche la clé dans `moves`. Si elle y est, l'action **a déjà été appliquée** : il répond 200 avec l'état actuel, sans rien refaire. La contrainte `UNIQUE (game_id, idempotency_key)` est le **dernier filet** si le code oubliait la vérification.
+- **Même clé, intention différente** (autre `type` ou autres paramètres) : c'est un bogue du client, refusé en **422 `IDEMPOTENCY_KEY_REUSED`** au lieu de renvoyer le résultat d'une autre demande (ajouté par S0-11, [contrat d'API](../api/contrat-api.md) § 7).
 - **Pourquoi avant le contrôle de version** (étape ② avant ④) : la deuxième copie d'un double clic porte l'**ancienne** version. Sans ce rang, elle recevrait un 409 trompeur alors que l'action a bien été faite.
 
 ### 2.4 Règles d'implémentation

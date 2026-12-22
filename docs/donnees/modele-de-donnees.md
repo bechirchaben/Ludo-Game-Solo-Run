@@ -30,6 +30,7 @@ erDiagram
     USER ||--o{ GAME : "héberge"
     USER ||--o{ GAME_PLAYER : "participe"
     GAME ||--|{ GAME_PLAYER : "réunit"
+    GAME |o--o| GAME : "est la revanche de"
     GAME ||--o| GAME_STATE : "a pour état courant"
     GAME ||--o{ MOVE : "enregistre"
     USER |o--o{ MOVE : "joue"
@@ -104,6 +105,7 @@ erDiagram
         timestamptz updated_at
         timestamptz started_at
         timestamptz finished_at
+        bigint rematch_of FK, UK "revanche de"
     }
     game_players {
         bigint game_id PK, FK
@@ -197,6 +199,7 @@ erDiagram
     users ||--o{ auth_tokens : "user_id"
     users ||--o{ games : "host_user_id"
     games ||--|{ game_players : "game_id"
+    games |o--o| games : "rematch_of"
     users ||--o{ game_players : "user_id"
     games ||--o| game_states : "game_id"
     games ||--o{ moves : "game_id"

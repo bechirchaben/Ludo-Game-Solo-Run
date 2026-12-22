@@ -113,3 +113,9 @@
 - Résultat : stratégie en 3 protections (verrou de ligne, version attendue, clé d'idempotence), scénario pas à pas, comparaison avec le verrou optimiste seul, `SERIALIZABLE` et un verrou par fichier, 8 cas de test.
 - Vérification : diagramme validé par l'analyseur Mermaid ; le compte des transitions illégales a été mis à jour dans les 3 documents qui le citaient.
 - Analyse critique : l'ordre « idempotence avant version » et le minuteur « vérifié deux fois » sont des points subtils ; ils devront être couverts par les tests C2 à C4 dès le Sprint 2, car une erreur ici ne se verrait qu'en conditions réelles.
+
+**Suite de la session 3 — Contrat d'API (S0-11)** :
+- Prompt : « Fusionne la PR #93 et passe au ticket #11. »
+- Résultat : contrat OpenAPI 3.1 (31 opérations, 3 webhooks, schéma `Error` unique) et document d'accompagnement (conventions, 15 codes HTTP justifiés, catalogue de 39 codes d'erreur).
+- Vérification : validation par Redocly CLI (0 erreur, 0 avertissement ; le premier passage a trouvé une erreur de syntaxe YAML, une virgule dans un texte non cité, et des avertissements corrigés) ; un script a vérifié que chaque réponse 4xx/5xx utilise `Error`, que chaque exemple d'erreur est conforme, et que les codes du contrat, du catalogue et des machines à états concordent.
+- Analyse critique : l'IA a pris plusieurs décisions en écrivant le contrat (revanche unique, chat hors version, rejeu côté serveur, suppression sans mot de passe). Elles sont listées comme « à valider » au lieu d'être présentées comme acquises. Le ticket demandait une opération « piocher » : elle a été retirée car elle contredisait les règles v1, et l'écart est expliqué dans le contrat.

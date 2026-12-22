@@ -24,7 +24,7 @@
 | A3 Dictionnaire des données | docs/donnees/dictionnaire.md | S0-08 | ☑ |
 | A3 Registre RGPD + validation des champs | docs/donnees/registre-rgpd.md | S0-09 | ☑ |
 | A3 Stratégie de concurrence | docs/donnees/concurrence.md | S0-10 | ☑ |
-| A3 OpenAPI 3 ≥ 15 endpoints, erreur unique, codes HTTP | docs/api/openapi.yaml | S0-11 | ☐ |
+| A3 OpenAPI 3 ≥ 15 endpoints, erreur unique, codes HTTP | docs/api/openapi.yaml | S0-11 | ☑ |
 | A4 Maquettes BF puis HF, 6 écrans, mobile + ordinateur | docs/maquettes/ | S0-19, S1-15 | ☐ |
 | A4 Charte (logo, palette, typo, icônes) + ajustements a11y | docs/maquettes/charte.md | S0-17 | ☐ |
 | A4 Inventaire ≥ 12 composants | docs/maquettes/composants.md | S0-18 | ☐ |

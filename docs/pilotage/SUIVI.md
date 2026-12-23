@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 22/12/2026 (session 4) |
+| **Date de mise à jour** | 23/12/2026 (session 4) |
 | **Sprint en cours** | Sprint 0 — Conception (18/12 → 23/12) |
 | **Prochain jalon** | J1 (studio, jeu, angle A) puis J3 Go/No-Go le mer. 23/12 |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -15,9 +15,9 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-18** (#18) : valider les décisions D1 à D8 de l'inventaire (surtout D3 : `src/ui/` dans nyx-js), puis fusionner la PR `docs/18-inventaire-composants`. Si D3 est validée, compléter le ticket S2-10 (#47) avec les 5 composants de nyx-js.
+2. **S0-19** (#19) : valider les décisions M1 à M8 des maquettes (surtout M1 : 16 maquettes au lieu de 12, et M3 : en-tête réduit en partie), puis fusionner la PR `docs/19-maquettes-basse-fidelite`.
 3. **S1-01** (à ne pas oublier) : ajouter le service `scheduler` à Docker Compose (`timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` chaque jour), voir [synchronisation.md](../architecture/synchronisation.md) § 6 ; fixer la version de l'image n8n après lecture des ruptures de la 2.0 ([ADR 007](../adr/007-plateforme-no-code.md)).
-4. Puis S0-19 à S0-21 : maquettes fil de fer (7 écrans, uniquement avec les composants de l'inventaire), stratégie de tests, dossier J3 / Go-No-Go. Une partie sera probablement reportée : à décider à la revue du Sprint 0.
+4. Puis S0-20 et S0-21 : stratégie de tests, dossier J3 / Go-No-Go (le jalon J3 tombe le 23/12 : à décider à la revue du Sprint 0, avec ce qui sera reporté).
 
 ## Sessions
 
@@ -54,6 +54,12 @@
 - PR #100 fusionnée (#17 terminé).
 - [composants.md](../maquettes/composants.md) (S0-18) : principes communs (deux couches, où vit le comportement, états communs, règles d'accessibilité), **29 composants** (14 `nyx-`, 15 `ludo-`) avec variantes, états, élément ou rôle ARIA et clavier, matrice écrans × composants (E1-E7), 8 décisions à valider.
 - nyx-sass.md § 8.1 (14 blocs, `.nyx-countdown`) et nyx-js.md § 1-2 (`src/ui/`) alignés.
+
+- PR #101 fusionnée (#18 terminé) ; décisions D1 à D8 **validées** le 23/12/2026 ; ticket S2-10 (#47) complété avec les 5 composants de nyx-js `src/ui/`.
+- [maquettes-basse-fidelite.md](../maquettes/maquettes-basse-fidelite.md) (S0-19) : **16 maquettes** SVG (8 écrans × ordinateur et mobile, dont rejeu et classement en plus), gabarit commun (lien d'évitement, navigation, bandeau, notifications), **ordre de tabulation annoté sur toutes**, détaillé pour l'écran de partie (14 arrêts, clavier interne, gestion du focus), vérification avec l'inventaire, 8 décisions à valider.
+- [scripts/maquettes-basse-fidelite.mjs](../../scripts/maquettes-basse-fidelite.mjs) : générateur Node sans dépendance ; rendus contrôlés dans Chrome sans interface.
+- Inventaire : matrice corrigée (L5 retiré de E5) ; usage de G11 complété (invitations à une revanche, joueurs en ligne).
+- Question posée : « peut-on lancer le jeu ? » → pas encore, aucun code avant le Sprint 1 (Docker, S1-01) et la tranche jouable du Sprint 2.
 
 **Blocage** : inchangé (projet n°3 privé, message S0-01 à envoyer).
 

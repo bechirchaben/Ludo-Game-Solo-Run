@@ -25,6 +25,7 @@
 | 22/12/2026 | 4 (suite) — ADR 001 à 008 (S0-16) | Ajout de §4.7 « Les décisions d'architecture (ADR) » ; §5.8 complété (expiration glissante) ; §9 : questions 18 et 19 |
 | 22/12/2026 | 4 (suite) — Charte graphique (S0-17) | Ajout de §3.10 « La charte graphique » ; §5.18 complété (sièges, nuit, mobile) ; §9 : questions 20 et 21 |
 | 22/12/2026 | 4 (suite) — Inventaire des composants (S0-18) | Ajout de §3.11 « L'inventaire des composants » ; §4.6 : 14 composants nyx ; §9 : questions 22 et 23 |
+| 23/12/2026 | 4 (suite) — Maquettes basse fidélité (S0-19) | §3.11 : décisions validées ; ajout de §3.12 « Les maquettes basse fidélité » ; §9 : questions 24 et 25 |
 
 ## Sommaire
 
@@ -498,7 +499,50 @@ Les maquettes (S0-19) n'ont le droit d'utiliser que ces briques. On obtient ains
 - Le bloc `.nyx-timer` de nyx-sass et le composant `Countdown` de nyx-js (qui produisait `.nyx-countdown`) portaient deux noms pour la même chose. Les deux s'appellent désormais `countdown`.
 - Il manquait deux briques génériques, ajoutées : le **groupe de choix** (valeur du *Dé Pipé*, motif d'un signalement, avatar) et le **bandeau** (« Connexion perdue » de la synchronisation).
 
-**Choix déduits, à faire valider** : les décisions D1 à D8 du § 6 du document. La principale est D3 : les 5 composants à comportement vont dans nyx-js plutôt que dans l'application.
+**Choix déduits** : les décisions D1 à D8 du § 6 du document, **validées le 23/12/2026**. La principale est D3 : les 5 composants à comportement vont dans nyx-js plutôt que dans l'application. Le ticket S2-10 (#47) a été complété en conséquence.
+
+### 3.12 Les maquettes basse fidélité
+
+> Document : [docs/maquettes/maquettes-basse-fidelite.md](docs/maquettes/maquettes-basse-fidelite.md) (ticket S0-19). Images : [docs/maquettes/basse-fidelite/](docs/maquettes/basse-fidelite/).
+
+**Basse fidélité, c'est quoi ?** Un plan de chaque écran en niveaux de gris, des boîtes et des vrais textes, sans couleur ni icône définitive. On y décide **où est quoi, dans quel ordre, et comment on s'y déplace au clavier**. La haute fidélité (S1-15) habillera ces plans avec la charte.
+
+**Ce qui a été produit.** 16 maquettes : 8 écrans (connexion, salon, salle d'attente, partie, fin de partie, profil, classement, rejeu), chacun pour ordinateur (1280 de large) et pour mobile (360 de large). Le ticket demandait 6 écrans ; le rejeu et le classement ont été ajoutés parce que le sujet les exige.
+
+**Pourquoi un script et pas Figma ?** Les maquettes sont des fichiers SVG fabriqués par [scripts/maquettes-basse-fidelite.mjs](scripts/maquettes-basse-fidelite.mjs). Le script décrit chaque écran avec quelques fonctions : `btn` (bouton), `field` (champ), `block` (zone), `board` (plateau), `tab` (pastille d'ordre de tabulation), `tag` (code du composant)… Avantages :
+- on régénère tout d'une commande (`node scripts/maquettes-basse-fidelite.mjs`) ;
+- Git montre exactement ce qui a changé d'une version à l'autre ;
+- toutes les maquettes partagent le même gabarit, sans copier-coller ;
+- le plateau est dessiné à partir de la **vraie numérotation des cases** des règles (§ 2.1). Le script vérifie qu'il y en a bien 52.
+
+Chaque SVG a un `<title>` et une `<desc>` : même une image de documentation reste lisible au lecteur d'écran.
+
+**Les annotations à savoir lire.**
+- **Pastille magenta numérotée** : l'ordre dans lequel la touche Tab parcourt l'écran.
+- **Code bleu** (G1, L7…) : le composant de l'inventaire utilisé. C'est la preuve que les maquettes n'inventent pas de brique.
+- **Pointillés** : un état qui n'apparaît que sous condition (erreur, connexion perdue, fenêtre ouverte, phase suivante).
+
+**Les idées d'accessibilité à savoir expliquer.**
+
+| Idée | Où on la voit |
+|---|---|
+| **Lien d'évitement** (critère 2.4.1) : premier arrêt de Tab, visible seulement quand il a le focus | Toutes les pages. En partie, il mène directement aux actions du tour : pas besoin de traverser l'en-tête, le journal et le plateau |
+| **L'ordre de Tab suit l'ordre visuel** (critère 2.4.3) | Mobile et ordinateur ont le **même ordre dans le HTML** : la version mobile empile simplement les colonnes. Un seul ordre à tester |
+| **Un seul arrêt pour un composant composite** | Le plateau (225 cases) compte pour un arrêt ; on s'y déplace aux flèches. Pareil pour les onglets et le groupe de choix |
+| **Le focus ne se perd jamais** | Après un coup, il reste sur le plateau ; après une carte jouée, il revient à la main ; une fenêtre de confirmation s'ouvre sur le bouton le moins dangereux (« Rester », « Annuler ») |
+| **Un bouton désactivé explique pourquoi** | « Lancer la partie » reste atteignable et dit « Il faut au moins 3 joueurs prêts (2 pour l'instant) » |
+| **Le tableau défile seul sur mobile** | Le classement final et le classement général défilent horizontalement dans une zone nommée, sans faire défiler toute la page (critère 1.4.10) |
+
+**L'écran de partie, en détail.** Trois colonnes sur ordinateur, lues de gauche à droite :
+1. les joueurs et le journal ;
+2. le bandeau jour / nuit et le plateau ;
+3. tout ce qui sert à jouer, dans l'ordre d'un tour : actions et minuteur, dé, main, coups possibles, puis la discussion repliée.
+
+Sur mobile, des onglets séparent « Partie », « Discussion » et « Journal ». Le plateau y garde des cases de 1.5rem : 15 cases × 24 px = 360 px, la largeur exacte de l'écran.
+
+**Ce que les maquettes ont corrigé.** La matrice de l'inventaire prévoyait la liste des joueurs (L5) sur l'écran de fin. Le classement final contient déjà ces informations, donc la case a été vidée. En dessinant le salon, j'ai d'abord oublié les invitations à une revanche. Le contrat d'API les prévoit pourtant (`GET /api/me/invitations`) : elles ont été ajoutées au salon et à l'écran de fin.
+
+**Choix déduits, à faire valider** : les décisions M1 à M8 du § 5 du document (16 maquettes au lieu de 12, lien d'évitement, en-tête réduit en partie, disposition de la partie, même ordre du HTML, script plutôt que Figma, niveaux de gris, annonces groupées dans le salon).
 
 ---
 
@@ -996,3 +1040,5 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 21. Ton plateau 15 × 15 tient-il sur un téléphone ? (Les cases font au moins 1.5rem et le plateau peut défiler. Surtout, la liste des coups légaux s'affiche en boutons pleine largeur de 2.75rem : on peut jouer tout un tour sans toucher une case. C'est l'exception prévue par le critère 2.5.8 : une commande équivalente de taille suffisante.)
 22. Pourquoi ton journal de partie n'est-il pas une région `aria-live` ? (Les mêmes événements sont déjà annoncés par l'annonceur de nyx-js, qui les regroupe et les espace. Deux régions live liraient chaque événement deux fois et se couperaient la parole. Le journal est une simple liste : on la consulte quand on veut.)
 23. Comment un joueur au clavier joue-t-il une carte qui vise un adversaire ? (Tab jusqu'à la carte, Entrée : le choix de la cible s'ouvre et reçoit le focus. Il énumère les cibles possibles en toutes lettres, comme « Mage bleu (B), case 30 », et le plateau les met en évidence en même temps. Flèches pour choisir, puis le bouton de validation résume l'action. Échap annule et rend le focus à la carte.)
+24. Comment avez-vous pensé l'accessibilité dès les maquettes ? (Chaque maquette porte l'ordre de tabulation numéroté et le code du composant utilisé. Toutes les pages ont un lien d'évitement ; en partie, il mène directement aux actions du tour. Mobile et ordinateur gardent le même ordre dans le HTML, donc l'ordre visuel et l'ordre du clavier coïncident sur les deux. Les états conditionnels, comme une erreur ou une fenêtre de confirmation, sont dessinés avec la place du focus.)
+25. Pourquoi des maquettes générées par un script ? (Elles sont reproductibles d'une commande, Git montre chaque changement, et elles partagent un gabarit sans copier-coller. Le plateau est tracé à partir de la numérotation réelle des 52 cases des règles. Pour la haute fidélité, un outil graphique reste possible.)

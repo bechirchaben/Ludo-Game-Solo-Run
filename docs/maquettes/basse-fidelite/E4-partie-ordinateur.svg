@@ -1,0 +1,352 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="1072" viewBox="0 0 1320 1072" role="img" aria-labelledby="titre desc" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<title id="titre">E4 · Partie (phase Action) — ordinateur (1280 de large)</title>
+<desc id="desc">Trois colonnes : joueurs et journal ; bandeau jour/nuit et plateau ; actions, dé, main, coups possibles et discussion repliée. Ordre de tabulation numéroté de 1 à 14.</desc>
+<defs><marker id="fleche" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1F2328"/></marker></defs>
+<rect width="1320" height="1072" fill="#FFFFFF"/>
+<text x="20" y="30" font-size="16" font-weight="700" fill="#1F2328">E4 · Partie (phase Action) — ordinateur (1280 de large)</text>
+<g transform="translate(20 48)">
+<rect x="0" y="0" width="1280" height="960" fill="#FFFFFF" stroke="#1F2328" stroke-width="2"/>
+<rect x="0" y="0" width="1280" height="64" rx="0" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.5"/>
+<rect x="16" y="12" width="230" height="40" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="131" y="37" font-size="14" font-weight="500" text-anchor="middle" fill="#1F2328">Aller aux actions du tour</text>
+<text x="264" y="39" font-size="18" font-weight="700" text-anchor="start" fill="#1F2328">◆ Ludo</text>
+<text x="348" y="38" font-size="15" font-weight="400" text-anchor="start" fill="#4B5563">Partie de Lina</text>
+<rect x="1000" y="12" width="110" height="40" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"/>
+<text x="1055" y="37" font-size="14" font-weight="500" text-anchor="middle" fill="#1F2328">Règles</text>
+<rect x="1124" y="12" width="140" height="40" rx="6" fill="#FFFFFF" stroke="#9F1239" stroke-width="1.5"/>
+<text x="1194" y="37" font-size="14" font-weight="500" text-anchor="middle" fill="#9F1239">Abandonner</text>
+<rect x="24" y="88" width="280" height="340" rx="6" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.5"/>
+<text x="40" y="116" font-size="16" font-weight="700" text-anchor="start" fill="#1F2328">Joueurs</text>
+<rect x="32" y="128" width="264" height="64" rx="6" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><circle cx="54" cy="148" r="10"/></g>
+<text x="54" y="152" font-size="10" font-weight="700" text-anchor="middle" fill="#1F2328">R</text>
+<circle cx="82" cy="148" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="82" y="151.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">Y</text>
+<text x="100" y="153" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">Yanis</text>
+<rect x="48" y="162" width="69" height="22" rx="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="82.5" y="177" font-size="12" font-weight="600" text-anchor="middle" fill="#1F2328">4 cartes</text>
+<rect x="32" y="200" width="264" height="64" rx="6" fill="#E5E7EB" stroke="#1F2328" stroke-width="2"/>
+<rect x="32" y="200" width="6" height="64" fill="#1F2328"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><polygon points="54,210 64,228 44,228"/></g>
+<text x="54" y="226" font-size="10" font-weight="700" text-anchor="middle" fill="#1F2328">V</text>
+<circle cx="82" cy="220" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="82" y="223.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">S</text>
+<text x="100" y="225" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">Sami (vous)</text>
+<rect x="48" y="234" width="69" height="22" rx="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="82.5" y="249" font-size="12" font-weight="600" text-anchor="middle" fill="#1F2328">4 cartes</text>
+<rect x="123" y="234" width="82" height="22" rx="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="164" y="249" font-size="12" font-weight="600" text-anchor="middle" fill="#1F2328">À son tour</text>
+<rect x="32" y="272" width="264" height="64" rx="6" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><rect x="45" y="283" width="18" height="18"/></g>
+<text x="54" y="296" font-size="10" font-weight="700" text-anchor="middle" fill="#1F2328">J</text>
+<circle cx="82" cy="292" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="82" y="295.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">L</text>
+<text x="100" y="297" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">Lina</text>
+<rect x="48" y="306" width="69" height="22" rx="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="82.5" y="321" font-size="12" font-weight="600" text-anchor="middle" fill="#1F2328">2 cartes</text>
+<rect x="123" y="306" width="56" height="22" rx="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="151" y="321" font-size="12" font-weight="600" text-anchor="middle" fill="#1F2328">Maudit</text>
+<rect x="32" y="344" width="264" height="64" rx="6" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><polygon points="54,354 64,364 54,374 44,364"/></g>
+<text x="54" y="368" font-size="10" font-weight="700" text-anchor="middle" fill="#1F2328">B</text>
+<circle cx="82" cy="364" r="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="82" y="367.85" font-size="10" font-weight="700" text-anchor="middle" fill="#4B5563">N</text>
+<text x="100" y="369" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">Nora</text>
+<rect x="48" y="378" width="69" height="22" rx="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="82.5" y="393" font-size="12" font-weight="600" text-anchor="middle" fill="#1F2328">3 cartes</text>
+<rect x="123" y="378" width="82" height="22" rx="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="164" y="393" font-size="12" font-weight="600" text-anchor="middle" fill="#1F2328">Absent (1)</text>
+<rect x="24" y="444" width="280" height="496" rx="6" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.5"/>
+<rect x="32" y="456" width="200" height="40" rx="6" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
+<text x="132" y="481" font-size="14" font-weight="500" text-anchor="middle" fill="#1F2328">Journal ▾</text>
+<text x="44" y="520" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Tour de table 7 : à Yanis (R) de</text>
+<text x="44" y="539" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">jouer.</text>
+<text x="44" y="568" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Yanis (R) joue Lancer Maudit sur</text>
+<text x="44" y="587" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Lina (J).</text>
+<text x="44" y="616" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Yanis (R) lance 4.</text>
+<text x="44" y="645" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Le Cheval rouge (R) va de la case</text>
+<text x="44" y="664" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">19 à la case 23.</text>
+<text x="44" y="693" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">À Sami (V) de jouer.</text>
+<text x="44" y="722" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Sami (V) pioche une carte.</text>
+<rect x="328" y="88" width="520" height="44" rx="6" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.5"/>
+<text x="344" y="116" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">☀ Jour — tour de table 7 sur 40</text>
+<rect x="328" y="140" width="520" height="40" rx="6" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="328" y="140" width="6" height="40" fill="#1F2328"/>
+<text x="348" y="165" font-size="13" font-weight="600" text-anchor="start" fill="#1F2328">Connexion perdue, nouvelle tentative…</text>
+<rect x="348" y="196" width="480" height="480" rx="0" fill="#FFFFFF" stroke="#1F2328" stroke-width="2"/>
+<rect x="348" y="196" width="192" height="192" rx="0" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.5"/>
+<circle cx="396" cy="244" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><circle cx="396" cy="244" r="11.52"/></g>
+<text x="396" y="248.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">R</text>
+<circle cx="492" cy="244" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><circle cx="492" cy="244" r="11.52"/></g>
+<text x="492" y="248.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">R</text>
+<circle cx="396" cy="340" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><circle cx="396" cy="340" r="11.52"/></g>
+<text x="396" y="344.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">R</text>
+<circle cx="492" cy="340" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="444" y="297" font-size="12.8" font-weight="700" text-anchor="middle" fill="#4B5563">Base R</text>
+<rect x="636" y="196" width="192" height="192" rx="0" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.5"/>
+<circle cx="684" cy="244" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><polygon points="684,232.48 695.52,253.216 672.48,253.216"/></g>
+<text x="684" y="250.912" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">V</text>
+<circle cx="780" cy="244" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><polygon points="780,232.48 791.52,253.216 768.48,253.216"/></g>
+<text x="780" y="250.912" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">V</text>
+<circle cx="684" cy="340" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<circle cx="780" cy="340" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="732" y="297" font-size="12.8" font-weight="700" text-anchor="middle" fill="#4B5563">Base V</text>
+<rect x="348" y="484" width="192" height="192" rx="0" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.5"/>
+<circle cx="396" cy="532" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><polygon points="396,520.48 407.52,532 396,543.52 384.48,532"/></g>
+<text x="396" y="536.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">B</text>
+<circle cx="492" cy="532" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><polygon points="492,520.48 503.52,532 492,543.52 480.48,532"/></g>
+<text x="492" y="536.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">B</text>
+<circle cx="396" cy="628" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<circle cx="492" cy="628" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="444" y="585" font-size="12.8" font-weight="700" text-anchor="middle" fill="#4B5563">Base B</text>
+<rect x="636" y="484" width="192" height="192" rx="0" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.5"/>
+<circle cx="684" cy="532" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><rect x="673.632" y="521.632" width="20.736" height="20.736"/></g>
+<text x="684" y="536.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">J</text>
+<circle cx="780" cy="532" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><rect x="769.632" y="521.632" width="20.736" height="20.736"/></g>
+<text x="780" y="536.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">J</text>
+<circle cx="684" cy="628" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><rect x="673.632" y="617.632" width="20.736" height="20.736"/></g>
+<text x="684" y="632.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">J</text>
+<circle cx="780" cy="628" r="19.84" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="732" y="585" font-size="12.8" font-weight="700" text-anchor="middle" fill="#4B5563">Base J</text>
+<rect x="540" y="388" width="96" height="96" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1.5"/>
+<text x="588" y="441" font-size="14.4" font-weight="700" text-anchor="middle" fill="#1F2328">FIN</text>
+<rect x="380" y="420" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="572" y="228" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="764" y="420" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="572" y="612" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="412" y="420" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="572" y="260" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="732" y="420" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="572" y="580" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="444" y="420" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="572" y="292" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="700" y="420" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="572" y="548" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="476" y="420" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="572" y="324" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="668" y="420" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="572" y="516" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="508" y="420" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="572" y="356" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="636" y="420" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="572" y="484" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<rect x="380" y="388" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="396" y="409.76" font-size="16" font-weight="400" text-anchor="middle" fill="#4B5563">★</text>
+<rect x="412" y="388" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="414" y="397" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">01</text>
+<rect x="444" y="388" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="446" y="397" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">02</text>
+<rect x="476" y="388" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="478" y="397" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">03</text>
+<rect x="508" y="388" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="510" y="397" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">04</text>
+<rect x="540" y="356" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="542" y="365" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">05</text>
+<rect x="540" y="324" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="542" y="333" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">06</text>
+<rect x="540" y="292" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="542" y="301" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">07</text>
+<rect x="540" y="260" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="556" y="281.76" font-size="16" font-weight="400" text-anchor="middle" fill="#4B5563">★</text>
+<rect x="540" y="228" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="542" y="237" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">09</text>
+<rect x="540" y="196" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="542" y="205" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">10</text>
+<rect x="572" y="196" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="574" y="205" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">11</text>
+<rect x="604" y="196" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="606" y="205" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">12</text>
+<rect x="604" y="228" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="620" y="249.76" font-size="16" font-weight="400" text-anchor="middle" fill="#4B5563">★</text>
+<rect x="604" y="260" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="606" y="269" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">14</text>
+<rect x="604" y="292" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="606" y="301" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">15</text>
+<rect x="604" y="324" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="606" y="333" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">16</text>
+<rect x="604" y="356" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="606" y="365" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">17</text>
+<rect x="636" y="388" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="638" y="397" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">18</text>
+<rect x="668" y="388" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="670" y="397" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">19</text>
+<rect x="700" y="388" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="702" y="397" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">20</text>
+<rect x="732" y="388" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="748" y="409.76" font-size="16" font-weight="400" text-anchor="middle" fill="#4B5563">★</text>
+<rect x="764" y="388" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="766" y="397" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">22</text>
+<rect x="796" y="388" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="798" y="397" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">23</text>
+<rect x="796" y="420" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="798" y="429" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">24</text>
+<rect x="796" y="452" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="798" y="461" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">25</text>
+<rect x="764" y="452" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="780" y="473.76" font-size="16" font-weight="400" text-anchor="middle" fill="#4B5563">★</text>
+<rect x="732" y="452" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="734" y="461" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">27</text>
+<rect x="700" y="452" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="702" y="461" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">28</text>
+<rect x="668" y="452" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="670" y="461" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">29</text>
+<rect x="636" y="452" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="638" y="461" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">30</text>
+<rect x="604" y="484" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="606" y="493" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">31</text>
+<rect x="604" y="516" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="606" y="525" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">32</text>
+<rect x="604" y="548" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="606" y="557" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">33</text>
+<rect x="604" y="580" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="620" y="601.76" font-size="16" font-weight="400" text-anchor="middle" fill="#4B5563">★</text>
+<rect x="604" y="612" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="606" y="621" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">35</text>
+<rect x="604" y="644" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="606" y="653" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">36</text>
+<rect x="572" y="644" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="574" y="653" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">37</text>
+<rect x="540" y="644" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="542" y="653" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">38</text>
+<rect x="540" y="612" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="556" y="633.76" font-size="16" font-weight="400" text-anchor="middle" fill="#4B5563">★</text>
+<rect x="540" y="580" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="542" y="589" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">40</text>
+<rect x="540" y="548" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="542" y="557" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">41</text>
+<rect x="540" y="516" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="542" y="525" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">42</text>
+<rect x="540" y="484" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="542" y="493" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">43</text>
+<rect x="508" y="452" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="510" y="461" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">44</text>
+<rect x="476" y="452" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="478" y="461" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">45</text>
+<rect x="444" y="452" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="446" y="461" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">46</text>
+<rect x="412" y="452" width="32" height="32" rx="0" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="428" y="473.76" font-size="16" font-weight="400" text-anchor="middle" fill="#4B5563">★</text>
+<rect x="380" y="452" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="382" y="461" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">48</text>
+<rect x="348" y="452" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="350" y="461" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">49</text>
+<rect x="348" y="420" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="350" y="429" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">50</text>
+<rect x="348" y="388" width="32" height="32" rx="0" fill="#FFFFFF" stroke="#6B7280" stroke-width="1"/>
+<text x="350" y="397" font-size="8" font-weight="400" text-anchor="start" fill="#4B5563">51</text>
+<text x="716" y="411.04" font-size="17.6" font-weight="400" text-anchor="middle" fill="#1F2328">⚠</text>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><polygon points="652,392.48 663.52,413.216 640.48,413.216"/></g>
+<text x="652" y="410.912" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">V</text>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><polygon points="556,584.48 567.52,605.216 544.48,605.216"/></g>
+<text x="556" y="602.912" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">V</text>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><circle cx="812" cy="404" r="11.52"/></g>
+<text x="812" y="408.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">R</text>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><rect x="641.632" y="457.632" width="20.736" height="20.736"/></g>
+<text x="652" y="472.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">J</text>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><rect x="609.632" y="585.632" width="20.736" height="20.736"/></g>
+<text x="620" y="600.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">J</text>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><polygon points="524,456.48 535.52,468 524,479.52 512.48,468"/></g>
+<text x="524" y="472.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">B</text>
+<g fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"><polygon points="460,392.48 471.52,404 460,415.52 448.48,404"/></g>
+<text x="460" y="408.608" font-size="11" font-weight="700" text-anchor="middle" fill="#1F2328">B</text>
+<text x="328" y="700" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563" font-style="italic">Plateau : un seul arrêt de tabulation. Flèches : case jouable suivante ; Entrée</text>
+<text x="328" y="717" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563" font-style="italic">: choisir le personnage puis la case ; Échap : annuler. Anneau pointillé = focus</text>
+<text x="328" y="734" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563" font-style="italic">clavier (case 18, Chevalier vert).</text>
+<text x="328" y="756" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563" font-style="italic">★ case sécurisée · ⚠ piège posé (Case à Pics de Nora, B) · R V J B = forme et</text>
+<text x="328" y="773" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563" font-style="italic">lettre du siège.</text>
+<rect x="872" y="88" width="384" height="232" rx="6" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.5"/>
+<text x="888" y="118" font-size="14" font-weight="600" text-anchor="start" fill="#1F2328">À vous, Sami (V). Phase Action :</text>
+<text x="888" y="138" font-size="14" font-weight="600" text-anchor="start" fill="#1F2328">jouez au plus une carte et une</text>
+<text x="888" y="158" font-size="14" font-weight="600" text-anchor="start" fill="#1F2328">capacité, puis lancez le dé.</text>
+<circle cx="1212" cy="146" r="28" fill="none" stroke="#E5E7EB" stroke-width="6"/>
+<circle cx="1212" cy="146" r="28" fill="none" stroke="#1F2328" stroke-width="6" stroke-dasharray="135.4 175.9" transform="rotate(-90 1212 146)"/>
+<text x="1212" y="151" font-size="14" font-weight="700" text-anchor="middle" fill="#1F2328">23 s</text>
+<rect x="888" y="206" width="170" height="44" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"/>
+<text x="973" y="233" font-size="14" font-weight="500" text-anchor="middle" fill="#1F2328">Jouer une carte</text>
+<rect x="1070" y="206" width="170" height="44" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"/>
+<text x="1155" y="233" font-size="14" font-weight="500" text-anchor="middle" fill="#1F2328">Capacité…</text>
+<rect x="888" y="262" width="352" height="44" rx="6" fill="#374151" stroke="#374151" stroke-width="1.5"/>
+<text x="1064" y="289" font-size="14" font-weight="600" text-anchor="middle" fill="#FFFFFF">Lancer le dé</text>
+<rect x="872" y="336" width="384" height="70" rx="6" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.5"/>
+<rect x="888" y="347" width="48" height="48" rx="8" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="912" y="378" font-size="20" font-weight="700" text-anchor="middle" fill="#1F2328">?</text>
+<text x="952" y="377" font-size="13" font-weight="400" text-anchor="start" fill="#1F2328">Dé : pas encore lancé</text>
+<rect x="872" y="422" width="384" height="300" rx="6" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.5"/>
+<text x="888" y="450" font-size="16" font-weight="700" text-anchor="start" fill="#1F2328">Votre main (4 cartes)</text>
+<rect x="888" y="462" width="170" height="114" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"/>
+<text x="900" y="484" font-size="14" font-weight="700" text-anchor="start" fill="#1F2328">Poussée de Force</text>
+<text x="900" y="502" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563">☀ Jour · Sabotage</text>
+<text x="900" y="520" font-size="12" font-weight="400" text-anchor="start" fill="#1F2328">Un personnage adverse</text>
+<text x="900" y="536" font-size="12" font-weight="400" text-anchor="start" fill="#1F2328">recule de 2 cases.</text>
+<rect x="1070" y="462" width="170" height="114" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"/>
+<text x="1082" y="484" font-size="14" font-weight="700" text-anchor="start" fill="#1F2328">Dé Pipé</text>
+<text x="1082" y="502" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563">☀ Jour · Commandement</text>
+<text x="1082" y="520" font-size="12" font-weight="400" text-anchor="start" fill="#1F2328">Vous choisissez la</text>
+<text x="1082" y="536" font-size="12" font-weight="400" text-anchor="start" fill="#1F2328">valeur du lancer.</text>
+<rect x="1163.2" y="470" width="69" height="22" rx="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="1197.7" y="485" font-size="12" font-weight="600" text-anchor="middle" fill="#1F2328">Nouvelle</text>
+<rect x="888" y="588" width="170" height="114" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"/>
+<text x="900" y="610" font-size="14" font-weight="700" text-anchor="start" fill="#1F2328">Fosse Piégée</text>
+<text x="900" y="628" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563">☀ Jour · Piège</text>
+<text x="900" y="646" font-size="12" font-weight="400" text-anchor="start" fill="#1F2328">Le personnage piégé</text>
+<text x="900" y="662" font-size="12" font-weight="400" text-anchor="start" fill="#1F2328">passe son tour.</text>
+<rect x="1070" y="588" width="170" height="114" rx="6" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="1082" y="610" font-size="14" font-weight="700" text-anchor="start" fill="#4B5563">Frappe</text>
+<text x="1082" y="628" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563">☀ Jour · Combat</text>
+<text x="1082" y="646" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563" font-style="italic">Non jouable : aucune</text>
+<text x="1082" y="662" font-size="12" font-weight="400" text-anchor="start" fill="#4B5563" font-style="italic">cible possible.</text>
+<rect x="872" y="738" width="384" height="130" rx="6" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="888" y="764" font-size="13" font-weight="700" text-anchor="start" fill="#1F2328">Phase Déplacement, après un 5 :</text>
+<rect x="888" y="774" width="352" height="38" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"/>
+<text x="1064" y="798" font-size="12" font-weight="500" text-anchor="middle" fill="#1F2328">Chevalier : case 18 → 23, capture du Cheval rouge (R)</text>
+<rect x="888" y="818" width="352" height="38" rx="6" fill="#FFFFFF" stroke="#1F2328" stroke-width="1.5"/>
+<text x="1064" y="842" font-size="12" font-weight="500" text-anchor="middle" fill="#1F2328">Mage : case 40 → 45</text>
+<rect x="872" y="884" width="384" height="48" rx="6" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
+<text x="1064" y="913" font-size="14" font-weight="500" text-anchor="middle" fill="#1F2328">Discussion ▸</text>
+<rect x="1150" y="897" width="75" height="22" rx="11" fill="#E5E7EB" stroke="#6B7280" stroke-width="1"/>
+<text x="1187.5" y="912" font-size="12" font-weight="600" text-anchor="middle" fill="#1F2328">2 non lus</text>
+<circle cx="16" cy="12" r="10" fill="#B3125E"/><text x="16" y="16" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text>
+<rect x="224" y="-2" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="242" y="9" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G1</text>
+<circle cx="1000" cy="12" r="10" fill="#B3125E"/><text x="1000" y="16" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">2</text>
+<circle cx="1124" cy="12" r="10" fill="#B3125E"/><text x="1124" y="16" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">3</text>
+<rect x="276" y="95" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="294" y="106" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">L5</text>
+<rect x="44" y="121" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="62" y="132" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">L4</text>
+<rect x="74" y="179" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="92" y="190" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G9</text>
+<rect x="270" y="129" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="288" y="140" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G8</text>
+<rect x="227" y="451" width="71" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="294" y="462" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G14 · L11</text>
+<circle cx="32" cy="456" r="10" fill="#B3125E"/><text x="32" y="460" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">4</text>
+<rect x="813" y="95" width="29" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="838" y="106" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">L12</text>
+<rect x="822" y="143" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="840" y="154" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G7</text>
+<rect x="633" y="385" width="38" height="38" rx="4" fill="none" stroke="#B3125E" stroke-width="2.5" stroke-dasharray="4 2"/>
+<circle cx="348" cy="196" r="10" fill="#B3125E"/><text x="348" y="200" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">5</text>
+<rect x="736" y="182" width="92" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="824" y="193" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">L1 · L2 · L3</text>
+<rect x="1228" y="95" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="1246" y="106" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">L8</text>
+<rect x="1221" y="179" width="29" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="1246" y="190" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G12</text>
+<circle cx="888" cy="206" r="10" fill="#B3125E"/><text x="888" y="210" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">6</text>
+<circle cx="1070" cy="206" r="10" fill="#B3125E"/><text x="1070" y="210" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">7</text>
+<circle cx="888" cy="262" r="10" fill="#B3125E"/><text x="888" y="266" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">8</text>
+<rect x="1218" y="248" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="1236" y="259" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G1</text>
+<rect x="1228" y="343" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="1246" y="354" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">L6</text>
+<rect x="1228" y="429" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="1246" y="440" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">L7</text>
+<circle cx="888" cy="462" r="10" fill="#B3125E"/><text x="888" y="466" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">9</text>
+<rect x="1032" y="559" width="22" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="1050" y="570" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G4</text>
+<circle cx="1070" cy="462" r="11" fill="#B3125E"/><text x="1070" y="466" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">10</text>
+<circle cx="888" cy="588" r="11" fill="#B3125E"/><text x="888" y="592" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">11</text>
+<circle cx="1070" cy="588" r="11" fill="#B3125E"/><text x="1070" y="592" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">12</text>
+<rect x="1221" y="745" width="29" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="1246" y="756" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">L10</text>
+<circle cx="888" cy="774" r="11" fill="#B3125E"/><text x="888" y="778" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">13</text>
+<circle cx="872" cy="884" r="11" fill="#B3125E"/><text x="872" y="888" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">14</text>
+<rect x="1185" y="870" width="71" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1"/><text x="1252" y="881" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G14 · L13</text>
+</g>
+<circle cx="30" cy="1034" r="9" fill="#B3125E"/><text x="30" y="1038" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text><text x="46" y="1038" font-size="12" fill="#4B5563">ordre de tabulation</text><rect x="190" y="1024" width="30" height="15" rx="3" fill="#FFFFFF" stroke="#1D4ED8"/><text x="216" y="1035" font-size="11" font-weight="700" text-anchor="end" fill="#1D4ED8">G1</text><text x="228" y="1038" font-size="12" fill="#4B5563">composant (composants.md)</text><rect x="20" y="1050" width="30" height="14" fill="none" stroke="#6B7280" stroke-dasharray="6 4"/><text x="58" y="1062" font-size="12" fill="#4B5563">état conditionnel ou masqué</text>
+</svg>

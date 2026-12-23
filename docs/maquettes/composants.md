@@ -143,7 +143,7 @@ Cinq composants génériques ont un comportement qui serait réécrit à chaque 
 - **Règle** : sur l'écran de partie mobile, l'onglet « Discussion » affiche le nombre de messages non lus (G8).
 
 ### G11 — Liste `.nyx-list`
-- **Usage** : parties ouvertes du salon, invitations reçues, historique de parties.
+- **Usage** : parties ouvertes du salon, invitations à une revanche, joueurs en ligne, historique de parties.
 - **Variantes** : `--divided` (séparateurs), `--interactive` (chaque élément contient un lien ou un bouton principal).
 - **États** : `aria-current="true"` sur l'élément courant.
 - **Élément** : `<ul>` ou `<ol>` ; un état vide affiche une phrase et une action (« Aucune partie ouverte. Créer une partie »).
@@ -283,7 +283,7 @@ Cette matrice sert à la vérification du ticket : une maquette (S0-19) qui aura
 | L2 Case | | | | ● | | | ● |
 | L3 Personnage | | | | ● | | | ● |
 | L4 Marqueur de siège | | | ● | ● | ● | ● | ● |
-| L5 Liste des joueurs | | | ● | ● | ● | | ● |
+| L5 Liste des joueurs | | | ● | ● | | | ● |
 | L6 Dé | | | | ● | | | ● |
 | L7 Main | | | | ● | | | |
 | L8 Barre d'actions | | | | ● | | | |
@@ -295,9 +295,11 @@ Cette matrice sert à la vérification du ticket : une maquette (S0-19) qui aura
 | L14 Commandes du rejeu | | | | | | | ● |
 | L15 Classement | | | | | ● | ● | |
 
-Lecture rapide : E1 couvre les deux routes `/connexion` et `/inscription` ; E2 affiche les parties ouvertes en tuiles et les invitations en liste ; E6 regroupe le profil (onglets Historique et Statistiques), le classement et la page des données personnelles (export, suppression avec confirmation dans une modale).
+Lecture rapide : E1 couvre les deux routes `/connexion` et `/inscription` ; E2 affiche les parties ouvertes en tuiles, les invitations à une revanche et les joueurs en ligne en listes ; E6 regroupe le profil (onglets Historique et Statistiques), le classement (dessiné à part, E6b) et la page des données personnelles (export, suppression avec confirmation dans une modale).
 
-## 6. Décisions prises par cet inventaire (à valider)
+> Mise à jour S0-19 : les maquettes ([maquettes-basse-fidelite.md](maquettes-basse-fidelite.md) § 4) ont retiré L5 de E5 : le classement final porte déjà les joueurs, leur siège et leur statut.
+
+## 6. Décisions prises par cet inventaire (validées le 23/12/2026)
 
 | N° | Décision | Pourquoi |
 |---|---|---|

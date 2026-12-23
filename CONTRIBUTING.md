@@ -75,4 +75,4 @@ Le sujet demande une relecture par un autre membre. Seul sur le projet, je compe
 
 ## 6. Anomalies
 
-Ticket avec le modèle « Anomalie » → gravité (bloquante / majeure / mineure) → branche `fix/` → nouveau passage du cas de test concerné → statut mis à jour dans `docs/qualite/suivi-anomalies.md`.
+Ticket avec le modèle « Anomalie » → gravité (bloquante / majeure / mineure) → branche `fix/` → nouveau passage du cas de test concerné → statut mis à jour dans `docs/qualite/suivi-anomalies.md`. Détail des gravités, des délais et du cycle de vie : [stratégie de tests § 10](docs/qualite/strategie-tests.md#10-protocole-danomalies).

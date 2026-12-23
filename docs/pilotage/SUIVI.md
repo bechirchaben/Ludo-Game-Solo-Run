@@ -15,9 +15,9 @@
 ## Prochaines actions (dans l'ordre)
 
 1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-19** (#19) : valider les décisions M1 à M8 des maquettes (surtout M1 : 16 maquettes au lieu de 12, et M3 : en-tête réduit en partie), puis fusionner la PR `docs/19-maquettes-basse-fidelite`.
+2. **S0-20** (#20) : valider les décisions Q-1 à Q-8 de la stratégie de tests (surtout Q-1 : tests d'intégration sans serveur web, et Q-5 : critères de sortie), puis fusionner la PR `docs/20-strategie-tests`.
 3. **S1-01** (à ne pas oublier) : ajouter le service `scheduler` à Docker Compose (`timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` chaque jour), voir [synchronisation.md](../architecture/synchronisation.md) § 6 ; fixer la version de l'image n8n après lecture des ruptures de la 2.0 ([ADR 007](../adr/007-plateforme-no-code.md)).
-4. Puis S0-20 et S0-21 : stratégie de tests, dossier J3 / Go-No-Go (le jalon J3 tombe le 23/12 : à décider à la revue du Sprint 0, avec ce qui sera reporté).
+4. Puis **S0-21** (#21) : dossier J3 / Go-No-Go (le jalon J3 tombe le 23/12 : à décider à la revue du Sprint 0, avec ce qui sera reporté).
 
 ## Sessions
 
@@ -60,6 +60,11 @@
 - [scripts/maquettes-basse-fidelite.mjs](../../scripts/maquettes-basse-fidelite.mjs) : générateur Node sans dépendance ; rendus contrôlés dans Chrome sans interface.
 - Inventaire : matrice corrigée (L5 retiré de E5) ; usage de G11 complété (invitations à une revanche, joueurs en ligne).
 - Question posée : « peut-on lancer le jeu ? » → pas encore, aucun code avant le Sprint 1 (Docker, S1-01) et la tranche jouable du Sprint 2.
+
+- PR #102 fusionnée (#19 terminé) ; décisions M1 à M8 des maquettes **validées** le 23/12/2026.
+- [strategie-tests.md](../qualite/strategie-tests.md) (S0-20) : **12 types de tests** (outil, automatisation, fréquence), traçabilité **US-01 à US-24** et **R01 à R20** (chaque risque a au moins un type ; R17, R18, R20 par le pilotage), identifiants `TYPE-MODULE-NN`, environnement (base `ludo_test`, horloge et hasard injectés), moments d'exécution, critères d'entrée et de sortie, objectifs chiffrés, **protocole d'anomalies** (3 gravités avec délai, cycle de vie, test qui échoue d'abord).
+- [cahier-de-tests.md](../qualite/cahier-de-tests.md) : gabarit unique (13 champs), fiche à copier, tableau de campagne, 3 exemples remplis (`RULE-T1-01`, `INT-X17-01`, `A11Y-GAME-01`). [suivi-anomalies.md](../qualite/suivi-anomalies.md) : registre vide et bilan par sprint.
+- Identifiants alignés sur le backlog : `GAME-RULE-` et `GAME-CONC-` renommés `RULE-` et `CONC-` dans S2-07 et S2-08 (backlog et issues #44, #45). CONTRIBUTING § 6 renvoie au protocole.
 
 **Blocage** : inchangé (projet n°3 privé, message S0-01 à envoyer).
 

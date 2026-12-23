@@ -6,18 +6,18 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 23/12/2026 (session 4) |
-| **Sprint en cours** | Sprint 0 — Conception (18/12 → 23/12) |
-| **Prochain jalon** | J1 (studio, jeu, angle A) puis J3 Go/No-Go le mer. 23/12 |
+| **Date de mise à jour** | 23/12/2026 (session 4, fin du Sprint 0) |
+| **Sprint en cours** | Sprint 0 — Conception (18/12 → 23/12), terminé ; Sprint 1 — Frameworks à partir du jeu. 24/12 |
+| **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S0-01** (#1) : envoyer le message de validation (brouillon prêt, session 3) ; archiver la réponse dans decisions.md ; rendre le projet n°3 visible avant l'envoi.
-2. **S0-20** (#20) : valider les décisions Q-1 à Q-8 de la stratégie de tests (surtout Q-1 : tests d'intégration sans serveur web, et Q-5 : critères de sortie), puis fusionner la PR `docs/20-strategie-tests`.
-3. **S1-01** (à ne pas oublier) : ajouter le service `scheduler` à Docker Compose (`timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` chaque jour), voir [synchronisation.md](../architecture/synchronisation.md) § 6 ; fixer la version de l'image n8n après lecture des ruptures de la 2.0 ([ADR 007](../adr/007-plateforme-no-code.md)).
-4. Puis **S0-21** (#21) : dossier J3 / Go-No-Go (le jalon J3 tombe le 23/12 : à décider à la revue du Sprint 0, avec ce qui sera reporté).
+1. **S0-21** (#21) : valider la décision **Go avec réserve** et le renommage des identifiants `GAME-*`, puis fusionner la PR `docs/21-dossier-j3-go-no-go`.
+2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), archiver la réponse dans decisions.md **avant le 31/12**.
+3. **Planification du Sprint 1** (24/12) : passer les 16 tickets du Sprint 1 en « À faire ». Commencer par **S1-01** (Docker en une commande) : ajouter le service `scheduler` (`timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` chaque jour), voir [synchronisation.md](../architecture/synchronisation.md) § 6 ; fixer la version de l'image n8n après lecture des ruptures de la 2.0 ([ADR 007](../adr/007-plateforme-no-code.md)).
+4. Actions de la rétrospective : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
 
@@ -65,6 +65,12 @@
 - [strategie-tests.md](../qualite/strategie-tests.md) (S0-20) : **12 types de tests** (outil, automatisation, fréquence), traçabilité **US-01 à US-24** et **R01 à R20** (chaque risque a au moins un type ; R17, R18, R20 par le pilotage), identifiants `TYPE-MODULE-NN`, environnement (base `ludo_test`, horloge et hasard injectés), moments d'exécution, critères d'entrée et de sortie, objectifs chiffrés, **protocole d'anomalies** (3 gravités avec délai, cycle de vie, test qui échoue d'abord).
 - [cahier-de-tests.md](../qualite/cahier-de-tests.md) : gabarit unique (13 champs), fiche à copier, tableau de campagne, 3 exemples remplis (`RULE-T1-01`, `INT-X17-01`, `A11Y-GAME-01`). [suivi-anomalies.md](../qualite/suivi-anomalies.md) : registre vide et bilan par sprint.
 - Identifiants alignés sur le backlog : `GAME-RULE-` et `GAME-CONC-` renommés `RULE-` et `CONC-` dans S2-07 et S2-08 (backlog et issues #44, #45). CONTRIBUTING § 6 renvoie au protocole.
+
+- PR #103 fusionnée (#20 terminé) ; décisions Q-1 à Q-8 de la stratégie de tests **validées** le 23/12/2026.
+- [docs/conception/README.md](../conception/README.md) (S0-21) : **sommaire du dossier** A1 à A4 (document, ce qu'il établit, ticket), vue d'ensemble trois frameworks / un jeu (diagramme), **blocs réutilisables** (services nyx-php, modules nyx-js, briques nyx-sass, blocs internes au jeu, scénarios no code), **4 exemples d'ajout sans refonte** (carte, événement n8n, écran, thème) et limites assumées.
+- [revues/sprint-0.md](revues/sprint-0.md) : revue (20 tickets sur 21, démonstration par le trajet d'une action, campagne de vérification relancée : règle d'or 0 ligne, 0 lien cassé sur 349, 28 diagrammes Mermaid valides, OpenAPI valide, 110 contrastes sans échec), défauts de documents corrigés, **décision Go avec réserve** (S0-01 avant le 31/12), rétrospective et 3 actions.
+- Défauts trouvés par la revue : 13 identifiants `GAME-*` du backlog renommés selon la stratégie (backlog.json et issues #39 à #42, #49, #51 à #56, #58, #64) ; forme `INT-X1-01` unifiée ; montée en charge de la stratégie (§ 7) corrigée.
+- S0-01 (#1) déplacé dans le jalon et l'itération du Sprint 1. EXIGENCES : checklist des jalons J1, J2, J3 ajoutée et cochée. Journal de contribution (S52) et bilan des anomalies (Sprint 0) remplis.
 
 **Blocage** : inchangé (projet n°3 privé, message S0-01 à envoyer).
 

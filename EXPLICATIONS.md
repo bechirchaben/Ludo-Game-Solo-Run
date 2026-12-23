@@ -27,6 +27,7 @@
 | 22/12/2026 | 4 (suite) — Inventaire des composants (S0-18) | Ajout de §3.11 « L'inventaire des composants » ; §4.6 : 14 composants nyx ; §9 : questions 22 et 23 |
 | 23/12/2026 | 4 (suite) — Maquettes basse fidélité (S0-19) | §3.11 : décisions validées ; ajout de §3.12 « Les maquettes basse fidélité » ; §9 : questions 24 et 25 |
 | 23/12/2026 | 4 (suite) — Stratégie de tests (S0-20) | §3.12 : décisions validées ; ajout de §3.13 « La stratégie de tests » ; §9 : questions 26 et 27 |
+| 23/12/2026 | 4 (suite) — Dossier J3 et Go / No-Go (S0-21) | §3.13 : décisions validées ; ajout de §3.14 « Le dossier J3, les blocs réutilisables et le Go / No-Go » ; §9 : questions 28 et 29 |
 
 ## Sommaire
 
@@ -587,7 +588,42 @@ Le cycle : issue « Anomalie » → reproduire → **écrire d'abord le test qui
 
 **Un alignement fait au passage.** Le backlog nommait certains cas `GAME-RULE-01` et `GAME-CONC-01`, l'ADR 008 donnait `RULE-T5-02` et `PHP-ROUTER-01`. La stratégie garde les modules abrégés du backlog (`PHP-ROUT`, déjà dans les issues du Sprint 1) et le préfixe `RULE-` de l'ADR. Les tickets S2-07 et S2-08 ont été corrigés.
 
-**Choix déduits, à faire valider** : les décisions Q-1 à Q-8 du § 12 du document (tests d'intégration dans le processus, concurrence par `curl`, format des identifiants, gravités et délais, critères de sortie, NVDA + Firefox, risques de projet vérifiés par le pilotage, objectifs au-dessus du minimum).
+**Choix déduits, validés le 23/12/2026** : les décisions Q-1 à Q-8 du § 12 du document (tests d'intégration dans le processus, concurrence par `curl`, format des identifiants, gravités et délais, critères de sortie, NVDA + Firefox, risques de projet vérifiés par le pilotage, objectifs au-dessus du minimum).
+
+### 3.14 Le dossier J3, les blocs réutilisables et le Go / No-Go
+
+> Documents : [docs/conception/README.md](docs/conception/README.md) (sommaire du dossier, blocs réutilisables, ajout sans refonte) et [docs/pilotage/revues/sprint-0.md](docs/pilotage/revues/sprint-0.md) (revue, rétrospective, décision).
+
+**Pourquoi un sommaire.** En 20 tickets, le Sprint 0 a produit une vingtaine de documents. Le jury lira un **dossier** (A1 à A4), pas une arborescence. Le README de `docs/conception/` donne l'ordre de lecture, dit ce que chaque document établit et à quel ticket il correspond. C'est aussi le plan du futur PDF (S4-11) : il suffira de suivre ce sommaire.
+
+**Ce que veut dire « réutilisable ».** Un bloc l'est s'il sert à **plusieurs endroits du jeu** (le module de règles sert au serveur, à l'aperçu des coups, au rejeu et à l'action automatique) ou s'il servirait **tel quel à une autre application** (le routeur de nyx-php, le `Poller` de nyx-js, le mixin `focus-ring`). La preuve de la seconde propriété n'est pas un discours : c'est la mini-application `apps/todo-demo` (S2-11), qui utilise les frameworks sans une ligne du jeu. Et la règle d'or, vérifiée par un `grep`, garantit que rien du jeu ne se glisse dans les frameworks.
+
+**« Ajout sans refonte », montré par des exemples.** La compétence A2.1.C3 demande de montrer qu'une fonctionnalité s'ajoute sans tout casser. Le dossier prend quatre ajouts plausibles et dit, pour chacun, **ce qui change et ce qui ne change pas** :
+
+| Ajout | Ce qui change | Pourquoi le reste tient |
+|---|---|---|
+| Une carte | Une ligne en base, une valeur d'énumération, un effet dans les règles, des cas de test | Le composant `Hand` lit le **type de cible** dans les données, pas le nom de la carte |
+| Un événement vers n8n | Un écouteur de plus | Patron *Observer* : le code métier ne sait pas qui l'écoute ; signature, journal et tentatives existent déjà |
+| Un écran | Une route, une opération, un composant | Il assemble des composants génériques déjà accessibles |
+| Un thème | Une map de 24 rôles | Les composants n'utilisent que des rôles, jamais une couleur en dur |
+
+Le dossier dit aussi ce qui **demanderait** une refonte : 6 joueurs (le plateau a 4 bras), WebSocket (un serveur de connexions persistantes), des tours simultanés (angle B). Reconnaître une limite montre qu'on comprend son architecture.
+
+**La revue du Sprint 0.** Elle suit le format prévu par SPRINTS.md : objectif et résultat, tickets, démonstration, campagne, anomalies, rétrospective. Deux particularités :
+- **La démonstration** : il n'y a pas encore de logiciel. On montre donc le **trajet d'une action** à travers les documents (règle → état → API → transaction → rendu → écran → test). C'est aussi un bon exercice pour l'oral.
+- **La campagne de vérification** : sans code, on teste la **cohérence du dossier** avec les contrôles qui iront dans la CI. Ils ont tous été relancés : règle d'or (0 ligne), liens et ancres (0 cassé), 28 diagrammes Mermaid valides, contrat OpenAPI valide, 110 contrastes sans échec.
+
+**Un défaut trouvé par la revue.** Le backlog gardait 13 identifiants de cas en `GAME-*` (`GAME-CARD-01`…), et la stratégie écrivait `INT-X01` quand le cahier écrivait `INT-X17-01`. Tout a été aligné sur la stratégie : `RULE-CARD-01`, `INT-X1-01`, etc., dans `backlog.json` et les 13 issues. C'est exactement le rôle d'une revue : trouver ce qui a dérivé entre des documents écrits à des jours différents. L'action A3 de la rétrospective propose d'empêcher la rechute par un contrôle automatique dans la CI.
+
+**Go / No-Go.** Le jalon J3 décide si l'on passe au code. Tous les critères sont remplis **sauf un** : la réponse de l'équipe pédagogique sur le solo, le calendrier et le choix du jeu (S0-01, risque R18). Le raisonnement :
+- le Sprint 1 ne construit que les **frameworks**, qui ne connaissent pas le jeu ; une réponse négative sur le jeu n'annulerait donc aucun de ses tickets ;
+- le code du jeu commence au Sprint 2 (31/12) : c'est là que la réponse devient nécessaire.
+
+D'où la décision : **Go, avec une réserve** (réponse archivée avant le 31/12, sinon relance et Sprint 2 commencé par les tickets indépendants des règles ; en cas de refus, plan B de R18). Une réserve datée vaut mieux qu'un faux « tout est vert » : le jury voit que le risque est suivi.
+
+**La rétrospective.** Trois actions concrètes, chacune avec une échéance et une vérification : envoyer S0-01 (A1), noter le temps passé pour mesurer la vélocité (A2), contrôler les identifiants de cas dans la CI (A3). Une action sans vérification n'est qu'un vœu.
+
+**Choix déduits, à faire valider** : la décision **Go avec réserve** et ses conditions ; le renommage des identifiants `GAME-*` (même logique que Q-3) ; le report de S0-01 au Sprint 1 (déjà fait dans le tableau).
 
 ---
 
@@ -1089,3 +1125,5 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 25. Pourquoi des maquettes générées par un script ? (Elles sont reproductibles d'une commande, Git montre chaque changement, et elles partagent un gabarit sans copier-coller. Le plateau est tracé à partir de la numérotation réelle des 52 cases des règles. Pour la haute fidélité, un outil graphique reste possible.)
 26. Comment savez-vous que vos tests couvrent ce qui compte ? (On ne mesure pas les lignes exécutées mais les exigences : deux tableaux relient chaque user story et chaque risque à des cas de test. Les 20 risques ont au moins un type de test ; les risques élevés ont un test automatisé ou une vérification à chaque sprint. À la fin, chaque ligne doit avoir un cas réussi.)
 27. Que faites-vous quand vous trouvez un bug ? (Une issue « Anomalie » avec une gravité. On le reproduit, puis on écrit d'abord un test qui échoue, on corrige sur une branche fix/, on rejoue toute la suite et on note « Vérifiée » dans le registre. Une anomalie bloquante passe avant toute autre tâche ; un sprint ne se termine pas avec une bloquante ouverte.)
+28. Montrez-moi qu'on peut ajouter une fonctionnalité sans refonte. (Prenons une nouvelle carte : une ligne en base, une valeur d'énumération dans le contrat, qui est un ajout compatible, l'effet dans le module de règles, et des cas dans le fichier partagé, exécutés en PHP et en JS. La route, le composant `Hand` et le rejeu ne changent pas, parce que l'interface lit le type de cible dans les données. Même logique pour un webhook : un écouteur de plus, grâce au patron Observer.)
+29. Pourquoi avoir dit « Go » alors que la validation de l'équipe pédagogique n'était pas arrivée ? (Parce que le Sprint 1 ne construit que les frameworks, qui ne connaissent pas le jeu : un refus du jeu n'en annulerait aucun ticket. La réserve est datée, avant le Sprint 2 où commence le code du jeu, avec une solution de repli. Le risque est donc suivi, pas ignoré.)

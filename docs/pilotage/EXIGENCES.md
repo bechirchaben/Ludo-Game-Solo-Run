@@ -18,7 +18,7 @@
 | A2 SASS : architecture, nommage, tokens | docs/architecture/nyx-sass.md | S0-14 | ☑ |
 | A2 Synchronisation (protocole, fréquence, versions, perte de connexion) | docs/architecture/synchronisation.md | S0-15 | ☑ |
 | A2 ≥ 5 ADR (vDOM, synchro, auth, DI, SASS, no code) | docs/adr/ | S0-16 | ☑ |
-| A2 Blocs réutilisables + ajout sans refonte | docs/conception/README.md | S0-21 | ☐ |
+| A2 Blocs réutilisables + ajout sans refonte | [docs/conception/README.md](../conception/README.md) § 3 et § 4 | S0-21 | ☑ |
 | A2 Arborescence framework / jeu | README.md | — | ☑ |
 | A3 MCD + MLD 3FN ≥ 8 tables | docs/donnees/modele-de-donnees.md | S0-08 | ☑ |
 | A3 Dictionnaire des données | docs/donnees/dictionnaire.md | S0-08 | ☑ |
@@ -29,6 +29,14 @@
 | A4 Charte (logo, palette, typo, icônes) + ajustements a11y | docs/maquettes/charte.md | S0-17 | ☑ |
 | A4 Inventaire ≥ 12 composants | docs/maquettes/composants.md | S0-18 | ☑ |
 | A4 Accessibilité dès la conception | maquettes annotées (ordre de tabulation sur les 16, lien d'évitement, gestion du focus) | S0-19 | ☑ |
+
+## Jalons du Sprint 0
+
+| Jalon | Contenu | Livrables | ✓ |
+|---|---|---|---|
+| J1 (19/12) | Studio, jeu, angle | Fiche studio et jeu, règles v1, angle A déclaré | ☑ |
+| J2 (21/12) | Spécifications, données, API | Parcours, machines à états, user stories, risques, MCD/MLD, dictionnaire, RGPD, concurrence, OpenAPI | ☑ |
+| J3 (23/12) | Dossier de conception, Go / No-Go | [Sommaire du dossier](../conception/README.md), architecture, ADR, charte, composants, maquettes BF, stratégie de tests, [revue et décision](revues/sprint-0.md) | ☑ (Go avec réserve : S0-01 en attente) |
 
 ## Partie B — Développement
 
@@ -116,7 +124,7 @@
 
 | Exigence | Preuve | ✓ |
 |---|---|---|
-| Méthode agile, backlog, revues, rétros dans un outil | GitHub Projects + docs/pilotage/revues | ☐ |
+| Méthode agile, backlog, revues, rétros dans un outil | GitHub Projects + docs/pilotage/revues ([Sprint 0](revues/sprint-0.md)) | ☐ (revue S0 faite, à tenir à chaque sprint) |
 | Journal de contribution hebdomadaire | docs/pilotage/journal-contribution.md | ☐ |
 | Note de positionnement (3-5 p) | dossier | ☐ |
 | Aucun secret, .env.example | .gitignore, .env.example | ☑ |

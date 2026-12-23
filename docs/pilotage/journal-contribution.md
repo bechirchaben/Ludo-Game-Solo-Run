@@ -5,7 +5,7 @@
 | Semaine | Tâches réalisées | Décisions prises | Temps passé |
 |---|---|---|---|
 | S51 (14/12 → 20/12) | 18/12 : analyse du sujet et des règles ; création du dépôt solo, du tableau de pilotage, du backlog (84 tickets) et de la roadmap | Travail en solo ; sprints d'une semaine ; stack (PostgreSQL, interrogation courte, n8n, API Claude) proposée | |
-| S52 (21/12 → 27/12) | | | |
+| S52 (21/12 → 27/12) | 21/12 → 23/12 : Sprint 0 terminé (S0-02 à S0-21, PR #85 à #103 et celle de S0-21) : règles v1, fiche studio, parcours, machines à états, user stories, risques, données, RGPD, concurrence, OpenAPI, architecture des 3 frameworks, synchronisation, 8 ADR, charte, composants, maquettes BF, stratégie de tests, dossier J3 ; revue et rétrospective du Sprint 0 | Angle A figé ; Go pour le Sprint 1 avec réserve (S0-01) ; voir [decisions.md](decisions.md) | Non mesuré (action A2 de la rétrospective) |
 | S53 (28/12 → 03/01) | | | |
 | S01 (04/01 → 10/01) | | | |
 | S02 (11/01 → 17/01) | | | |

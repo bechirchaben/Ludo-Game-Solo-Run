@@ -26,6 +26,7 @@
 | 22/12/2026 | 4 (suite) — Charte graphique (S0-17) | Ajout de §3.10 « La charte graphique » ; §5.18 complété (sièges, nuit, mobile) ; §9 : questions 20 et 21 |
 | 22/12/2026 | 4 (suite) — Inventaire des composants (S0-18) | Ajout de §3.11 « L'inventaire des composants » ; §4.6 : 14 composants nyx ; §9 : questions 22 et 23 |
 | 23/12/2026 | 4 (suite) — Maquettes basse fidélité (S0-19) | §3.11 : décisions validées ; ajout de §3.12 « Les maquettes basse fidélité » ; §9 : questions 24 et 25 |
+| 23/12/2026 | 4 (suite) — Stratégie de tests (S0-20) | §3.12 : décisions validées ; ajout de §3.13 « La stratégie de tests » ; §9 : questions 26 et 27 |
 
 ## Sommaire
 
@@ -542,7 +543,51 @@ Sur mobile, des onglets séparent « Partie », « Discussion » et « Journal �
 
 **Ce que les maquettes ont corrigé.** La matrice de l'inventaire prévoyait la liste des joueurs (L5) sur l'écran de fin. Le classement final contient déjà ces informations, donc la case a été vidée. En dessinant le salon, j'ai d'abord oublié les invitations à une revanche. Le contrat d'API les prévoit pourtant (`GET /api/me/invitations`) : elles ont été ajoutées au salon et à l'écran de fin.
 
-**Choix déduits, à faire valider** : les décisions M1 à M8 du § 5 du document (16 maquettes au lieu de 12, lien d'évitement, en-tête réduit en partie, disposition de la partie, même ordre du HTML, script plutôt que Figma, niveaux de gris, annonces groupées dans le salon).
+**Choix déduits, validés le 23/12/2026** : les décisions M1 à M8 du § 5 du document (16 maquettes au lieu de 12, lien d'évitement, en-tête réduit en partie, disposition de la partie, même ordre du HTML, script plutôt que Figma, niveaux de gris, annonces groupées dans le salon).
+
+### 3.13 La stratégie de tests
+
+> Documents : [docs/qualite/strategie-tests.md](docs/qualite/strategie-tests.md), [docs/qualite/cahier-de-tests.md](docs/qualite/cahier-de-tests.md) et [docs/qualite/suivi-anomalies.md](docs/qualite/suivi-anomalies.md) (ticket S0-20).
+
+**À quoi sert une stratégie de tests ?** Elle répond, avant d'écrire une ligne de code, à quatre questions : **quoi** tester, **comment** (avec quel outil, à la main ou automatiquement), **quand** et **à quel moment on s'arrête**. Sans elle, on teste ce qui est facile, pas ce qui est risqué.
+
+**La pyramide des tests.** Beaucoup de petits tests rapides à la base, peu de tests longs au sommet :
+- **en bas**, les contrôles statiques (PHPStan, recherche de mots interdits, contrastes) et les tests **unitaires** PHP et JS : des milliers de vérifications en quelques secondes, à chaque PR ;
+- **au milieu**, les **cas de règles** (passés en PHP **et** en JS sur le même fichier, pour que l'aperçu du client ne diverge jamais du serveur) et les tests d'**intégration** (une requête traverse toute la pile jusqu'à PostgreSQL) ;
+- **en haut**, les tests **manuels** : accessibilité réelle (clavier, NVDA), parcours de **recette** complets, scénarios **n8n**. Ils coûtent cher, donc on les passe à la fin de chaque sprint, pas à chaque commit.
+
+**Les 12 types et leur préfixe.** `STAT-` (statique), `PHP-`, `JS-`, `RULE-`, `INT-` (intégration), `SYNC-`, `CONC-` (concurrence), `SEC-`, `A11Y-`, `PERF-`, `REC-` (recette) et `REC-NC-` (recette no code). Un identifiant complet ressemble à `PHP-ROUT-01` : type, module, numéro. On ne réutilise **jamais** un numéro, pour qu'un lien vers un cas reste juste.
+
+**La traçabilité, l'idée la plus importante.** Deux tableaux relient tout :
+- chaque **user story** (US-01 à US-24) → les types de tests et les cas qui la prouvent ;
+- chaque **risque** (R01 à R20) → au moins un type de test. C'est la vérification du ticket.
+
+On ne mesure pas la **couverture de code** (le pourcentage de lignes exécutées, ADR 008) : on mesure la **couverture des exigences**. À la fin, chaque ligne de ces deux tableaux doit avoir au moins un cas réussi. C'est plus parlant pour un jury : « cette exigence est prouvée par ces cas ».
+
+**Trois techniques à savoir expliquer.**
+
+| Technique | Ce que c'est | Pourquoi |
+|---|---|---|
+| **Test dans le processus** | Le test fabrique une requête et appelle directement `Kernel::handle()`, sans serveur web | Toute la pile est testée (middlewares, contrôleur, base), mais vite et sans réseau |
+| **Transaction annulée** | Chaque test tourne dans une transaction annulée à la fin (`ROLLBACK`) | La base `ludo_test` revient propre : les tests ne se gênent pas entre eux |
+| **Temps et hasard injectés** | Le test fournit l'horloge (`FrozenClock`) et la suite des dés | Un test donne toujours le même résultat. Un test qui échoue « parfois » ne prouve rien |
+
+Exception : les tests de **concurrence** passent par de vraies requêtes HTTP lancées en parallèle (`curl`), car deux transactions réellement simultanées ne se simulent pas dans un seul processus PHP.
+
+**Le gabarit unique.** Tous les cas, automatisés ou manuels, ont les mêmes champs : identifiant, objectif, exigence, préconditions, étapes, données, résultat attendu, résultat obtenu, statut, date, testeur. Pour un cas automatisé, le code du test fait foi et la fiche reste courte. Le gabarit donne trois exemples : une règle (`RULE-T1-01`), une requête rejouée (`INT-X17-01`) et un tour complet au clavier (`A11Y-GAME-01`).
+
+**Le protocole d'anomalies.** Une anomalie, c'est un résultat obtenu différent du résultat attendu (une fonction pas encore faite n'en est pas une). Trois gravités, chacune avec un délai :
+- **bloquante** (on ne peut plus jouer, faille, perte de données, inaccessible au clavier) : corrigée **avant tout le reste** ;
+- **majeure** (fonction dégradée avec contournement) : dans le sprint ;
+- **mineure** (confort) : au backlog.
+
+Le cycle : issue « Anomalie » → reproduire → **écrire d'abord le test qui échoue** → corriger sur une branche `fix/` → rejouer la suite → statut « Vérifiée » dans le registre. Le test écrit avant la correction empêche l'anomalie de revenir sans qu'on le voie.
+
+**Quand s'arrête-t-on ?** Une PR ne fusionne qu'avec la CI verte. Un sprint se termine avec **0 anomalie bloquante** ouverte. La version livrée n'a **ni bloquante ni majeure** ouverte.
+
+**Un alignement fait au passage.** Le backlog nommait certains cas `GAME-RULE-01` et `GAME-CONC-01`, l'ADR 008 donnait `RULE-T5-02` et `PHP-ROUTER-01`. La stratégie garde les modules abrégés du backlog (`PHP-ROUT`, déjà dans les issues du Sprint 1) et le préfixe `RULE-` de l'ADR. Les tickets S2-07 et S2-08 ont été corrigés.
+
+**Choix déduits, à faire valider** : les décisions Q-1 à Q-8 du § 12 du document (tests d'intégration dans le processus, concurrence par `curl`, format des identifiants, gravités et délais, critères de sortie, NVDA + Firefox, risques de projet vérifiés par le pilotage, objectifs au-dessus du minimum).
 
 ---
 
@@ -1042,3 +1087,5 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 23. Comment un joueur au clavier joue-t-il une carte qui vise un adversaire ? (Tab jusqu'à la carte, Entrée : le choix de la cible s'ouvre et reçoit le focus. Il énumère les cibles possibles en toutes lettres, comme « Mage bleu (B), case 30 », et le plateau les met en évidence en même temps. Flèches pour choisir, puis le bouton de validation résume l'action. Échap annule et rend le focus à la carte.)
 24. Comment avez-vous pensé l'accessibilité dès les maquettes ? (Chaque maquette porte l'ordre de tabulation numéroté et le code du composant utilisé. Toutes les pages ont un lien d'évitement ; en partie, il mène directement aux actions du tour. Mobile et ordinateur gardent le même ordre dans le HTML, donc l'ordre visuel et l'ordre du clavier coïncident sur les deux. Les états conditionnels, comme une erreur ou une fenêtre de confirmation, sont dessinés avec la place du focus.)
 25. Pourquoi des maquettes générées par un script ? (Elles sont reproductibles d'une commande, Git montre chaque changement, et elles partagent un gabarit sans copier-coller. Le plateau est tracé à partir de la numérotation réelle des 52 cases des règles. Pour la haute fidélité, un outil graphique reste possible.)
+26. Comment savez-vous que vos tests couvrent ce qui compte ? (On ne mesure pas les lignes exécutées mais les exigences : deux tableaux relient chaque user story et chaque risque à des cas de test. Les 20 risques ont au moins un type de test ; les risques élevés ont un test automatisé ou une vérification à chaque sprint. À la fin, chaque ligne doit avoir un cas réussi.)
+27. Que faites-vous quand vous trouvez un bug ? (Une issue « Anomalie » avec une gravité. On le reproduit, puis on écrit d'abord un test qui échoue, on corrige sur une branche fix/, on rejoue toute la suite et on note « Vérifiée » dans le registre. Une anomalie bloquante passe avant toute autre tâche ; un sprint ne se termine pas avec une bloquante ouverte.)

@@ -93,12 +93,12 @@
 
 | Exigence | Preuve | Ticket(s) | ✓ |
 |---|---|---|---|
-| Q1 Stratégie de tests par types, reliée aux cas d'usage et risques | docs/qualite/strategie-tests.md | S0-20 | ☐ |
-| Q1 Cahiers au format unique | docs/qualite/cahiers/ | S4-01 | ☐ |
+| Q1 Stratégie de tests par types, reliée aux cas d'usage et risques | [docs/qualite/strategie-tests.md](../qualite/strategie-tests.md) | S0-20 | ☑ |
+| Q1 Cahiers au format unique | docs/qualite/cahiers/ (gabarit : [cahier-de-tests.md](../qualite/cahier-de-tests.md)) | S4-01 | ☐ (gabarit fait en S0-20) |
 | Q1 15 cas PHP + 15 cas JS + 15 cas de règles | idem | S4-01 | ☐ |
 | Q1 ≥ 5 scénarios de recette (≥ 2 no code) | docs/qualite/recette.md | S4-02 | ☐ |
 | Q1 Campagne à chaque fin de sprint | revues de sprint | S1-16, S2-13, S3-16 | ☐ |
-| Q1 Protocole d'anomalies + suivi | CONTRIBUTING.md § 6 | S4-02 | ☐ |
+| Q1 Protocole d'anomalies + suivi | CONTRIBUTING.md § 6, [stratégie § 10](../qualite/strategie-tests.md#10-protocole-danomalies), [suivi-anomalies.md](../qualite/suivi-anomalies.md) | S4-02 | ☐ (protocole décrit en S0-20 ; suivi à tenir) |
 | Q1 Sécurité (préparées, échappement, rate limit, droits) | audit | S4-03 | ☐ |
 | Q1 Lancement en une commande | docker-compose.yml | S1-01 | ☐ |
 | Q2 Dépôt unique en dossiers distincts | arborescence | — | ☑ |

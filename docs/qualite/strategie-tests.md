@@ -1,0 +1,224 @@
+# Stratégie de tests
+
+> Ticket **S0-20** (#20), exigence **Q1** du sujet (stratégie par types, reliée aux cas d'usage et aux risques ; format unique ; protocole d'anomalies).
+> Entrées :
+> - [ADR 008](../adr/008-outillage-de-tests.md) : outillage sans bibliothèque ;
+> - [risques.md](../conception/risques.md) : 20 risques et leur test de vérification ;
+> - [user-stories.md](../conception/user-stories.md) : 24 user stories et leurs critères ;
+> - les cas déjà rédigés : [règles § 11](../conception/regles-du-jeu.md) (T1 à T7), [machines à états](../conception/machines-a-etats.md) (X1 à X18), [synchronisation](../architecture/synchronisation.md) (SYNC-01 à SYNC-12).
+>
+> Sorties :
+> - le gabarit unique [cahier-de-tests.md](cahier-de-tests.md) ;
+> - le registre [suivi-anomalies.md](suivi-anomalies.md) ;
+> - les cahiers remplis dans `docs/qualite/cahiers/` (S4-01).
+
+## 1. Objectifs
+
+1. **Prouver** que chaque exigence notée est tenue. Chaque cas de test renvoie à une user story, à un risque ou à une exigence du sujet ; on suit ainsi une exigence jusqu'à son test, et inversement.
+2. **Empêcher les régressions.** Tout ce qui peut s'automatiser l'est, et tourne à chaque PR dans la CI (S1-16).
+3. **Couvrir ce qui ne s'automatise pas** (accessibilité réelle, parcours complets, n8n) par des cahiers manuels au **même format**, passés à chaque fin de sprint et datés dans la revue.
+4. **Respecter les contraintes** du projet : aucune bibliothèque de test, le hasard et le temps injectés, aucune donnée personnelle réelle.
+
+## 2. Les types de tests
+
+Du plus rapide et nombreux au plus lent et rare :
+
+| Type | Préfixe | Ce qu'il vérifie | Outil | Automatisé ? | Quand |
+|---|---|---|---|---|---|
+| **Contrôles statiques** | `STAT-` | Typage PHP (PHPStan), règle d'or (`grep` du vocabulaire du jeu dans `frameworks/`), absence de `px`, de `var`, d'`innerHTML` avec des données, de secrets ; contrastes des tokens | PHPStan, `grep`, [contraste-tokens.mjs](../../scripts/contraste-tokens.mjs) | Oui | Chaque PR |
+| **Unitaires PHP** | `PHP-` | Classes de nyx-php (routeur, conteneur, validation, query builder…) et services du jeu, isolés par des doublures (`FrozenClock`, dépôts en mémoire) | Lanceur maison `bin/nyx test` | Oui | Chaque PR |
+| **Unitaires JS** | `JS-` | Modules **purs** de nyx-js (`h`, `diff`, `store`, routeur, `type_checker`, file de l'`Announcer`, `Poller` avec horloge injectée) et du jeu | `node --test` | Oui | Chaque PR |
+| **Règles du jeu** | `RULE-` | Le moteur de règles, **en PHP et en JS**, sur les mêmes cas : état de départ, action, résultat attendu (coups légaux, nouvel état ou code d'erreur) | `apps/ludo/shared/rule-cases.json`, lu par les deux suites | Oui | Chaque PR |
+| **Intégration API** | `INT-` | Une requête traverse toute la pile (middlewares, contrôleur, transaction, PostgreSQL) : codes HTTP, format d'erreur unique, machine à états, journal des refus, idempotence | `bin/nyx test`, requêtes passées au noyau en mémoire (§ 6), base de test réelle | Oui | Chaque PR |
+| **Synchronisation** | `SYNC-` | Versions, 304, `ETag`, droits sur `/state`, minuteur et action automatique | Comme l'intégration ; horloge figée | Oui | Chaque PR |
+| **Concurrence** | `CONC-` | Deux requêtes simultanées sur la même ressource : une seule appliquée, l'autre 409 | Script shell qui lance des `curl` en parallèle contre la pile Docker | Oui | Chaque PR (job séparé) |
+| **Sécurité** | `SEC-` | Injection SQL, XSS, contrôle d'accès, jetons, limitation du débit, fuite de données, signature HMAC | Cas automatisés (`INT-`, `JS-`) + audit Strix (S4-03) | En partie | Chaque PR ; audit au Sprint 4 |
+| **Accessibilité** | `A11Y-` | Clavier seul, ordre de tabulation (maquettes S0-19), focus, NVDA, zoom à 200 %, 320 px de large, `prefers-reduced-motion`, couleur jamais seule | Cahier manuel ; script de contrastes ; audit RGAA (S4-04) | En partie | Fin de chaque sprint à partir du Sprint 2 |
+| **Performance et sobriété** | `PERF-` | Plan des requêtes SQL (`EXPLAIN`), réseau ralenti (3G), 304 quand rien ne change, poids des pages | Outils du navigateur, `EXPLAIN ANALYZE` | Non | Sprint 3 (S3-15) et recette |
+| **Recette** | `REC-` | Parcours complets de bout en bout, sur Firefox et Chrome ; les 2 parcours avec n8n forment la famille `REC-NC-` | Cahier manuel | Non | Fin de chaque sprint (parcours disponibles), campagne complète au Sprint 4 (S4-02) |
+| **No code** | `REC-NC-` | Scénarios n8n : déclencheur, condition, action ; webhook falsifié ou rejoué refusé | Cahier manuel + cas `INT-` côté API | En partie | Sprint 3, puis recette |
+
+**Pourquoi cette répartition.** La logique (règles, framework) est testée en masse et en millisecondes. Ce qui dépend d'un humain (lecteur d'écran, ressenti d'un parcours) est testé moins souvent, mais toujours avec le même gabarit. Le DOM n'est pas testé automatiquement (ADR 008) : `patch`, `mount` et les écouteurs sont couverts par l'application de démonstration (S2-11) et par les cas `A11Y-` et `REC-`.
+
+## 3. Lien avec les user stories
+
+Chaque critère d'acceptation d'une user story (format « Étant donné… quand… alors… ») devient **au moins un cas**. Le tableau donne les types mobilisés et les familles de cas.
+
+| US | Titre court | Types | Cas principaux |
+|---|---|---|---|
+| US-01 | S'inscrire | INT, SEC, A11Y | `INT-AUTH` (pseudonyme pris, erreur sous le champ), `SEC-AUTH` (hash seul en base, jamais dans une réponse), `A11Y-FORM` |
+| US-02 | Se connecter, se déconnecter | INT, SEC | `INT-AUTH` (401 au message unique, jeton expiré, jeton révoqué) |
+| US-03 | Profil et statistiques | INT, A11Y | `INT-PROFILE` (agrégats), `A11Y-PROFILE` (choix de l'avatar au clavier) |
+| US-04 | Salon en direct | SYNC, JS, REC | `SYNC-` (`ETag`), `JS-LOBBY` (filtre local sans appel), `REC-01` |
+| US-05 | Créer une partie | INT | `INT-ROOM` (code de 6 caractères, refus si déjà en partie) |
+| US-06 | Rejoindre par code | INT, CONC, A11Y | `INT-ROOM` (404, 409), `CONC-01` (dernière place), `A11Y-ROOM` (focus sur le titre) |
+| US-07 | Salle d'attente | SYNC, A11Y | `SYNC-`, `A11Y-ROOM` (« Prêt » en texte et icône, annonces) |
+| US-08 | Lancer la partie | INT, A11Y | `INT-ROOM` (409 `NOT_ENOUGH_PLAYERS`, transfert d'hôte), `A11Y-ROOM` (bouton expliqué) |
+| US-09 | Carte ou capacité | RULE, INT | `RULE-` des cartes et capacités, `INT-X` (422 `CARD_ALREADY_PLAYED`, `INVALID_TARGET`, 409 `WRONG_PHASE`) |
+| US-10 | Lancer et voir les coups | RULE, JS, INT, A11Y | `RULE-T1` à `RULE-T7`, `JS-PREVIEW`, `INT-X`, `A11Y-GAME` |
+| US-11 | Déplacer souris ou clavier | A11Y, INT, SEC | `A11Y-GAME` (ordre de tabulation, focus conservé), `INT-X` (422 `ILLEGAL_MOVE` journalisé) |
+| US-12 | Suivre les coups des autres | SYNC, JS, A11Y | `SYNC-`, `JS-ANNOUNCER` (une annonce par seconde au plus), `JS-POLLER` (pause onglet masqué) |
+| US-13 | Joueur absent | SYNC, RULE | `SYNC-` (échéance dépassée), `RULE-AUTO` (action automatique, exclusion après 3 tours) |
+| US-14 | Abandonner | INT, A11Y | `INT-GAME` (classement dernier), `A11Y-GAME` (confirmation, focus sur « Continuer ») |
+| US-15 | Chat | INT, SEC | `INT-CHAT` (280 caractères, 429), `SEC-XSS` (message affiché en texte brut) |
+| US-16 | Signaler un message | INT, SEC | `INT-CHAT` (signalement compté une fois), `INT-HMAC` (webhook émis, signé et journalisé) |
+| US-17 | Classement et revanche | INT, A11Y, REC | `INT-GAME` (§ 9.3 sans égalité, invitations), `A11Y-END` (tableau), `REC-02` |
+| US-18 | Rejeu pas à pas | INT, RULE, A11Y | `INT-REPLAY` (état final reconstruit identique, sans tirage), `A11Y-REPLAY` (pause, annonces) |
+| US-19 | Modération sans tout lire | REC-NC, INT, SEC | `REC-NC-01` (signalé 3 fois → masqué), `INT-AI` (repli si l'IA ne répond pas en 5 s), `SEC-HMAC` |
+| US-20 | Récapitulatif hebdomadaire | REC-NC | `REC-NC-02` (déclenchement du lundi, route d'administration à clé) |
+| US-21 | Export et suppression | INT, SEC | `INT-GDPR` (export sans données d'autrui, anonymisation), `SEC-AUTHZ` |
+| US-22 | Tour Nocturne | RULE, A11Y | `RULE-NIGHT` (déclenchement, pièges tirés et enregistrés), `A11Y-GAME` (thème nuit, contraste) |
+| US-23 | Classement général | INT, PERF, A11Y | `INT-RANKING` (pagination, vue SQL), `PERF-SQL`, `A11Y-RANKING` (vrai tableau) |
+| US-24 | Passifs des personnages | RULE | `RULE-PASSIVE` (Trot, Armure Lourde, Protection Arcanique, Marche Ombragée) |
+
+## 4. Lien avec les risques
+
+Chaque risque de [risques.md](../conception/risques.md) a au moins un type de test. Les risques de criticité élevée (≥ 6) ont un test **automatisé** ou une vérification **à chaque sprint** (risques.md § 4).
+
+| Risque | Criticité | Types | Vérification |
+|---|---|---|---|
+| R01 Triche sur le dé ou l'état | 6 | INT, SEC | Une requête `roll` qui contient une valeur : valeur ignorée ; un état envoyé : 422 |
+| R02 Actions illégales | 9 | INT, RULE | Les 18 cas `INT-X01` à `INT-X18` ; chaque refus présent dans le journal |
+| R03 Actions simultanées | 6 | CONC, INT | `CONC-01` (dernière place), `CONC-02` (deux coups) : une seule requête appliquée, l'autre 409 |
+| R04 Double clic, requête rejouée | 6 | INT | Même clé d'idempotence deux fois : un coup en base, deux réponses identiques (`INT-X17`) |
+| R05 Joueur absent | 6 | SYNC, RULE | Échéance dépassée sans requête : action automatique ; 3 tours automatiques : exclusion |
+| R06 Divergence aperçu / serveur | 4 | RULE | Le fichier de cas partagé passe à l'identique en PHP et en JS |
+| R07 Rejeu infidèle | 6 | INT | État final reconstruit = état final enregistré, sans aucun tirage |
+| R08 Fuite de la main adverse | 6 | INT, SEC | État lu par A : aucune carte de B ; aucune réponse avec `password`, `token` ou l'e-mail d'autrui |
+| R09 XSS | 9 | JS, SEC, REC | `JS-H` : une chaîne `<img onerror>` devient un nœud texte ; recette : chat et pseudonyme affichés en texte brut ; en-tête CSP présent |
+| R10 Injection SQL | 6 | INT, STAT | Code `' OR 1=1 --` : 404 normal ; `grep` : aucune requête par concaténation |
+| R11 Vol de session, force brute | 6 | INT, SEC | Jeton expiré ou révoqué : 401 ; 10 échecs rapides : 429 |
+| R12 Webhook falsifié ou rejoué | 3 | INT, REC-NC | L'API signe chaque webhook sortant (`INT-HMAC` : signature recalculée identique, horodatage présent) ; signature modifiée ou horodatage de plus de 5 min : refusé par n8n (`REC-NC-01`, scénario arrêté) ; clé d'administration sur une route de jeu : 403 (`INT-ADMIN`) |
+| R13 Fuite d'un secret | 3 | STAT, SEC | Recherche de clés dans le dépôt et dans le JS servi ; audit Strix |
+| R14 IA indisponible ou lente | 4 | INT, REC | IA simulée injoignable : message mis en file humaine ; coût mesuré |
+| R15 Réseau instable | 4 | JS, REC | `JS-POLLER` (temporisation croissante) ; réseau coupé 10 s : bandeau, puis reprise sans rechargement |
+| R16 Interface inaccessible | 6 | A11Y | Partie complète au clavier seul et avec NVDA à chaque fin de sprint ; audit RGAA (S4-04) |
+| R17 Retard en solo | 9 | Pilotage | Campagne datée à chaque revue : tous les cas *Must* du sprint passés, sinon coupe notée |
+| R18 Solo ou jeu refusés | 6 | Pilotage | Réponse de l'équipe pédagogique archivée avant le Go/No-Go |
+| R19 Environnement non reproductible | 6 | REC, STAT | `REC-00` : clone neuf, `docker compose up -d --build`, partie jouable sans étape manuelle ; la CI fait de même |
+| R20 Ne pas savoir expliquer son code | 6 | Pilotage | Répétition : expliquer sans support le noyau de chaque framework (S4-09) |
+
+R17, R18 et R20 sont des risques **de projet** : ils ne se testent pas dans le logiciel. Leur « test » est une **vérification de pilotage**, datée dans la revue de sprint.
+
+## 5. Identifiants des cas
+
+Format : `TYPE-MODULE-NN` (ex. `PHP-ROUT-01`, `JS-VDOM-03`, `INT-AUTH-02`, `A11Y-GAME-04`). Le module est un mot court en anglais, abrégé s'il est long, comme dans les critères des tickets du backlog : `PHP-KER`, `PHP-ROUT`, `PHP-DI`, `PHP-MW`, `PHP-VAL`, `PHP-DAL`, `JS-VDOM`, `JS-COMP`, `JS-ROUT`, `JS-HTTP`, `JS-TYPE`. Les exemples de l'[ADR 008](../adr/008-outillage-de-tests.md) (`PHP-ROUTER-01`) étaient illustratifs : la forme abrégée du backlog fait foi, car elle figure déjà dans les issues du Sprint 1.
+
+| Cas déjà rédigés | Deviennent |
+|---|---|
+| T1 à T7 ([règles § 11](../conception/regles-du-jeu.md)) | `RULE-T1-01` à `RULE-T7-01` (les variantes d'un même exemple prennent `-02`, `-03`…) |
+| X1 à X18 ([machines à états § 6](../conception/machines-a-etats.md)) | `INT-X01` à `INT-X18` |
+| SYNC-01 à SYNC-12 ([synchronisation](../architecture/synchronisation.md)) | inchangés |
+| Tests de vérification des risques | repris dans le cas qui les couvre, avec le risque dans la colonne « Exigence » |
+
+Un identifiant n'est **jamais réutilisé** : un cas supprimé garde son numéro, marqué « Retiré ».
+
+## 6. Environnement et données de test
+
+| Élément | Règle |
+|---|---|
+| Base de données | Une base **dédiée** `ludo_test` dans le même conteneur PostgreSQL, recréée par les migrations au début de chaque exécution, et chaque test dans une **transaction annulée** à la fin (sauf les cas de concurrence) |
+| Intégration sans serveur web | Les tests `INT-` construisent un objet `Request` et appellent le noyau (`Kernel::handle()`) directement : toute la pile s'exécute (middlewares, contrôleur, base), sans Nginx ni réseau. Seuls les cas `CONC-` passent par HTTP, car il faut deux requêtes réellement simultanées |
+| Temps | `ClockInterface` : `FrozenClock` dans les tests (minuteur, expiration des jetons, salle inactive) |
+| Hasard | Générateur injecté : une suite de valeurs fixée par le test (dé, mélange, pièges nocturnes). Jamais de `random_int` réel dans un test |
+| Données | Jeux de données construits par le test, ou comptes de démonstration générés par `bin/nyx seed` (aucune donnée personnelle réelle) |
+| Navigateurs | Firefox et Chrome à jour ; **NVDA + Firefox** sous Windows comme couple de référence pour le lecteur d'écran ; mobile : vue 360 de large des outils de développement, et un vrai téléphone pour la recette finale |
+| Réseau | Profil « 3G lente » des outils du navigateur pour les cas `PERF-` et `REC-` |
+
+## 7. Quand les tests sont passés
+
+| Moment | Ce qui tourne | Preuve |
+|---|---|---|
+| Avant chaque commit (poste) | Tests du module modifié (`bin/nyx test`, `node --test`) | — |
+| Chaque PR (CI, S1-16) | `STAT-`, `PHP-`, `JS-`, `RULE-`, `INT-`, `SYNC-`, `CONC-` | Coche verte obligatoire avant fusion (`main` protégée) |
+| Fin de chaque sprint | Campagne : cahiers manuels (`A11Y-`, `REC-`, `REC-NC-`) des fonctions livrées, plus un rappel de la dernière CI verte | Tableau de campagne daté dans `docs/pilotage/revues/sprint-N.md` |
+| Sprint 4 | Campagne complète (S4-01, S4-02), audit de sécurité (S4-03), audit RGAA (S4-04) | `docs/qualite/cahiers/`, rapports d'audit |
+
+**Montée en charge par sprint.**
+
+| Sprint | Familles de cas ajoutées |
+|---|---|
+| 1 | `STAT-`, `PHP-` (nyx-php), `JS-` (nyx-js) |
+| 2 | `RULE-T*`, `INT-AUTH`, `INT-ROOM`, `INT-X*`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
+| 3 | `RULE-` des cartes, capacités, passifs et de la nuit, `INT-CHAT`, `INT-REPLAY`, `INT-AI`, `INT-GDPR`, `INT-HMAC`, `REC-NC-01` et `REC-NC-02`, `PERF-SQL` |
+| 4 | Campagne complète, audits, `REC-` restants |
+
+## 8. Critères d'entrée et de sortie
+
+| Niveau | Critère |
+|---|---|
+| **Fusion d'une PR** | CI verte ; un cas ajouté ou mis à jour pour chaque comportement nouveau ou corrigé |
+| **Fin de sprint** | Tous les cas des user stories *Must* du sprint exécutés ; **0 anomalie bloquante** ouverte ; les écarts notés dans la revue |
+| **Version livrée (19/01/2027)** | 0 anomalie bloquante ni majeure ouverte ; Q1 atteint (§ 9) ; audits de sécurité et RGAA faits, avec un plan pour ce qui reste |
+
+## 9. Objectifs chiffrés
+
+| Exigence | Minimum du sujet | Objectif |
+|---|---|---|
+| Cas PHP | 15 | 25 (nyx-php et API ensemble), pour garder de la marge si un cas est retiré |
+| Cas JS | 15 | 20 |
+| Cas de règles (PHP **et** JS) | 15 | 25 (T1 à T7, cartes, capacités, passifs, nuit, action automatique) |
+| Scénarios de recette | 5, dont 2 no code | 6 : `REC-00` à `REC-03`, plus `REC-NC-01` et `REC-NC-02` |
+| Campagnes | une par fin de sprint | Sprints 1 à 4 |
+
+Il n'y a pas de mesure de couverture de code (ADR 008). La couverture se mesure **par exigence** : les tableaux des § 3 et § 4 doivent avoir au moins un cas réussi par ligne à la fin du Sprint 4.
+
+## 10. Protocole d'anomalies
+
+Une anomalie est un écart entre le **résultat obtenu** et le **résultat attendu** d'un cas, ou un comportement qui contredit une user story ou les règles. Un manque (fonction pas encore faite) n'est pas une anomalie : c'est un ticket de backlog.
+
+### 10.1 Gravité
+
+| Gravité | Définition | Délai de traitement |
+|---|---|---|
+| **Bloquante** | On ne peut plus jouer ou finir une partie ; perte ou corruption de données ; faille de sécurité ; action impossible au clavier ou au lecteur d'écran sans contournement | Corrigée **avant toute autre tâche** |
+| **Majeure** | Une fonction *Must* est dégradée, mais un contournement existe ; résultat faux sans perte de données | Corrigée **dans le sprint en cours** |
+| **Mineure** | Gêne d'affichage ou de confort, sans effet sur le jeu ni sur l'accessibilité | Mise au backlog ; peut être coupée comme une *Could* |
+
+### 10.2 Cycle de vie
+
+```mermaid
+flowchart LR
+    A["Écart constaté"] --> B["Issue « Anomalie » : gravité, cas, étapes, attendu / obtenu, environnement"]
+    B --> C{"Reproductible ?"}
+    C -- non --> R["Refusée ou « À surveiller », motif noté"]
+    C -- oui --> D["Branche fix/n°-slug"]
+    D --> E["Test qui reproduit l'anomalie : il échoue"]
+    E --> F["Correction : le test passe"]
+    F --> G["Cas concerné rejoué + suite complète en CI"]
+    G --> H["PR qui ferme l'issue, fusionnée"]
+    H --> I["Statut « Vérifiée » dans suivi-anomalies.md"]
+```
+
+1. **Signaler** : issue créée avec le modèle « Anomalie » (gravité, cas de test concerné, étapes, attendu et obtenu, environnement). Le cas passe au statut « Échoué » dans le cahier, avec le numéro de l'issue.
+2. **Qualifier** : reproduire. Si l'écart ne se reproduit pas, l'anomalie est refusée ou mise « À surveiller », avec le motif.
+3. **Écrire d'abord le test qui échoue** : un cas automatisé reproduit l'anomalie avant toute correction. C'est ce qui empêche son retour.
+4. **Corriger** sur une branche `fix/<n°>-<slug>`, puis rejouer le cas et toute la suite en CI.
+5. **Fermer** : PR « Closes #n » fusionnée, statut « Vérifiée » et date dans [suivi-anomalies.md](suivi-anomalies.md), cas repassé à « Réussi » dans le cahier.
+6. **Rendre compte** : la revue de sprint compte les anomalies ouvertes, fermées et refusées par gravité.
+
+### 10.3 Statuts
+
+`Ouverte` → `En cours` → `Corrigée` (PR fusionnée) → `Vérifiée` (cas rejoué avec succès). Ou `Refusée` (pas une anomalie, ou non reproductible), avec le motif.
+
+## 11. Limites assumées
+
+- **Un seul testeur** (projet en solo), qui teste son propre code. Parades :
+  - les cas sont écrits **à partir des critères d'acceptation**, avant le code ;
+  - un agent de relecture (`test-engineer`) relit les cahiers ;
+  - les audits du Sprint 4 utilisent des outils indépendants (Strix, NVDA).
+- **Pas de navigateur piloté** : les parcours d'interface sont manuels, donc plus rares. Les modules purs portent l'essentiel de la logique côté client pour réduire ce qui n'est testable qu'à la main.
+- **Pas de couverture de code** mesurée (ADR 008) : remplacée par la traçabilité des § 3 et § 4.
+
+## 12. Décisions prises par cette stratégie (à valider)
+
+| N° | Décision | Pourquoi |
+|---|---|---|
+| Q-1 | Tests d'intégration **dans le processus** : une `Request` passée à `Kernel::handle()`, sur une base `ludo_test` recréée à chaque exécution, chaque test dans une transaction annulée | Toute la pile est testée sans serveur web, vite et de façon isolée, avec le lanceur maison |
+| Q-2 | Cas de **concurrence** (`CONC-`) par un script shell de `curl` en parallèle contre la pile Docker, dans un job CI séparé | Deux transactions réellement simultanées ne se simulent pas dans un seul processus PHP |
+| Q-3 | Identifiants `TYPE-MODULE-NN` avec les modules abrégés du backlog ; T1-T7 deviennent `RULE-T*`, X1-X18 deviennent `INT-X*`, SYNC-xx inchangés ; `GAME-RULE-` et `GAME-CONC-` des tickets S2-07 et S2-08 deviennent `RULE-` et `CONC-` ; un numéro n'est jamais réutilisé | Traçabilité stable de l'exigence au test, et lien avec les documents déjà écrits |
+| Q-4 | Trois niveaux de gravité avec un délai chacun ; une anomalie bloquante passe avant toute autre tâche | Règle simple, compatible avec la règle de coupe des sprints |
+| Q-5 | Sortie de sprint : 0 bloquante ouverte ; livraison : 0 bloquante et 0 majeure | Critère mesurable, noté dans chaque revue |
+| Q-6 | Couple de référence pour le lecteur d'écran : **NVDA + Firefox** sous Windows | Gratuit, le plus utilisé avec NVDA, et c'est l'outil de l'audit RGAA (S4-04) |
+| Q-7 | Risques de projet (R17, R18, R20) vérifiés par des contrôles **de pilotage** datés dans la revue, et non par des tests logiciels | Ils ne dépendent pas du code ; les appeler « tests » serait trompeur |
+| Q-8 | Objectifs au-dessus du minimum (25 PHP, 20 JS, 25 règles, 6 recettes) | Marge si un cas est retiré ou fusionné |

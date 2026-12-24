@@ -10,10 +10,19 @@ RUN apk add --no-cache libpq \
  && apk del .build-deps
 
 # Composer : autoload PSR-4 et PHPStan uniquement (aucune bibliothèque d'exécution).
+# Le conteneur tourne en root : on le dit à Composer pour qu'il ne s'en plaigne pas.
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+ENV COMPOSER_ALLOW_SUPERUSER=1
 
 # Réglages de production comme base, puis nos surcharges.
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY php.ini "$PHP_INI_DIR/conf.d/zz-ludo.ini"
 
 WORKDIR /var/www
+
+# Crée vendor/autoload.php au premier démarrage (S1-02), puis lance la commande.
+# Définir ENTRYPOINT efface le CMD de l'image de base : on le redonne.
+COPY entrypoint.sh /usr/local/bin/ludo-entrypoint
+RUN chmod +x /usr/local/bin/ludo-entrypoint
+ENTRYPOINT ["ludo-entrypoint"]
+CMD ["php-fpm"]

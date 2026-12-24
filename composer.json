@@ -1,0 +1,26 @@
+{
+    "name": "ludo/realm-of-shadows",
+    "description": "Ludo: Realm of Shadows — API PHP du jeu et framework nyx-php (autoload uniquement, aucune bibliothèque d'exécution).",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.2",
+        "ext-json": "*",
+        "ext-pdo": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Nyx\\": "frameworks/nyx-php/src/",
+            "Ludo\\": "apps/ludo/api/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Nyx\\Tests\\": "frameworks/nyx-php/tests/",
+            "Ludo\\Tests\\": "apps/ludo/api/tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

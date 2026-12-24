@@ -3,61 +3,58 @@
 declare(strict_types=1);
 
 /**
- * Point d'entrée PROVISOIRE de l'API (S1-01, #22).
+ * Point d'entrée unique de l'API : nginx y envoie toute adresse /api/* (Front Controller).
  *
- * Il prouve seulement que la chaîne nginx → PHP-FPM → PostgreSQL fonctionne, avec la
- * route GET /api/health du contrat (opération 31). Il sera remplacé par le noyau de
- * nyx-php au ticket S1-02, qui reprendra la même route et le même format de réponse.
+ * Ordre volontaire :
+ * 1. l'autochargeur ;
+ * 2. le filet d'erreurs, **avant** la configuration : même un .env cassé donne du JSON ;
+ * 3. la configuration (variables du processus, puis .env en secours) ;
+ * 4. le noyau : handle → send → terminate (tâches différées après la réponse).
+ *
+ * Le gestionnaire HealthHandler sera remplacé par le routeur (S1-03), puis par le pipeline
+ * de middlewares (S1-05), et le câblage à la main par le conteneur d'injection (S1-04).
  */
 
-/** Envoie une réponse JSON et termine la requête. */
-function sendJson(int $status, array $body, array $headers = []): never
-{
-    http_response_code($status);
+use Ludo\Health\HealthHandler;
+use Ludo\Health\PdoDatabaseProbe;
+use Nyx\Config\Config;
+use Nyx\Config\DotEnvLoader;
+use Nyx\Http\DeferredTaskQueue;
+use Nyx\Http\ErrorGuard;
+use Nyx\Http\JsonExceptionHandler;
+use Nyx\Http\Kernel;
+use Nyx\Http\Request;
+use Nyx\Support\StreamLogger;
+use Nyx\Support\SystemClock;
+
+$root = dirname(__DIR__, 4);
+
+$autoload = $root . '/vendor/autoload.php';
+if (!is_file($autoload)) {
+    // Sans autochargeur, aucune classe n'existe encore : réponse JSON écrite à la main.
+    error_log('vendor/autoload.php absent : lancer « composer install » à la racine du dépôt.');
+    http_response_code(503);
     header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
-    foreach ($headers as $name => $value) {
-        header($name . ': ' . $value);
-    }
-    echo json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    header('Retry-After: 5');
+    echo '{"error":{"code":"SERVICE_UNAVAILABLE","message":"Le service démarre. Réessayez dans quelques secondes."}}';
     exit;
 }
+require $autoload;
 
-/** Format d'erreur unique de l'API (contrat-api.md § 5). */
-function sendError(int $status, string $code, string $message, array $headers = []): never
-{
-    sendJson($status, ['error' => ['code' => $code, 'message' => $message]], $headers);
-}
+$logger = new StreamLogger(new SystemClock());
+(new ErrorGuard($logger))->register();
 
-$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+// Les variables réelles du processus (env_file de Docker) priment sur le fichier .env.
+$envFile = $root . '/.env';
+$config = Config::fromEnvironment(getenv() + (is_file($envFile) ? (new DotEnvLoader())->load($envFile) : []));
 
-if ($path !== '/api/health') {
-    sendError(404, 'ROUTE_NOT_FOUND', "Cette adresse n'existe pas.");
-}
-
-if ($method !== 'GET') {
-    sendError(405, 'METHOD_NOT_ALLOWED', "Cette méthode n'est pas prévue pour cette adresse.", ['Allow' => 'GET']);
-}
-
-$dsn = sprintf(
-    'pgsql:host=%s;port=%s;dbname=%s',
-    getenv('DB_HOST') ?: 'db',
-    getenv('DB_PORT') ?: '5432',
-    getenv('DB_NAME') ?: 'ludo',
+$kernel = new Kernel(
+    new HealthHandler(new PdoDatabaseProbe($config, $logger)),
+    new JsonExceptionHandler($logger, $config->bool('APP_DEBUG', false)),
+    new DeferredTaskQueue($logger),
 );
 
-try {
-    $pdo = new PDO($dsn, (string) getenv('DB_USER'), (string) getenv('DB_PASSWORD'), [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_TIMEOUT => 2,
-    ]);
-    // Requête constante, sans aucune donnée externe.
-    $pdo->query('SELECT 1');
-} catch (PDOException $exception) {
-    // Le détail (hôte, utilisateur…) va dans les journaux, jamais dans la réponse.
-    error_log('health: base injoignable : ' . $exception->getMessage());
-    sendError(503, 'SERVICE_UNAVAILABLE', 'Le service est momentanément indisponible.', ['Retry-After' => '5']);
-}
-
-sendJson(200, ['status' => 'ok', 'database' => 'ok']);
+$request = Request::fromGlobals();
+$response = $kernel->handle($request);
+$response->send();
+$kernel->terminate();

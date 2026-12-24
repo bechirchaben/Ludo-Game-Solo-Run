@@ -1,0 +1,5 @@
+// Point d'entrée des styles du jeu, compilé en assets/css/app.css par le service
+// « sass » de Docker Compose (docs/architecture/nyx-sass.md § 9).
+//
+// Vide pour l'instant (S1-01, #22) : nyx-sass (S1-14) et les styles du jeu (Sprint 2)
+// y seront branchés avec @use, jamais @import.

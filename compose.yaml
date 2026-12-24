@@ -1,0 +1,135 @@
+# Ludo: Realm of Shadows — environnement complet en une commande (S1-01, #22)
+#
+#   cp .env.example .env        (une seule fois, puis remplacer les « change-me »)
+#   docker compose up -d --build
+#
+# Explication détaillée : docs/architecture/docker.md
+name: ludo
+
+# Deux réseaux séparent les rôles. n8n n'est PAS sur le réseau « app » : il ne peut
+# donc ni joindre ni même résoudre le nom « db ». Il ne parle au jeu que par l'API
+# (règle du sujet : pas d'accès direct à la base pour le no code).
+networks:
+  app: {}          # nginx, php, scheduler, db
+  automation: {}   # nginx, php, scheduler, n8n (webhooks sortants, appels à l'API)
+
+volumes:
+  db_data: {}      # données PostgreSQL
+  n8n_data: {}     # données n8n (SQLite, identifiants chiffrés)
+
+services:
+
+  # ── Front statique + proxy /api ─────────────────────────────────────────────
+  nginx:
+    image: nginx:1.30-alpine
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:80"   # local uniquement, jamais sur le réseau
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./apps/ludo/web:/var/www/apps/ludo/web:ro
+      - ./frameworks/nyx-js/src:/var/www/frameworks/nyx-js/src:ro
+    depends_on:
+      php:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks: [app, automation]
+    restart: unless-stopped
+
+  # ── API PHP (nyx-php + apps/ludo/api) ───────────────────────────────────────
+  php:
+    build: ./docker/php
+    image: ludo-php:dev
+    env_file: .env
+    working_dir: /var/www/apps/ludo/api
+    volumes:
+      - .:/var/www
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # PHP-FPM écoute-t-il sur le port 9000 ? (aucun paquet en plus nécessaire)
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks: [app, automation]
+    restart: unless-stopped
+
+  # ── Commandes planifiées (ADR 002, synchronisation.md § 6) ──────────────────
+  # Même image que php : timers:tick toutes les 15 s, rooms:expire toutes les 5 min,
+  # purge une fois par jour.
+  scheduler:
+    build: ./docker/php
+    image: ludo-php:dev
+    env_file: .env
+    working_dir: /var/www/apps/ludo/api
+    command: ["sh", "/var/www/docker/php/scheduler.sh"]
+    volumes:
+      - .:/var/www
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [app, automation]
+    restart: unless-stopped
+
+  # ── Base de données ─────────────────────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:?Copier .env.example vers .env}
+      POSTGRES_USER: ${DB_USER:?Copier .env.example vers .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Copier .env.example vers .env}
+      DB_TEST_NAME: ${DB_TEST_NAME:-ludo_test}   # base des tests d'intégration
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./docker/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [app]               # aucun port publié : accès par `docker compose exec db psql`
+    restart: unless-stopped
+
+  # ── Automatisations no code (ADR 007) ───────────────────────────────────────
+  n8n:
+    image: n8nio/n8n:2.50.20      # ligne 2.x, maintenue jusqu'au 1er décembre 2027 au moins
+    ports:
+      - "127.0.0.1:${N8N_PORT:-5678}:5678"
+    # Seules les variables utiles à n8n : ni mot de passe de la base, ni clé d'IA.
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Copier .env.example vers .env}
+      EXECUTIONS_DATA_PRUNE: ${EXECUTIONS_DATA_PRUNE:-true}
+      EXECUTIONS_DATA_MAX_AGE: ${EXECUTIONS_DATA_MAX_AGE:-168}
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-Europe/Paris}
+      TZ: ${GENERIC_TIMEZONE:-Europe/Paris}
+      N8N_DIAGNOSTICS_ENABLED: "false"            # pas de télémétrie (RGPD)
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5678/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks: [automation]
+    restart: unless-stopped
+
+  # ── Compilation SASS (Dart Sass officiel) ───────────────────────────────────
+  # `docker compose up` compile une fois puis s'arrête (code 0).
+  # Développement : `docker compose run --rm sass watch`
+  sass:
+    build: ./docker/sass
+    image: ludo-sass:dev
+    working_dir: /work
+    volumes:
+      - .:/work
+    restart: "no"
+    network_mode: none            # la compilation n'a besoin d'aucun réseau

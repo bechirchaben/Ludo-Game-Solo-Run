@@ -6,20 +6,31 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 23/12/2026 (session 4, fin du Sprint 0) |
-| **Sprint en cours** | Sprint 0 — Conception (18/12 → 23/12), terminé ; Sprint 1 — Frameworks à partir du jeu. 24/12 |
+| **Date de mise à jour** | 24/12/2026 (session 5, début du Sprint 1) |
+| **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S0-21** (#21) : valider la décision **Go avec réserve** et le renommage des identifiants `GAME-*`, puis fusionner la PR `docs/21-dossier-j3-go-no-go`.
+1. **S1-01** (#22) : valider les choix Docker (n8n 2.50.20, deux réseaux, PHP 8.3 conservé, voir [decisions.md](decisions.md)), puis fusionner la PR `chore/22-docker-compose`. Premier lancement chez soi : `cp .env.example .env`, remplacer les `change-me`, `docker compose up -d --build`, `sh scripts/verifier-docker.sh`.
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), archiver la réponse dans decisions.md **avant le 31/12**.
-3. **Planification du Sprint 1** (24/12) : passer les 16 tickets du Sprint 1 en « À faire ». Commencer par **S1-01** (Docker en une commande) : ajouter le service `scheduler` (`timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` chaque jour), voir [synchronisation.md](../architecture/synchronisation.md) § 6 ; fixer la version de l'image n8n après lecture des ruptures de la 2.0 ([ADR 007](../adr/007-plateforme-no-code.md)).
+3. **S1-02** (#23) : noyau HTTP de nyx-php. Il remplace le point d'entrée provisoire `apps/ludo/api/public/index.php` en gardant `GET /api/health` et le format d'erreur ; fixer l'emplacement de `composer.json` (racine, autoload `Nyx\\` et `Ludo\\`). Points laissés par S1-01 : console dans `apps/ludo/api/bin/nyx` (S1-08) ; styles du DOM virtuel par `element.style` à cause de la CSP (S1-09) ; secret HMAC côté n8n sans `$env` (S2-12) ; `timers:tick` silencieux quand il n'a rien fait (S3-04).
 4. Actions de la rétrospective : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 5 — 24/12/2026 — Lancement du Sprint 1, Docker en une commande (S1-01)
+**Fait** :
+- PR #104 fusionnée (#21 terminé) ; **Go J3 avec réserve validé**, renommage `GAME-*` et report de S0-01 validés. 15 tickets du Sprint 1 passés en « À faire », #22 en cours.
+- [compose.yaml](../../compose.yaml) : 6 services (nginx 1.30, PHP-FPM 8.3 avec `pdo_pgsql` et Composer, planificateur, PostgreSQL 16 avec base `ludo_test`, n8n 2.50.20, Dart Sass 2.3.0), healthchecks et ordre de démarrage, deux réseaux (n8n isolé de la base), ports sur `127.0.0.1`, en-têtes de sécurité (CSP stricte), arrêt clair sans `.env`.
+- [docker/php/scheduler.sh](../../docker/php/scheduler.sh) : `timers:tick` 15 s, `rooms:expire` 5 min, `purge` quotidienne ; attend `bin/nyx` ; un message par changement d'état.
+- Pages d'amorce : `index.html`, `main.scss` vide, `index.php` provisoire avec la route `GET /api/health` du contrat (200, 404, 405, 503).
+- [scripts/verifier-docker.sh](../../scripts/verifier-docker.sh) : **25 contrôles, 0 échec** sur un clone neuf ; contre-épreuves (base arrêtée, `@import`, fausse console, mode `watch`) concluantes.
+- [docker.md](../architecture/docker.md) : services, choix, sécurité, planificateur, ruptures n8n 2.0 et 3.0 lues, commandes, points ouverts. README, CLAUDE.md, nyx-sass.md § 9, ADR 007, EXIGENCES (Q1 ☑) alignés.
+
+**Incident** : le premier test a pris le nom de projet `ludo-verif`, déjà utilisé par un autre projet Docker de la machine (`C:\Users\ASUS\Desktop\ludo-verif\framework-docker`). Ses conteneurs `db`, `php` et `nginx` ont été remplacés puis supprimés. Ses volumes (`ludo-verif_db_data`, `ludo-verif_vendor`), ses réseaux et son conteneur `init` sont intacts. Pour le relancer : `docker compose up -d` dans son dossier.
 
 ### Session 4 — 22/12/2026 — Architecture de nyx-php (S0-12)
 **Fait** :

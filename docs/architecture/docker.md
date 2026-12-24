@@ -1,0 +1,150 @@
+# Environnement Docker : lancement en une commande
+
+> Ticket **S1-01** (#22) · exigence **Q1** « lancement en une commande » · fichiers : [compose.yaml](../../compose.yaml), [docker/](../../docker/)
+> Rédigé le 24/12/2026.
+
+## 1. En bref
+
+```bash
+cp .env.example .env          # une seule fois, puis remplacer chaque « change-me »
+docker compose up -d --build  # démarre tout
+sh scripts/verifier-docker.sh # 25 contrôles automatiques
+```
+
+| Adresse | Service |
+|---|---|
+| http://localhost:8080 | Le jeu (front servi par nginx) |
+| http://localhost:8080/api/health | Santé de l'API et de la base |
+| http://localhost:5678 | n8n (compte propriétaire créé au premier accès) |
+
+Les deux ports ne sont ouverts que sur `127.0.0.1` : l'environnement n'est pas visible depuis le réseau local. Ils se changent dans `.env` (`APP_PORT`, `N8N_PORT`).
+
+## 2. Les six services
+
+```mermaid
+flowchart LR
+    B[Navigateur] -->|":8080"| N[nginx]
+    A[Administrateur] -->|":5678"| W[n8n]
+    N -->|"fichiers statiques"| F[(apps/ludo/web<br/>frameworks/nyx-js/src)]
+    N -->|"/api → FastCGI :9000"| P[php<br/>PHP-FPM 8.3]
+    S[scheduler<br/>boucle shell] -->|"bin/nyx timers:tick…"| D
+    P --> D[(db<br/>PostgreSQL 16)]
+    P -->|"webhooks signés HMAC"| W
+    W -->|"appels à l'API"| N
+    C[sass<br/>Dart Sass 2.3.0] -.->|"compile puis s'arrête"| F
+
+    subgraph app [réseau app]
+        D
+    end
+    subgraph automation [réseau automation]
+        W
+    end
+```
+
+| Service | Image | Rôle | Santé vérifiée par |
+|---|---|---|---|
+| `nginx` | `nginx:1.30-alpine` | Sert le front et nyx-js tels quels (pas de bundler), envoie `/api` à PHP, pose les en-têtes de sécurité | `wget http://127.0.0.1/` |
+| `php` | `ludo-php:dev`, construite depuis `php:8.3-fpm-alpine` | Exécute l'API : `pdo_pgsql` ajouté, Composer copié (autoload et PHPStan seulement) | port 9000 ouvert (`fsockopen`) |
+| `scheduler` | même image que `php` | Commandes planifiées (§ 5) | — |
+| `db` | `postgres:16-alpine` | Base du jeu `ludo` et base des tests `ludo_test` | `pg_isready` |
+| `n8n` | `n8nio/n8n:2.50.20` | Automatisations no code (ADR 007) | `wget /healthz` |
+| `sass` | `ludo-sass:dev`, Dart Sass officiel | Compile `main.scss` en `app.css`, puis s'arrête (code 0) | code de sortie |
+
+**Ordre de démarrage.** `db` doit être en bonne santé avant `php` et `scheduler`, et `php` avant `nginx` (`depends_on` avec `condition: service_healthy`). Sans cela, les premières requêtes échoueraient pendant que PostgreSQL s'initialise.
+
+## 3. Choix et raisons
+
+| Choix | Raison | Option écartée |
+|---|---|---|
+| **Deux réseaux** : `app` (nginx, php, scheduler, db) et `automation` (nginx, php, scheduler, n8n) | n8n ne peut ni joindre ni même résoudre `db`. La règle du sujet (« le no code passe par l'API, jamais par la base ») est garantie par l'infrastructure, pas seulement par la discipline | Un seul réseau : la règle ne tiendrait qu'à la configuration de n8n |
+| n8n ne reçoit **que ses variables** (clé de chiffrement, purge, fuseau) | Ni le mot de passe de la base, ni la clé d'IA, ni la clé d'administration ne sont lisibles depuis un workflow | `env_file: .env` pour tous les services |
+| Base **sans port publié** | Rien à protéger côté hôte. Accès : `docker compose exec db psql -U ludo` | Port 5432 ouvert |
+| nginx ne monte **que** le front et `frameworks/nyx-js/src`, en lecture seule | nginx ne voit ni le code de l'API ni `.env` | Monter tout le dépôt |
+| **n8n 2.50.20**, version exacte | La 3.x est la ligne courante depuis le 1er/12/2026, mais elle a trois semaines. La 2.x reçoit les correctifs de sécurité jusqu'au 1er/12/2027 au moins, bien après la soutenance. Aucun des nœuds prévus n'est touché par les ruptures de la 2.0 ni de la 3.0 (§ 6). La balise `latest` pointe désormais vers la 3.x : une version exacte évite une montée de version subie | `latest` ou `stable` ; 3.7.6 |
+| SQLite (défaut) comme base de n8n, dans son propre volume | Aucune donnée de n8n dans PostgreSQL, et un service de moins | n8n sur PostgreSQL |
+| **PHP 8.3** | Version fixée dans [nyx-php.md](nyx-php.md) (minimum 8.2 imposé). Correctifs de sécurité jusqu'au 31/12/2027 | 8.4 ou 8.5 : à reconsidérer après le rendu |
+| Dart Sass **téléchargé depuis GitHub, empreinte SHA-256 vérifiée** | Il n'existe pas d'image officielle. Le paquet npm `sass` demanderait Node et npm. L'archive autonome officielle n'a besoin de rien ; l'empreinte garantit qu'elle n'a pas été modifiée | Paquet npm ; image non officielle |
+| Pages d'amorce **provisoires** (`index.html`, `index.php`, `main.scss` vide) | Le critère « `localhost:8080` et `/api` répondent » doit être vérifiable dès maintenant. `index.php` implémente déjà la vraie route `GET /api/health` du contrat (opération 31), avec le format d'erreur unique | Attendre S1-02 pour tester |
+| Arrêt avec message clair si `.env` manque (`${DB_NAME:?…}`) | `docker compose up` affiche « Copier .env.example vers .env » au lieu d'une base sans mot de passe | Valeurs par défaut dans compose.yaml |
+
+## 4. Sécurité
+
+| Mesure | Où |
+|---|---|
+| `Content-Security-Policy` stricte : nos fichiers seulement, ni script ni style en ligne, pas d'`eval` (R09) | `docker/nginx/default.conf` |
+| `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` | idem |
+| Versions de nginx et de PHP non annoncées (`server_tokens off`, `expose_php = Off`) | nginx, `docker/php/php.ini` |
+| Fichiers cachés (`.env`, `.git`) refusés par nginx | idem |
+| Aucune erreur PHP affichée dans une réponse ; les détails vont dans `docker compose logs` | `php.ini` |
+| Corps de requête limité à 1 Mo | nginx et `php.ini` |
+| Aucun secret versionné : seul `.env.example` (valeurs `change-me`) est suivi par Git | `.gitignore` |
+
+**Piège nginx documenté** : un `add_header` placé dans un bloc `location` annule tous ceux du serveur pour ce bloc. Les en-têtes sont donc posés une seule fois, au niveau du serveur.
+
+**Conséquence pour nyx-js (S1-09)** : avec `style-src 'self'`, un attribut `style="…"` écrit dans le HTML ou par `setAttribute('style', …)` est bloqué. Le DOM virtuel doit passer par l'objet `element.style` (CSSOM), qui reste autorisé.
+
+## 5. Le planificateur
+
+[docker/php/scheduler.sh](../../docker/php/scheduler.sh) est une boucle shell dans l'image PHP ([synchronisation.md § 6](synchronisation.md#6-le-minuteur)) :
+
+| Commande | Fréquence | Ticket qui la livre |
+|---|---|---|
+| `bin/nyx timers:tick` | toutes les 15 s | S3-04 |
+| `bin/nyx rooms:expire` | toutes les 5 min (transition P6 de [machines-a-etats.md](../conception/machines-a-etats.md) : 30 min sans événement) | S2-05, salle d'attente (rattachement déduit : aucun ticket ne la nomme) |
+| `bin/nyx purge` | une fois par jour (au démarrage, puis à chaque changement de date UTC) | S3-14 |
+
+- Tant que `bin/nyx` n'existe pas (S1-08), le service attend sans rien lancer.
+- Une commande en échec n'est signalée qu'**une fois**, puis une seconde fois quand elle refonctionne. Les journaux ne sont donc pas inondés toutes les 15 s par une commande pas encore écrite.
+- Ce qu'une commande affiche est repris dans le journal. **Règle pour S3-04** : `timers:tick` ne doit rien afficher quand il n'a rien fait.
+- `sleep … & wait` : le signal d'arrêt est traité immédiatement (arrêt mesuré : 4 s, contre 10 s si Docker devait forcer l'arrêt).
+- Lancer deux fois la même commande en même temps est sans danger : chaque commande verrouille la partie et re-teste l'échéance ([concurrence.md § 2.4](../donnees/concurrence.md)).
+
+## 6. n8n : ruptures de compatibilité lues
+
+Lu le 24/12/2026 : [ruptures de la 2.0](https://docs.n8n.io/changelog/v20-breaking-changes), [ruptures de la 3.0](https://docs.n8n.io/changelog/v30-breaking-changes), [annonce de la v3 et politique de support](https://blog.n8n.io/n8n-v3-is-here/).
+
+| Rupture | Effet sur le projet |
+|---|---|
+| 2.0 : les nœuds Code s'exécutent dans un *task runner* isolé, activé par défaut | Aucun réglage à faire en mode interne. Code en JavaScript uniquement |
+| 2.0 : `N8N_BLOCK_ENV_ACCESS_IN_NODE` vaut `true` par défaut (pas d'accès à `$env` dans les nœuds) | Les secrets dont n8n a besoin (`WEBHOOK_SECRET`, `ADMIN_API_KEY`) ne passent pas par l'environnement. **Point ouvert pour S2-12** (§ 8) |
+| 2.0 : publication des workflows (remplace actif/inactif) ; nœuds `Start`, `ExecuteCommand` retirés ou désactivés | Nœuds non utilisés. Les workflows importés depuis `nocode/` devront être **publiés** |
+| 2.0 : pilote SQLite « pooled » par défaut, mode WAL | Aucun réglage. Données dans le volume `n8n_data` |
+| 3.0 : nœuds Cron, Interval, Function… retirés ; CSP par défaut ; rotation de la clé de chiffrement | Nœuds non utilisés ; à revoir lors d'une montée en 3.x, après le rendu |
+| 1.0 (rappel, ADR 007) : plus d'authentification basique | Le compte propriétaire est créé au premier accès à http://localhost:5678 |
+
+Autres réglages : télémétrie désactivée (`N8N_DIAGNOSTICS_ENABLED=false`, RGPD) ; exécutions purgées après 7 jours (registre RGPD, T7) ; fuseau `Europe/Paris` pour le récapitulatif hebdomadaire.
+
+## 7. Commandes utiles
+
+| Action | Commande |
+|---|---|
+| Tout lancer | `docker compose up -d --build` |
+| Vérifier l'environnement | `sh scripts/verifier-docker.sh` |
+| État des services | `docker compose ps` |
+| Journaux d'un service | `docker compose logs -f php` |
+| Compiler le SASS | `docker compose run --rm sass` |
+| Compiler à chaque modification | `docker compose run --rm sass watch` |
+| Console PostgreSQL | `docker compose exec db psql -U ludo` |
+| Arrêter (données gardées) | `docker compose down` |
+| Repartir de zéro (**efface la base et n8n**) | `docker compose down -v` |
+
+## 8. Vérification et points ouverts
+
+**Vérifié le 24/12/2026** sur un clone neuf du dépôt, sous Windows 11 avec Docker Desktop (moteur 29.8.2) :
+- `docker compose up -d --build` : 5 services en bonne santé ou démarrés, `sass` terminé avec le code 0 ;
+- [scripts/verifier-docker.sh](../../scripts/verifier-docker.sh) : **25 contrôles, 0 échec**, parmi lesquels : en-têtes de sécurité, 404 et 405 au format d'erreur unique, `.env` refusé, base de tests créée, n8n incapable de résoudre `db` ;
+- contrôles en échec volontaire :
+  - base arrêtée : `/api/health` répond 503 `SERVICE_UNAVAILABLE` avec `Retry-After: 5` ;
+  - fausse console : une ligne par commande en échec, puis plus rien ;
+  - `@import` ajouté : la compilation échoue ;
+  - mode `watch` : la feuille est recompilée à chaque modification faite depuis Windows ;
+- sans `.env` : `docker compose up` s'arrête sur « Copier .env.example vers .env ».
+
+**Points ouverts** (à trancher dans les tickets indiqués) :
+
+| Point | Ticket |
+|---|---|
+| Emplacement de la console : `apps/ludo/api/bin/nyx`, puisque le dossier de travail des services `php` et `scheduler` est `apps/ludo/api` (CLAUDE.md : `docker compose exec php php bin/nyx …`) | S1-08 |
+| Emplacement de `composer.json` (racine du dépôt, autoload `Nyx\` et `Ludo\`) | S1-02 |
+| Secret HMAC côté n8n sans `$env` : identifiant n8n chiffré, ou levée ciblée de `N8N_BLOCK_ENV_ACCESS_IN_NODE` | S2-12 |
+| Contrôles de la CI repris de `scripts/verifier-docker.sh` | S1-16 |

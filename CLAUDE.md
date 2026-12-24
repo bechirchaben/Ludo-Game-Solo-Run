@@ -96,7 +96,8 @@
 | Lister les routes | `docker compose exec php php bin/nyx routes:list` |
 | Tests PHP | `docker compose exec php php bin/nyx test` |
 | Tests JS | `node --test frameworks/nyx-js/tests/` |
-| Compiler SASS | `docker compose run --rm sass` |
+| Compiler SASS | `docker compose run --rm sass` (ou `… sass watch` en développement) |
+| Vérifier l'environnement | `sh scripts/verifier-docker.sh` |
 
 ## 10. Skills d'assistant à mobiliser
 

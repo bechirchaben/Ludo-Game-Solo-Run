@@ -34,18 +34,21 @@ scripts/             ← outillage du dépôt (initialisation GitHub, etc.)
 
 ## Lancement (une commande)
 
-> Disponible à partir du Sprint 1.
+Prérequis : Docker avec Compose v2 (Docker Desktop sous Windows et macOS).
 
 ```bash
-cp .env.example .env
-docker compose up -d --build
+cp .env.example .env            # une seule fois, puis remplacer chaque « change-me » (openssl rand -hex 32)
+docker compose up -d --build    # démarre nginx, PHP, le planificateur, PostgreSQL, n8n et compile le SASS
+sh scripts/verifier-docker.sh   # facultatif : 25 contrôles automatiques
 ```
 
 | Service | URL |
 |---|---|
 | Jeu (front) | http://localhost:8080 |
 | API | http://localhost:8080/api |
-| n8n (outils internes) | http://localhost:5678 |
+| n8n (outils internes) | http://localhost:5678 (compte propriétaire créé au premier accès) |
+
+Les ports ne sont ouverts que sur la machine (`127.0.0.1`). Détail des services, choix et commandes utiles : [docs/architecture/docker.md](docs/architecture/docker.md).
 
 ## Documentation
 

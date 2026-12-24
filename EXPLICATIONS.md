@@ -29,6 +29,7 @@
 | 23/12/2026 | 4 (suite) — Stratégie de tests (S0-20) | §3.12 : décisions validées ; ajout de §3.13 « La stratégie de tests » ; §9 : questions 26 et 27 |
 | 23/12/2026 | 4 (suite) — Dossier J3 et Go / No-Go (S0-21) | §3.13 : décisions validées ; ajout de §3.14 « Le dossier J3, les blocs réutilisables et le Go / No-Go » ; §9 : questions 28 et 29 |
 | 24/12/2026 | 5 — Docker Compose en une commande (S1-01) | Go J3 validé ; §4.2 mis à jour (planificateur) ; ajout de §4.8 « L'environnement Docker en détail » ; §9 : questions 30 et 31 |
+| 24/12/2026 | 6 — Noyau HTTP de nyx-php (S1-02) | Choix Docker validés ; ajout de §4.9 « Le noyau HTTP de nyx-php » ; §5.1 aligné sur le vrai point d'entrée ; §9 : questions 32 à 34 |
 
 ## Sommaire
 
@@ -872,6 +873,78 @@ Le sélecteur `:root:not([data-nyx-theme='light'])` garantit qu'un joueur qui a 
 
 **Un incident pendant la vérification, et la leçon.** Le premier test a utilisé le nom de projet `ludo-verif`, déjà pris par un autre projet Docker de la machine. Docker Compose a remplacé ses conteneurs `db`, `php` et `nginx`. Les données de ce projet n'ont pas été touchées : ses volumes sont restés intacts, car PostgreSQL 16 a refusé de s'initialiser dans un dossier qui contenait déjà des données. Les conteneurs de cet autre projet se recréent avec `docker compose up` dans son dossier. **Leçon** : le nom du projet Compose (`name: ludo`) préfixe tous les conteneurs, volumes et réseaux, et deux projets du même nom partagent tout. Avant de lancer un test, vérifier que le nom est libre (`docker ps -a`, `docker volume ls`).
 
+### 4.9 Le noyau HTTP de nyx-php (S1-02)
+
+> Code : [frameworks/nyx-php/src/](frameworks/nyx-php/src/) (`Http`, `Config`, `Support`, `Testing`), tests : [frameworks/nyx-php/tests/](frameworks/nyx-php/tests/). Document : [nyx-php.md § 10](docs/architecture/nyx-php.md#10-écarts-entre-la-conception-et-le-code).
+
+**Ce que fait le noyau, en une phrase.** Il reçoit chaque requête par une seule porte (`public/index.php`), la confie à un gestionnaire, et garantit qu'il en ressort **toujours** une réponse JSON. Cela vaut même si le code plante, si la configuration est fausse, ou si PHP manque de mémoire.
+
+**Le trajet d'une requête aujourd'hui.**
+```php
+$logger = new StreamLogger(new SystemClock());
+(new ErrorGuard($logger))->register();                 // 1. le filet, avant tout le reste
+$config = Config::fromEnvironment(getenv() + $dotEnv); // 2. la configuration typée
+$kernel = new Kernel($handler, new JsonExceptionHandler($logger, $debug), new DeferredTaskQueue($logger));
+$request = Request::fromGlobals();                     // 3. $_SERVER lu une seule fois
+$response = $kernel->handle($request);                 // 4. jamais d'exception qui s'échappe
+$response->send();                                     // 5. statut, en-têtes, corps
+$kernel->terminate();                                  // 6. client libéré, puis tâches différées
+```
+
+**Les quatre idées à savoir expliquer.**
+1. **Objets immuables.** `Request` et `Response` ne changent jamais. `withAttribute('itemId', 7)` renvoie une **copie** modifiée (`clone`), et l'original reste intact. Pourquoi ? Dans une chaîne de middlewares (S1-05), si l'un modifiait la requête « en place », les autres verraient un état qu'ils n'attendent pas. Avec une copie, chaque étape voit exactement ce qu'on lui a passé. C'est l'idée de la norme PSR-7, reprise sans l'installer.
+2. **Une seule exception pour refuser.** L'application ne fabrique jamais une réponse d'erreur à la main. Elle lève `HttpException::conflict('STALE_VERSION', 'L'état a changé.', ['currentVersion' => 20])`. Le nom de la fabrique (`conflict`) dit l'intention, et donne le statut 409. Un seul endroit, `JsonExceptionHandler`, transforme toutes les exceptions en `{"error": {"code", "message", "details"}}`. Le format ne peut donc pas varier d'une route à l'autre.
+3. **Rien ne fuit vers le client.** Une erreur imprévue (bogue, SQL qui échoue) peut contenir un nom de table, un chemin de fichier, une partie de requête. Le client reçoit seulement `INTERNAL_ERROR` et un message générique. Le détail complet (classe, message, fichier, pile) part dans le **journal** du conteneur, en JSON. Exception : sur ton poste, `APP_DEBUG=1` ajoute ce détail dans `details.debug` pour corriger plus vite.
+4. **Trois niveaux de protection, du plus fin au plus large.**
+
+| Niveau | Ce qu'il attrape | Comment |
+|---|---|---|
+| `Kernel::handle()` | Toute exception levée par le contrôleur ou le routeur | `try/catch (\Throwable)` → `JsonExceptionHandler` |
+| `ErrorGuard`, gestionnaire d'exceptions | Une exception levée **hors** du noyau, par exemple une configuration invalide au démarrage | `set_exception_handler` |
+| `ErrorGuard`, fonction d'arrêt | Une **erreur fatale** (mémoire épuisée, délai dépassé). Ce n'est pas une exception, donc aucun `catch` ne la voit | `register_shutdown_function` + `error_get_last()` |
+
+Deux détails de l'`ErrorGuard` :
+- **Les avertissements deviennent des exceptions.** Un simple avertissement de PHP (clé absente dans un tableau…) passe par `set_error_handler`, devient une `ErrorException` et suit le chemin normal : rien n'est ignoré en silence.
+- **Une réserve de mémoire.** Après « mémoire épuisée », il ne reste plus de quoi construire la réponse. Le filet garde donc 64 Ko de côté et les libère au début de la fonction d'arrêt.
+
+**La configuration.**
+- **Lecture typée.** `Config::int('AUTH_TOKEN_TTL')` renvoie un entier ou s'arrête tout de suite avec le nom de la variable. Sans cela, une chaîne `"72OO"` (avec des O) casserait bien plus loin, sans indice.
+- **Priorité.** Les variables réelles du processus (celles que Docker injecte depuis `.env`) passent avant le fichier `.env` lu par PHP. C'est l'opérateur `+` des tableaux : la clé de gauche gagne.
+- **Un Singleton sans `static`.** Il n'y a qu'une instance de `Config`, créée par le point d'entrée puis partagée par le conteneur (S1-04). Un test crée simplement la sienne. Avec un `getInstance()` statique, impossible de la remplacer dans un test.
+
+**Les tâches différées.** Un webhook vers n8n ou un appel à l'IA peut prendre plusieurs secondes. Le joueur ne doit pas les attendre. Le code les confie à `DeferredTaskQueue::defer()`, puis le noyau les exécute après la réponse :
+- `fastcgi_finish_request()` ferme d'abord la connexion avec le navigateur ;
+- ensuite seulement, PHP exécute les tâches ;
+- une tâche qui échoue est journalisée, et les suivantes s'exécutent quand même.
+
+**Composer, sans dépendance.**
+- `composer.json` (à la racine) ne déclare **aucune** bibliothèque. Il sert uniquement à générer `vendor/autoload.php` : la règle PSR-4 qui dit « la classe `Nyx\Http\Kernel` est dans `frameworks/nyx-php/src/Http/Kernel.php` ».
+- `vendor/` n'est pas dans Git. Le conteneur `php` lance donc `composer install` à son premier démarrage (`docker/php/entrypoint.sh`).
+- Le planificateur attend que `php` soit prêt, pour éviter deux installations en même temps sur le même dossier.
+
+**Les tests, et pourquoi le lanceur arrive plus tôt que prévu.**
+- Le lanceur maison était prévu au ticket S1-08. Or chaque ticket du Sprint 1 exige ses cas de test. Son noyau est donc livré dès maintenant :
+  - `TestCase` est la classe de base (patron *Template Method* : `setUp` et `tearDown`) ;
+  - `Assertions` fournit `assertSame`, `assertThrows`… ;
+  - `TestRunner` trouve les classes `*Test` par la règle PSR-4 et appelle chaque méthode `test…` sur une instance neuve.
+- Le commentaire `@case PHP-KER-01` relie chaque test à son identifiant du cahier de tests.
+- Un test **sans assertion** compte comme un échec : il ne prouve rien.
+- **30 tests, 356 assertions.**
+
+**La contre-épreuve.** Un test qui passe ne prouve rien s'il passerait de toute façon. J'ai donc introduit deux défauts, puis vérifié que les tests les détectaient :
+- renvoyer le message de l'exception au client ;
+- ne pas effacer la sortie partielle avant le JSON.
+
+Résultat : 3 échecs et un code de sortie 1, comme il le fallait. Une première version de cette contre-épreuve a tourné en boucle : retirer l'appel `ob_end_clean()` laissait une boucle `while` qui ne finissait jamais. Le défaut a été remplacé par un `break`.
+
+**La règle d'or rattrapée.** Mes premiers tests du framework utilisaient des exemples du jeu : `/api/games/42`, `gameId`, `GAME_BUSY`. Le `grep` de la règle d'or l'a signalé avant le commit, et je les ai remplacés par des exemples neutres (`/api/items/42`, `RESOURCE_BUSY`). C'est exactement à cela que sert une vérification automatique.
+
+**Vérifié de bout en bout** sur un clone neuf, avec `APP_DEBUG=0` comme en production :
+- le script de vérification (25 contrôles, 0 échec) ;
+- une erreur fatale provoquée dans PHP-FPM, et une configuration invalide au démarrage : un 500 JSON générique dans les deux cas ;
+- `vendor/` absent : un 503 JSON ;
+- base arrêtée : un 503 avec `Retry-After: 5`.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -882,12 +955,14 @@ Le sélecteur `:root:not([data-nyx-theme='light'])` garantit qu'un joueur qui a 
 **Idée** : une seule porte d'entrée (`public/index.php`) pour toutes les URL. nginx redirige tout vers ce fichier. Avantage : un seul endroit pour la sécurité, les erreurs, la configuration.
 ```php
 <?php declare(strict_types=1);
-require __DIR__ . '/../../../../vendor/autoload.php';        // PSR-4 : Nyx\ et Ludo\
-$app = Ludo\Bootstrap::createApp();                           // conteneur + routes + middlewares
-$response = $app->handle(Nyx\Http\Request::fromGlobals());    // Request = objet, pas de $_POST partout
-$response->send();                                             // toujours du JSON
+require dirname(__DIR__, 4) . '/vendor/autoload.php';    // PSR-4 : Nyx\ et Ludo\
+(new ErrorGuard($logger))->register();                    // filet : même une erreur fatale donne du JSON
+$request  = Request::fromGlobals();                       // Request = objet, pas de $_POST partout
+$response = $kernel->handle($request);                    // toujours du JSON, même en cas d'exception
+$response->send();
+$kernel->terminate();                                     // tâches différées après la réponse
 ```
-**Patron** : *Front Controller*. **À dire au jury** : « toutes les requêtes passent par le Kernel, ce qui me permet de centraliser l'authentification et la gestion des erreurs ».
+**Patron** : *Front Controller*. Le vrai fichier : [apps/ludo/api/public/index.php](apps/ludo/api/public/index.php), détaillé au § 4.9. **À dire au jury** : « toutes les requêtes passent par le Kernel, ce qui me permet de centraliser l'authentification et la gestion des erreurs ».
 
 ### 5.2 Routeur
 Associe `méthode + chemin` → contrôleur. On transforme `/games/{id:int}` en expression régulière `#^/games/(?P<id>\d+)$#`, on convertit `id` en `int`.
@@ -1164,3 +1239,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 29. Pourquoi avoir dit « Go » alors que la validation de l'équipe pédagogique n'était pas arrivée ? (Parce que le Sprint 1 ne construit que les frameworks, qui ne connaissent pas le jeu : un refus du jeu n'en annulerait aucun ticket. La réserve est datée, avant le Sprint 2 où commence le code du jeu, avec une solution de repli. Le risque est donc suivi, pas ignoré.)
 30. Comment garantissez-vous que n8n n'accède jamais directement à la base ? (Par le réseau, pas seulement par la configuration : n8n n'est que sur le réseau Docker `automation`, la base n'est que sur `app`. n8n ne peut même pas résoudre le nom `db`, et il ne reçoit pas le mot de passe. Le script `verifier-docker.sh` le vérifie, et la CI le reprendra.)
 31. Pourquoi n8n 2.50.20 et pas la dernière version ? (La 3.x est sortie le 1er décembre 2026 ; la 2.x reste corrigée jusqu'au 1er décembre 2027 au moins, ce qui couvre tout le projet. Une version exacte évite une montée de version subie : `latest` est passé en 3.x du jour au lendemain. Les ruptures de la 2.0 et de la 3.0 ont été lues : aucun des nœuds prévus n'est retiré, et la montée en 3.x est documentée pour après le rendu.)
+32. Que voit le client si votre code plante ? (Toujours du JSON au format unique : `INTERNAL_ERROR` et un message générique, jamais de message technique ni de pile. Trois niveaux le garantissent : le `try/catch` du noyau, le gestionnaire d'exceptions de PHP pour ce qui arrive hors du noyau, et une fonction d'arrêt pour les erreurs fatales, qui ne sont pas des exceptions. Le test PHP-KER-03 provoque une vraie erreur « mémoire épuisée » dans un processus séparé et vérifie la réponse.)
+33. Pourquoi `Request` est-elle immuable ? (Pour qu'un middleware ne puisse pas modifier, sans le dire, la requête que voient les autres. `withAttribute()` renvoie une copie. C'est l'idée de PSR-7, reprise sans dépendance.)
+34. Comment savez-vous que vos tests testent vraiment quelque chose ? (Par une contre-épreuve : j'ai introduit deux défauts dans le code, les tests ont échoué et le lanceur a renvoyé le code 1. Le lanceur compte aussi comme échec un test sans aucune assertion.)

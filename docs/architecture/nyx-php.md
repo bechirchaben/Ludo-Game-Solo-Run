@@ -45,11 +45,12 @@ frameworks/nyx-php/
 │   ├── Validation/           validateur et 9 règles                                        S1-06
 │   ├── Database/             connexion PDO, constructeur de requêtes, Repository, migrations S1-07
 │   ├── Console/              application CLI et commandes                                  S1-08
-│   ├── Testing/              mini lanceur de tests                                         S1-08
+│   ├── Testing/              mini lanceur de tests (avancé de S1-08 à S1-02, § 10)         S1-02
 │   ├── Config/               chargeur .env, Config                                         S1-02
 │   └── Support/              horloge, journal, UUID, client HTTP, signature HMAC           S1-02, S1-05
 ├── migrations/               tables techniques du framework (nyx_migrations, nyx_rate_limits)
-├── tests/                    tests du framework (lancés par bin/nyx test)
+├── bin/run-tests.php         lance les tests du framework seul (S1-02)
+├── tests/                    tests du framework (lancés par bin/run-tests.php, puis bin/nyx test)
 └── docs/                     guide de démarrage et référence (S4-06)
 ```
 
@@ -791,13 +792,13 @@ $router->group('/api', [], function (Router $r) use ($config): void {
 
 | Ticket | Livre | Tests prévus (cahier S4-01) |
 |---|---|---|
-| S1-02 | `Http`, `Config`, `Support` (horloge, journal, UUID) | Erreur JSON unique, aucune trace quand `APP_DEBUG=0`, lecture de `.env` |
+| S1-02 | `Http`, `Config`, `Support` (horloge, journal, UUID), noyau de `Testing` | **Livré** : 30 tests, cas PHP-KER-01 à 07 (§ 10) |
 | S1-03 | `Routing` | Paramètres typés, groupes, 404, 405 avec `Allow` |
 | S1-04 | `Container` | Autowiring récursif, interface liée, dépendance circulaire détectée |
 | S1-05 | `Middleware`, `Event`, `HmacSigner`, `CurlHttpClient` | 415, 400, 401, 429 avec `Retry-After`, 304, ordre des écouteurs, signature vérifiable |
 | S1-06 | `Validation` | Les 9 règles, toutes les erreurs par champ en une fois |
 | S1-07 | `Database` | Paramètres toujours liés, noms refusés, savepoints, `afterCommit` annulé par un `ROLLBACK`, traduction des SQLSTATE |
-| S1-08 | `Console`, `Testing`, `Migrator` | `migrate` rejouable sans effet, code de sortie de `test` |
+| S1-08 | `Console`, `TestCommand`, `Migrator` | `migrate` rejouable sans effet, code de sortie de `test` |
 
 ## 9. Vérification
 
@@ -807,3 +808,53 @@ $router->group('/api', [], function (Router $r) use ($config): void {
   - **11 patrons** nommés et situés, pour 4 demandés.
 - **Aucune classe des diagrammes ne mentionne le jeu.** Un script extrait les 6 blocs `classDiagram` et y cherche `pawn|board|card|player|game|turn|dice|ludo` (en ignorant la casse). Résultat : **aucune occurrence**. Seul le § 6 nomme des classes de l'application (`Ludo\`), et il est hors des diagrammes.
 - **Diagrammes** : les 8 blocs Mermaid sont validés par l'analyseur officiel (`mermaid.parse`).
+
+## 10. Écarts entre la conception et le code
+
+Ce document décrit le framework **avant** son écriture. Chaque écart constaté en codant est noté ici, dans la PR du code concerné. Les diagrammes du § 4 restent la conception d'origine.
+
+### 10.1 Noyau HTTP (S1-02, #23)
+
+| Conception (§ 3 et § 4) | Code livré | Raison |
+|---|---|---|
+| `Kernel::terminate(Request, Response)` | `Kernel::terminate()` sans paramètre | Les deux paramètres ne servaient à rien. Ils reviendront si un journal des accès en a besoin |
+| `ExceptionHandlerInterface` et `JsonExceptionHandler` dans le diagramme des middlewares | Dans `Nyx\Http` | Le noyau en a besoin dès S1-02, avant les middlewares (S1-05). En S1-05, `ErrorHandlerMiddleware` utilisera le même gestionnaire, et le noyau gardera son propre `try/catch` en dernier recours |
+| Aucune classe pour les erreurs fatales | **`ErrorGuard`**, installé en premier par `index.php` | Le critère du ticket « toute réponse est du JSON, **y compris les erreurs fatales** » ne peut pas être tenu par le noyau seul. Une erreur fatale (mémoire épuisée) ne lève pas d'exception : seule une fonction d'arrêt s'exécute encore |
+| `Request::header()` renvoie `string` | Renvoie `?string`, avec une valeur par défaut facultative | Distinguer « en-tête absent » de « en-tête vide » |
+| Corps JSON lu par `JsonBodyMiddleware` (S1-05) | `Request::decodeJsonBody()` lit et vérifie le corps (400 `INVALID_JSON`) ; le middleware de S1-05 l'appellera puis attachera le résultat avec `withParsedBody()` | Le ticket S1-02 demande la lecture du corps JSON. La vérification du `Content-Type` (415) reste à S1-05 |
+| `Request::create()` absent | Ajouté | Les tests et les tests d'intégration (strategie-tests.md § 6) passent des requêtes au noyau sans serveur web |
+| `HttpException` : 3 fabriques | 10 fabriques : `badRequest`, `unauthorized`, `forbidden`, `notFound`, `methodNotAllowed` (+ `Allow`), `conflict`, `unsupportedMediaType`, `unprocessable`, `tooManyRequests` (+ `Retry-After`), `serviceUnavailable` (+ `Retry-After`) ; le constructeur refuse un statut hors 4xx/5xx et un code qui n'est pas en `UPPER_SNAKE_CASE` | Le critère « exceptions HTTP typées (404, 405, 422, 401, 403, 409, 429) ». Les sous-classes `RouteNotFoundException` et `MethodNotAllowedException` du routeur (S1-03) en hériteront |
+| `LoggerInterface` : `error`, `info` | `error`, `warning`, `info` ; plus `MemoryLogger` pour les tests | Une base injoignable (503) est un avertissement, pas une erreur du code |
+| `Testing` livré en S1-08 | Noyau livré en S1-02 (`TestCase`, `Assertions`, `TestRunner`, `TestReport`, `AssertionFailedError`) avec `bin/run-tests.php` ; S1-08 n'ajoute que `TestCommand` | Les tickets S1-02 à S1-07 exigent tous leurs cas de test. Sans lanceur, il aurait fallu un script jetable |
+
+**Ajouts au lanceur de tests** (par rapport à l'ADR 008) :
+- le commentaire `@case PHP-KER-01` d'une méthode de test est affiché par le lanceur, ce qui relie le test au cahier de tests ;
+- un test sans aucune assertion est compté comme un **échec**, car il ne prouve rien ;
+- `AssertionFailedError` hérite d'`Error`, pour qu'un `catch (\Exception)` du code testé ne l'avale pas.
+
+**Composer.** `composer.json` est à la racine du dépôt :
+- l'autochargement PSR-4 couvre `Nyx\` et `Ludo\`, et `Nyx\Tests\` et `Ludo\Tests\` en développement ;
+- il n'y a aucune dépendance ;
+- `vendor/` n'est pas versionné. Le conteneur `php` le crée au premier démarrage ([docker.md](docker.md) § 3).
+
+### 10.2 Cas de test livrés (S1-02)
+
+Lancement : `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php [filtre]`.
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| PHP-KER-01 | Les 7 exceptions typées (404, 405 + `Allow`, 422 + `details`, 401, 403, 409 + `details`, 429 + `Retry-After`) donnent le format d'erreur unique. Un refus 4xx n'est pas journalisé. Un code ou un statut invalide est refusé | `tests/Http/KernelTest.php` |
+| PHP-KER-02 | Une exception imprévue ou une erreur du langage donne un 500 `INTERNAL_ERROR` générique : ni message, ni fichier, ni pile côté client quand `APP_DEBUG=0`, et tout est journalisé. En débogage, `details.debug` est ajouté. Un 503 garde son code et son `Retry-After` | `tests/Http/KernelTest.php` |
+| PHP-KER-03 | Erreur fatale (mémoire épuisée), exception hors du noyau et avertissement de PHP donnent tous un JSON 500. La sortie partielle est effacée, et le détail ne va qu'au journal. Chaque scénario tourne dans un processus séparé | `tests/Http/ErrorGuardTest.php` |
+| PHP-KER-04 | Syntaxe `.env` (commentaires, `export`, guillemets, BOM, fins de ligne Windows), erreur avec numéro de ligne, `.env.example` du dépôt lisible, `Config` typée, priorité des variables réelles | `tests/Config/ConfigTest.php` |
+| PHP-KER-05 | `Request` : méthode, chemin, paramètres, en-têtes sans casse, `fromGlobals`, corps JSON ou 400, immuabilité, injection d'en-tête refusée. `Response` : JSON lisible, UTF-8 invalide refusé, 204 et 304 | `tests/Http/RequestTest.php`, `ResponseTest.php` |
+| PHP-KER-06 | Les tâches différées s'exécutent après `terminate()`, dans l'ordre. Une tâche en échec est journalisée sans bloquer les suivantes | `tests/Http/KernelTest.php` |
+| PHP-KER-07 | UUID v4 bien formés et uniques, horloge figée, journal JSON d'une ligne par événement | `tests/Support/SupportTest.php` |
+
+Résultat : **30 tests, 356 assertions, 0 échec**.
+
+Contre-épreuve : deux défauts ont été introduits volontairement, puis retirés :
+- le message de l'exception renvoyé au client ;
+- la sortie partielle non effacée.
+
+Le lanceur a signalé 3 échecs et renvoyé le code de sortie 1.

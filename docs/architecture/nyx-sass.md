@@ -518,7 +518,7 @@ sass --no-source-map --style=compressed --fatal-deprecation=1.80.0 \
 ```
 
 - `--fatal-deprecation=1.80.0` transforme tout usage déprécié (dont `@import` et les fonctions globales) en **erreur** : on ne peut pas réintroduire une syntaxe obsolète par mégarde.
-- En développement, le service tourne avec `--watch` et `--source-map` pour retrouver la ligne SCSS d'origine dans les outils du navigateur.
+- En développement, `docker compose run --rm sass watch` recompile à chaque modification, avec `--source-map` pour retrouver la ligne SCSS d'origine dans les outils du navigateur, et `--poll` car les modifications faites sous Windows ou macOS ne sont pas toujours signalées au conteneur ([docker.md](docker.md)).
 - Le framework se compile aussi seul (`frameworks/nyx-sass/src/nyx.scss` → `dist/nyx.css`) pour son guide de style (S4-05).
 
 **Tests de compilation** (`frameworks/nyx-sass/tests/`, S1-14) : il n'existe pas de bibliothèque de test SASS autorisée, donc on compile de petits fichiers et on compare la sortie.

@@ -108,7 +108,7 @@
 | Q1 Campagne à chaque fin de sprint | revues de sprint | S1-16, S2-13, S3-16 | ☐ |
 | Q1 Protocole d'anomalies + suivi | CONTRIBUTING.md § 6, [stratégie § 10](../qualite/strategie-tests.md#10-protocole-danomalies), [suivi-anomalies.md](../qualite/suivi-anomalies.md) | S4-02 | ☐ (protocole décrit en S0-20 ; suivi à tenir) |
 | Q1 Sécurité (préparées, échappement, rate limit, droits) | audit | S4-03 | ☐ |
-| Q1 Lancement en une commande | docker-compose.yml | S1-01 | ☐ |
+| Q1 Lancement en une commande | [compose.yaml](../../compose.yaml), [docker.md](../architecture/docker.md), [verifier-docker.sh](../../scripts/verifier-docker.sh) | S1-01 | ☑ |
 | Q2 Dépôt unique en dossiers distincts | arborescence | — | ☑ |
 | Q2 Workflow Git documenté, main protégée, PR, Conventional Commits | CONTRIBUTING.md | — | ☑ |
 | Q2 Tickets liés aux PR | « Closes #n » | tous | ☐ |

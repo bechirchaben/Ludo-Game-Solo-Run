@@ -28,6 +28,7 @@
 | 23/12/2026 | 4 (suite) — Maquettes basse fidélité (S0-19) | §3.11 : décisions validées ; ajout de §3.12 « Les maquettes basse fidélité » ; §9 : questions 24 et 25 |
 | 23/12/2026 | 4 (suite) — Stratégie de tests (S0-20) | §3.12 : décisions validées ; ajout de §3.13 « La stratégie de tests » ; §9 : questions 26 et 27 |
 | 23/12/2026 | 4 (suite) — Dossier J3 et Go / No-Go (S0-21) | §3.13 : décisions validées ; ajout de §3.14 « Le dossier J3, les blocs réutilisables et le Go / No-Go » ; §9 : questions 28 et 29 |
+| 24/12/2026 | 5 — Docker Compose en une commande (S1-01) | Go J3 validé ; §4.2 mis à jour (planificateur) ; ajout de §4.8 « L'environnement Docker en détail » ; §9 : questions 30 et 31 |
 
 ## Sommaire
 
@@ -647,12 +648,13 @@ Un seul dépôt, mais des dossiers strictement séparés : c'est exactement ce q
 ### 4.2 Les services qui tournent (Docker Compose)
 
 ```
- Navigateur ──HTTP──▶ nginx :8080 ──┬── fichiers statiques (HTML, JS, CSS compilé)
+ Navigateur ──HTTP──▶ nginx :8080 ──┬── fichiers statiques (HTML, JS, CSS compilé, nyx-js)
                                     └── /api/* ──▶ php-fpm (apps/ludo/api/public/index.php)
                                                      │
                                                      ├──▶ PostgreSQL (données)
                                                      ├──▶ API Claude (modération IA)
                                                      └──▶ n8n (webhooks signés) ──▶ routes /admin de l'API
+ scheduler (même image que php) ── bin/nyx timers:tick toutes les 15 s ──▶ PostgreSQL
 ```
 
 - **nginx** sert le front et transmet `/api` à PHP. Le front et l'API sont sur la même origine → moins de soucis de CORS (on implémente quand même CORS, c'est demandé).
@@ -660,6 +662,7 @@ Un seul dépôt, mais des dossiers strictement séparés : c'est exactement ce q
 - **PostgreSQL** : la source de vérité.
 - **n8n** : la plateforme no code, dans le même Docker Compose (gratuit, auto-hébergé).
 - **sass** : un conteneur qui compile le SASS en CSS (le seul outil de build autorisé).
+- **scheduler** : une boucle shell qui lance les commandes planifiées (minuteur, salles abandonnées, purge RGPD). Détail au § 4.8.
 
 ### 4.3 Le trajet d'une action de jeu (à savoir raconter)
 
@@ -836,6 +839,38 @@ Le sélecteur `:root:not([data-nyx-theme='light'])` garantit qu'un joueur qui a 
 **Deux choses apprises en écrivant les ADR.**
 - **La grille no code ne départage pas n8n et Node-RED** (72 contre 71 sur 80). L'ADR le dit franchement, puis explique ce qui tranche : des formulaires prêts pour des modérateurs qui ne codent pas, et un éditeur pensé pour le no code. À l'oral, c'est plus convaincant qu'une grille truquée pour faire gagner son favori.
 - **Un jeton de 2 h fixes expirerait en pleine partie.** Un joueur connecté depuis 1 h 50 serait renvoyé à l'écran de connexion au milieu d'un tour, et le minuteur jouerait à sa place. D'où l'**expiration glissante** : à chaque requête, s'il reste moins d'une heure, le jeton est prolongé de 2 h, sans jamais dépasser 24 h après sa création. La durée reste limitée, comme l'exige le sujet.
+
+### 4.8 L'environnement Docker en détail (S1-01)
+
+> Fichiers : [compose.yaml](compose.yaml), [docker/](docker/), [scripts/verifier-docker.sh](scripts/verifier-docker.sh). Document : [docs/architecture/docker.md](docs/architecture/docker.md).
+
+**Le vocabulaire, en une phrase chacun.**
+- Une **image** est un modèle figé : un système minimal avec un logiciel installé (`php:8.3-fpm-alpine`). Un **conteneur** est une image qui tourne. On peut lancer plusieurs conteneurs de la même image : c'est le cas de `php` et `scheduler`.
+- Un **Dockerfile** décrit comment fabriquer une image à partir d'une autre. Le nôtre part de l'image PHP officielle, ajoute l'extension `pdo_pgsql` et copie Composer depuis l'image `composer:2` (`COPY --from=`), sans installer quoi que ce soit d'autre.
+- Un **volume** garde des données quand le conteneur est supprimé (`db_data` pour PostgreSQL, `n8n_data` pour n8n). Un **montage** (*bind mount*) partage un dossier de ta machine avec le conteneur : tu modifies un fichier PHP dans VS Code, PHP le voit immédiatement, sans reconstruire l'image.
+- Un **réseau** Docker est un réseau privé entre conteneurs. Chaque service y est joignable par son nom : PHP parle à `db:5432`, nginx à `php:9000`.
+- Un **healthcheck** est une commande que Docker relance régulièrement pour savoir si le service *fonctionne*, pas seulement s'il *tourne*. PostgreSQL peut être démarré mais pas encore prêt à répondre : `pg_isready` fait la différence.
+- **`depends_on` avec `service_healthy`** : nginx attend que PHP soit en bonne santé, qui attend que la base le soit. Sans cela, les premières requêtes échoueraient pendant l'initialisation.
+
+**Le chemin d'une requête.** Le navigateur demande `/api/health`. nginx reconnaît le préfixe `/api` et transmet la requête à PHP-FPM par le protocole **FastCGI**, en lui disant d'exécuter `apps/ludo/api/public/index.php` (le point d'entrée unique). PHP interroge PostgreSQL et répond `{"status":"ok","database":"ok"}`. Pour toute autre adresse, nginx sert un fichier du front. Si le fichier n'existe pas et ne ressemble pas à un fichier (`/games/42`), il renvoie `index.html` : le routeur de nyx-js lira l'adresse et affichera le bon écran. C'est indispensable avec l'API History, sinon un rechargement de page donnerait une 404.
+
+**Les cinq choix à savoir défendre.**
+1. **Deux réseaux.** `app` relie nginx, PHP, le planificateur et la base ; `automation` relie nginx, PHP, le planificateur et n8n. n8n n'est pas sur `app` : il ne peut même pas résoudre le nom `db`. La règle du sujet (« le no code passe par l'API ») n'est plus une promesse, c'est une impossibilité technique, et le script de vérification le prouve.
+2. **Moindre privilège.** n8n ne reçoit que ses propres variables, pas le mot de passe de la base ni la clé d'IA. nginx ne voit que le front, en lecture seule. La base n'a aucun port ouvert sur ta machine. Les ports du jeu et de n8n ne sont ouverts que sur `127.0.0.1` : un voisin sur le Wi-Fi de l'école ne peut pas s'y connecter.
+3. **Des versions fixées.** `n8nio/n8n:2.50.20`, pas `latest`. Le 1er décembre 2026, n8n a fait pointer `latest` vers la version 3 : un projet qui utilisait `latest` a changé de version majeure sans le décider. La 2.x est maintenue jusqu'au 1er décembre 2027 au moins, bien après la soutenance. La 3.x, sortie trois semaines plus tôt, attendra le rendu.
+4. **Dart Sass vérifié par empreinte.** Il n'existe pas d'image officielle de Dart Sass. Le Dockerfile télécharge l'archive officielle sur GitHub, puis compare son **empreinte SHA-256** à la valeur publiée. Si l'archive a été modifiée, même d'un octet, la construction s'arrête. C'est une protection contre la compromission de la chaîne d'approvisionnement.
+5. **Des en-têtes de sécurité posés par nginx.** La **Content-Security-Policy** (CSP) dit au navigateur : « n'exécute que les scripts venus de ce site, jamais de script écrit dans la page ». Même si un pseudonyme contenait `<script>`, le navigateur refuserait de l'exécuter (risque R09). C'est une deuxième barrière après l'échappement du DOM virtuel. Conséquence à retenir pour S1-09 : le DOM virtuel devra écrire les styles par `element.style`, pas par un attribut `style="…"`, que la CSP bloque.
+
+**Le planificateur.** PHP ne tourne que pendant une requête. Si les quatre joueurs ferment leur onglet, personne ne déclenche plus le minuteur. Le service `scheduler` est une courte boucle shell : `timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` une fois par jour. Trois détails :
+- tant que la console `bin/nyx` n'existe pas (S1-08), il attend sans rien faire ;
+- une commande en échec n'est signalée qu'une fois, sinon les journaux recevraient une ligne toutes les 15 s ;
+- `sleep 15 & wait` au lieu de `sleep 15` : un `sleep` au premier plan bloque le shell, qui ne traite le signal d'arrêt qu'à la fin de l'attente ; avec `wait`, le signal interrompt l'attente aussitôt.
+
+**Les pages d'amorce.** Le critère du ticket (« localhost:8080 et /api répondent ») doit être vérifiable dès aujourd'hui, avant le framework. Trois fichiers provisoires le permettent : une page HTML sans style, une feuille SCSS vide et un `index.php` en PHP brut qui implémente déjà la vraie route `GET /api/health` du contrat, avec le format d'erreur unique (404 `ROUTE_NOT_FOUND`, 405 `METHOD_NOT_ALLOWED`, 503 `SERVICE_UNAVAILABLE` avec `Retry-After`). Le noyau de nyx-php (S1-02) le remplacera en gardant le même comportement.
+
+**Comment c'est vérifié.** `scripts/verifier-docker.sh` fait 25 contrôles (santé des services, en-têtes, codes HTTP, base de tests, isolement de n8n, absence de `.env` dans Git). Il a été lancé sur un **clone neuf** du dépôt, comme le demande le ticket, puis chaque protection a été testée en la faisant échouer : base arrêtée (503), `@import` ajouté (compilation refusée), fausse console (un seul message d'échec). La CI le reprendra au ticket S1-16.
+
+**Un incident pendant la vérification, et la leçon.** Le premier test a utilisé le nom de projet `ludo-verif`, déjà pris par un autre projet Docker de la machine. Docker Compose a remplacé ses conteneurs `db`, `php` et `nginx`. Les données de ce projet n'ont pas été touchées : ses volumes sont restés intacts, car PostgreSQL 16 a refusé de s'initialiser dans un dossier qui contenait déjà des données. Les conteneurs de cet autre projet se recréent avec `docker compose up` dans son dossier. **Leçon** : le nom du projet Compose (`name: ludo`) préfixe tous les conteneurs, volumes et réseaux, et deux projets du même nom partagent tout. Avant de lancer un test, vérifier que le nom est libre (`docker ps -a`, `docker volume ls`).
 
 ---
 
@@ -1127,3 +1162,5 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 27. Que faites-vous quand vous trouvez un bug ? (Une issue « Anomalie » avec une gravité. On le reproduit, puis on écrit d'abord un test qui échoue, on corrige sur une branche fix/, on rejoue toute la suite et on note « Vérifiée » dans le registre. Une anomalie bloquante passe avant toute autre tâche ; un sprint ne se termine pas avec une bloquante ouverte.)
 28. Montrez-moi qu'on peut ajouter une fonctionnalité sans refonte. (Prenons une nouvelle carte : une ligne en base, une valeur d'énumération dans le contrat, qui est un ajout compatible, l'effet dans le module de règles, et des cas dans le fichier partagé, exécutés en PHP et en JS. La route, le composant `Hand` et le rejeu ne changent pas, parce que l'interface lit le type de cible dans les données. Même logique pour un webhook : un écouteur de plus, grâce au patron Observer.)
 29. Pourquoi avoir dit « Go » alors que la validation de l'équipe pédagogique n'était pas arrivée ? (Parce que le Sprint 1 ne construit que les frameworks, qui ne connaissent pas le jeu : un refus du jeu n'en annulerait aucun ticket. La réserve est datée, avant le Sprint 2 où commence le code du jeu, avec une solution de repli. Le risque est donc suivi, pas ignoré.)
+30. Comment garantissez-vous que n8n n'accède jamais directement à la base ? (Par le réseau, pas seulement par la configuration : n8n n'est que sur le réseau Docker `automation`, la base n'est que sur `app`. n8n ne peut même pas résoudre le nom `db`, et il ne reçoit pas le mot de passe. Le script `verifier-docker.sh` le vérifie, et la CI le reprendra.)
+31. Pourquoi n8n 2.50.20 et pas la dernière version ? (La 3.x est sortie le 1er décembre 2026 ; la 2.x reste corrigée jusqu'au 1er décembre 2027 au moins, ce qui couvre tout le projet. Une version exacte évite une montée de version subie : `latest` est passé en 3.x du jour au lendemain. Les ruptures de la 2.0 et de la 3.0 ont été lues : aucun des nœuds prévus n'est retiré, et la montée en 3.x est documentée pour après le rendu.)

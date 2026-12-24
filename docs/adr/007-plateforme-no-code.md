@@ -76,7 +76,7 @@ Calcul : somme des notes × poids. Par exemple, n8n obtient 5×3 + 4×2 + 4×3 +
 |---|---|
 | n8n, FAQ de la licence communautaire : <https://docs.n8n.io/n8n-community-license/community-license/license-faq> | Usage interne auto-hébergé gratuit ; définition de l'usage interne |
 | n8n, guide de migration 1.0 : <https://docs.n8n.io/changelog/v10-migration-guide> | Gestion des utilisateurs obligatoire, fin de l'authentification basique |
-| n8n, ruptures de compatibilité 2.0 : <https://docs.n8n.io/changelog/v20-breaking-changes> | À relire avant de figer la version de l'image (S1-01) |
+| n8n, ruptures de compatibilité 2.0 : <https://docs.n8n.io/changelog/v20-breaking-changes> | Relu le 24/12/2026 avec les ruptures de la 3.0 : image fixée à `n8nio/n8n:2.50.20` (ligne 2.x maintenue jusqu'au 1er/12/2027 au moins), voir [docker.md § 6](../architecture/docker.md#6-n8n--ruptures-de-compatibilité-lues) |
 | Forum n8n, proposition de vérification HMAC dans le nœud Webhook : <https://community.n8n.io/t/feature-proposal-hmac-signature-verification-for-webhook-node/223375> | Pas de vérification intégrée aujourd'hui : nœud Crypto ou Code nécessaire |
 | Activepieces, licence : <https://www.activepieces.com/docs/about/license> | Cœur MIT, code « entreprise » sous licence commerciale |
 | Node-RED, licence : <https://nodered.org/about/license/> ; Docker : <https://nodered.org/docs/getting-started/docker> | Apache 2.0, image officielle |

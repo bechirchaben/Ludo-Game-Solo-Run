@@ -78,9 +78,9 @@ Chaque risque de [risques.md](../conception/risques.md) a au moins un type de te
 | Risque | Criticité | Types | Vérification |
 |---|---|---|---|
 | R01 Triche sur le dé ou l'état | 6 | INT, SEC | Une requête `roll` qui contient une valeur : valeur ignorée ; un état envoyé : 422 |
-| R02 Actions illégales | 9 | INT, RULE | Les 18 cas `INT-X01` à `INT-X18` ; chaque refus présent dans le journal |
+| R02 Actions illégales | 9 | INT, RULE | Les 18 cas `INT-X1-01` à `INT-X18-01` ; chaque refus présent dans le journal |
 | R03 Actions simultanées | 6 | CONC, INT | `CONC-01` (dernière place), `CONC-02` (deux coups) : une seule requête appliquée, l'autre 409 |
-| R04 Double clic, requête rejouée | 6 | INT | Même clé d'idempotence deux fois : un coup en base, deux réponses identiques (`INT-X17`) |
+| R04 Double clic, requête rejouée | 6 | INT | Même clé d'idempotence deux fois : un coup en base, deux réponses identiques (`INT-X17-01`) |
 | R05 Joueur absent | 6 | SYNC, RULE | Échéance dépassée sans requête : action automatique ; 3 tours automatiques : exclusion |
 | R06 Divergence aperçu / serveur | 4 | RULE | Le fichier de cas partagé passe à l'identique en PHP et en JS |
 | R07 Rejeu infidèle | 6 | INT | État final reconstruit = état final enregistré, sans aucun tirage |
@@ -107,8 +107,9 @@ Format : `TYPE-MODULE-NN` (ex. `PHP-ROUT-01`, `JS-VDOM-03`, `INT-AUTH-02`, `A11Y
 | Cas déjà rédigés | Deviennent |
 |---|---|
 | T1 à T7 ([règles § 11](../conception/regles-du-jeu.md)) | `RULE-T1-01` à `RULE-T7-01` (les variantes d'un même exemple prennent `-02`, `-03`…) |
-| X1 à X18 ([machines à états § 6](../conception/machines-a-etats.md)) | `INT-X01` à `INT-X18` |
+| X1 à X18 ([machines à états § 6](../conception/machines-a-etats.md)) | `INT-X1-01` à `INT-X18-01` (même règle pour les variantes) |
 | SYNC-01 à SYNC-12 ([synchronisation](../architecture/synchronisation.md)) | inchangés |
+| `GAME-*` des critères de vérification du backlog (S2-02 à S3-14), corrigés à la [revue du Sprint 0](../pilotage/revues/sprint-0.md) | famille du § 3 : `INT-AUTH`, `INT-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `INT-HMAC`, `RULE-PASSIVE`, `RULE-ABIL`, `RULE-CARD`, `RULE-AUTO`, `INT-CHAT`, `INT-GAME`, `RULE-NIGHT`, `INT-GDPR` |
 | Tests de vérification des risques | repris dans le cas qui les couvre, avec le risque dans la colonne « Exigence » |
 
 Un identifiant n'est **jamais réutilisé** : un cas supprimé garde son numéro, marqué « Retiré ».
@@ -139,8 +140,8 @@ Un identifiant n'est **jamais réutilisé** : un cas supprimé garde son numéro
 | Sprint | Familles de cas ajoutées |
 |---|---|
 | 1 | `STAT-`, `PHP-` (nyx-php), `JS-` (nyx-js) |
-| 2 | `RULE-T*`, `INT-AUTH`, `INT-ROOM`, `INT-X*`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
-| 3 | `RULE-` des cartes, capacités, passifs et de la nuit, `INT-CHAT`, `INT-REPLAY`, `INT-AI`, `INT-GDPR`, `INT-HMAC`, `REC-NC-01` et `REC-NC-02`, `PERF-SQL` |
+| 2 | `RULE-T*`, `INT-AUTH`, `INT-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `INT-X*`, `INT-HMAC`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
+| 3 | `RULE-` des cartes, capacités, passifs et de la nuit, `RULE-AUTO`, `INT-CHAT`, `INT-GAME`, `INT-REPLAY`, `INT-AI`, `INT-GDPR`, `REC-NC-01` et `REC-NC-02`, `PERF-SQL` |
 | 4 | Campagne complète, audits, `REC-` restants |
 
 ## 8. Critères d'entrée et de sortie
@@ -210,13 +211,13 @@ flowchart LR
 - **Pas de navigateur piloté** : les parcours d'interface sont manuels, donc plus rares. Les modules purs portent l'essentiel de la logique côté client pour réduire ce qui n'est testable qu'à la main.
 - **Pas de couverture de code** mesurée (ADR 008) : remplacée par la traçabilité des § 3 et § 4.
 
-## 12. Décisions prises par cette stratégie (à valider)
+## 12. Décisions prises par cette stratégie (validées le 23/12/2026)
 
 | N° | Décision | Pourquoi |
 |---|---|---|
 | Q-1 | Tests d'intégration **dans le processus** : une `Request` passée à `Kernel::handle()`, sur une base `ludo_test` recréée à chaque exécution, chaque test dans une transaction annulée | Toute la pile est testée sans serveur web, vite et de façon isolée, avec le lanceur maison |
 | Q-2 | Cas de **concurrence** (`CONC-`) par un script shell de `curl` en parallèle contre la pile Docker, dans un job CI séparé | Deux transactions réellement simultanées ne se simulent pas dans un seul processus PHP |
-| Q-3 | Identifiants `TYPE-MODULE-NN` avec les modules abrégés du backlog ; T1-T7 deviennent `RULE-T*`, X1-X18 deviennent `INT-X*`, SYNC-xx inchangés ; `GAME-RULE-` et `GAME-CONC-` des tickets S2-07 et S2-08 deviennent `RULE-` et `CONC-` ; un numéro n'est jamais réutilisé | Traçabilité stable de l'exigence au test, et lien avec les documents déjà écrits |
+| Q-3 | Identifiants `TYPE-MODULE-NN` avec les modules abrégés du backlog ; T1-T7 deviennent `RULE-T*`, X1-X18 deviennent `INT-X*`, SYNC-xx inchangés ; `GAME-RULE-` et `GAME-CONC-` des tickets S2-07 et S2-08 deviennent `RULE-` et `CONC-` (complété à la revue du Sprint 0 : les 13 autres `GAME-*` du backlog prennent la famille du § 3) ; un numéro n'est jamais réutilisé | Traçabilité stable de l'exigence au test, et lien avec les documents déjà écrits |
 | Q-4 | Trois niveaux de gravité avec un délai chacun ; une anomalie bloquante passe avant toute autre tâche | Règle simple, compatible avec la règle de coupe des sprints |
 | Q-5 | Sortie de sprint : 0 bloquante ouverte ; livraison : 0 bloquante et 0 majeure | Critère mesurable, noté dans chaque revue |
 | Q-6 | Couple de référence pour le lecteur d'écran : **NVDA + Firefox** sous Windows | Gratuit, le plus utilisé avec NVDA, et c'est l'outil de l'audit RGAA (S4-04) |

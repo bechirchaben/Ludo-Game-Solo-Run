@@ -23,6 +23,7 @@ Statuts : `Ouverte` → `En cours` → `Corrigée` (PR fusionnée) → `Vérifi�
 
 | Sprint | Ouvertes | Corrigées | Refusées | Restant ouvertes à la revue (B / M / m) |
 |---|---|---|---|---|
+| 0 | 0 | 0 | 0 | 0 / 0 / 0 (aucun code ; défauts de documents listés dans la [revue du Sprint 0](../pilotage/revues/sprint-0.md#5-anomalies-et-défauts-trouvés)) |
 | 1 | | | | |
 | 2 | | | | |
 | 3 | | | | |

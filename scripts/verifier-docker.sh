@@ -4,6 +4,10 @@
 # Repris par la CI au ticket S1-16.
 set -u
 
+# Ports publiés : variable d'environnement, sinon valeur de .env (comme Compose), sinon défaut.
+env_value() { [ -f .env ] && sed -n "s/^$1=//p" .env | tr -d "\r" | tail -n 1; }
+APP_PORT="${APP_PORT:-$(env_value APP_PORT)}"
+N8N_PORT="${N8N_PORT:-$(env_value N8N_PORT)}"
 APP="http://localhost:${APP_PORT:-8080}"
 N8N="http://localhost:${N8N_PORT:-5678}"
 failures=0

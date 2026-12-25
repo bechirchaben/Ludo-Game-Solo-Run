@@ -71,7 +71,9 @@ services:
     volumes:
       - .:/var/www
     depends_on:
-      db:
+      # php crée vendor/ au premier démarrage : on l'attend pour ne pas lancer deux
+      # « composer install » en même temps sur le même dossier.
+      php:
         condition: service_healthy
     networks: [app, automation]
     restart: unless-stopped

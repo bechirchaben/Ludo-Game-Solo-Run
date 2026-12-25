@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 24/12/2026 (session 5, début du Sprint 1) |
+| **Date de mise à jour** | 24/12/2026 (session 6, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,12 +14,42 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-01** (#22) : valider les choix Docker (n8n 2.50.20, deux réseaux, PHP 8.3 conservé, voir [decisions.md](decisions.md)), puis fusionner la PR `chore/22-docker-compose`. Premier lancement chez soi : `cp .env.example .env`, remplacer les `change-me`, `docker compose up -d --build`, `sh scripts/verifier-docker.sh`.
-2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-02** (#23) : noyau HTTP de nyx-php. Il remplace le point d'entrée provisoire `apps/ludo/api/public/index.php` en gardant `GET /api/health` et le format d'erreur ; fixer l'emplacement de `composer.json` (racine, autoload `Nyx\\` et `Ludo\\`). Points laissés par S1-01 : console dans `apps/ludo/api/bin/nyx` (S1-08) ; styles du DOM virtuel par `element.style` à cause de la CSP (S1-09) ; secret HMAC côté n8n sans `$env` (S2-12) ; `timers:tick` silencieux quand il n'a rien fait (S3-04).
-4. Actions de la rétrospective : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
+1. **S1-02** (#23) : valider les choix du noyau, listés dans [decisions.md](decisions.md) et [nyx-php.md § 10](../architecture/nyx-php.md#10-écarts-entre-la-conception-et-le-code) :
+   - `composer.json` à la racine, `vendor/` créé au démarrage ;
+   - lanceur de tests avancé de S1-08 ;
+   - `ErrorGuard` pour les erreurs fatales ;
+   - écarts avec les diagrammes.
+
+   Puis fusionner la PR `feat/23-noyau-http`. Les tests du framework se lancent avec `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php`.
+2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
+3. **S1-03** (#24) : routeur de nyx-php. Il remplace l'aiguillage provisoire de `Ludo\Health\HealthHandler` (404 et 405) par `Router`. `RouteNotFoundException` et `MethodNotAllowedException` héritent de `HttpException`. Ensuite : S1-04 (conteneur, qui partagera `Config`), S1-05 (middlewares : `ErrorHandlerMiddleware` reprend `JsonExceptionHandler`, `JsonBodyMiddleware` appelle `Request::decodeJsonBody()`).
+4. **Points laissés par S1-01** :
+   - console dans `apps/ludo/api/bin/nyx` (S1-08), qui reprend `TestRunner` pour les tests du framework et du jeu ;
+   - styles du DOM virtuel par `element.style`, à cause de la CSP (S1-09) ;
+   - secret HMAC côté n8n sans `$env` (S2-12) ;
+   - `timers:tick` silencieux quand il n'a rien fait (S3-04).
+5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 6 — 24/12/2026 — Noyau HTTP de nyx-php (S1-02)
+**Fait** :
+- **Ouverture.** PR #105 fusionnée (#22 terminé), choix Docker de S1-01 validés ; #23 passé en cours.
+- **Code du framework** ([frameworks/nyx-php/src/](../../frameworks/nyx-php/src/)) :
+  - `Http` : `Kernel`, `Request` immuable, `Response`, `JsonResponse`, `EmptyResponse`, `HttpException` (10 fabriques), `JsonExceptionHandler`, `ErrorGuard`, `DeferredTaskQueue` ;
+  - `Config` : `DotEnvLoader` et `Config` typée ;
+  - `Support` : horloges, journaux, `Uuid` ;
+  - `Testing` : `TestCase`, `Assertions`, `TestRunner`, `TestReport`.
+- **Branchements** :
+  - `composer.json` à la racine (autoload seulement) ;
+  - `docker/php/entrypoint.sh` crée `vendor/` au premier démarrage, et `scheduler` attend `php` ;
+  - `index.php` passe par le noyau, `/api/health` est servi par `Ludo\Health\HealthHandler` ;
+  - `verifier-docker.sh` lit les ports dans `.env`.
+- **Tests** : **30 tests, 356 assertions, 0 échec**, cas PHP-KER-01 à 07. Contre-épreuve : 2 défauts introduits, 3 échecs détectés. Règle d'or : 0 ligne.
+- **Vérification de la pile** sur un clone neuf avec `APP_DEBUG=0` :
+  - 25 contrôles, 0 échec ;
+  - erreur fatale dans PHP-FPM, configuration invalide, `vendor/` absent et base arrêtée : JSON à chaque fois.
+- **Documents mis à jour** : nyx-php.md (§ 2, § 8, nouveau § 10 avec les écarts et les cas), docker.md, CHANGELOG de nyx-php, CLAUDE.md (commande des tests), EXIGENCES (B1 « point d'entrée… » ☑).
 
 ### Session 5 — 24/12/2026 — Lancement du Sprint 1, Docker en une commande (S1-01)
 **Fait** :

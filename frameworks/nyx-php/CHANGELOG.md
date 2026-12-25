@@ -8,3 +8,19 @@ Tags Git : `php-vX.Y.Z`.
 
 ### Ajouté
 - Structure initiale du dossier.
+- **Noyau HTTP** (S1-02, #23) :
+  - `Kernel`, qui garantit une réponse JSON même si tout ce qui suit lève une exception ;
+  - `Request` immuable (`fromGlobals`, `create`, corps JSON → 400 `INVALID_JSON`) ;
+  - `Response`, `JsonResponse` et `EmptyResponse` ;
+  - en-têtes sans casse, avec refus des retours à la ligne ;
+  - tâches différées (`DeferredTaskQueue`).
+- **Gestion centralisée des erreurs** :
+  - `HttpException` avec fabriques nommées : 400, 401, 403, 404, 405 + `Allow`, 409, 415, 422, 429 + `Retry-After`, 503 ;
+  - `JsonExceptionHandler`, qui répond un 500 générique sans trace (détail seulement si `APP_DEBUG=1`) ;
+  - `ErrorGuard` : avertissements, exceptions hors du noyau et erreurs fatales → JSON.
+- **Configuration** : `DotEnvLoader` (syntaxe réduite, erreurs avec numéro de ligne) et `Config` typée (`string`, `int`, `bool`).
+- **Services transverses** : `ClockInterface`, `SystemClock`, `FrozenClock`, `LoggerInterface`, `StreamLogger` (JSON sur stderr), `MemoryLogger` et `Uuid` (v4).
+- **Lanceur de tests**, avancé depuis S1-08 :
+  - `TestCase`, `Assertions`, `TestRunner` et `TestReport` ;
+  - identifiants `@case` du cahier de tests ;
+  - commande `bin/run-tests.php`.

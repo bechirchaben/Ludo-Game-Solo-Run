@@ -207,3 +207,32 @@
 - Vérification : versions relevées à la source (API des versions GitHub pour n8n et Dart Sass, images tirées et inspectées pour PHP, nginx, PostgreSQL et n8n) ; pages officielles des ruptures n8n 2.0 et 3.0 et de la politique de support lues par un sous-agent, avec la source de chaque fait ; environnement lancé sur un clone neuf avec des secrets générés ; 25 contrôles passés ; contre-épreuves (base arrêtée, `@import`, fausse console, recompilation en mode `watch` depuis Windows).
 - Corrections : l'IA a d'abord lancé le test sous le nom `ludo-verif` sans vérifier qu'il était libre. Un autre projet Docker de la machine portait ce nom : ses conteneurs ont été remplacés. L'IA a arrêté ses conteneurs, vérifié que les volumes de ce projet n'avaient pas été modifiés (PostgreSQL 16 a refusé de s'initialiser sur ses données, et le volume n8n était neuf), supprimé uniquement ce qu'elle avait créé, puis relancé sous un nom vérifié libre. Autres corrections : la règle « fichiers cachés interdits » de nginx a été placée avant la règle des fichiers statiques, car nginx teste les expressions régulières dans l'ordre ; le planificateur affichait d'abord un échec toutes les 15 s, puis seulement un changement d'état.
 - Analyse critique : le choix de n8n 2.50.20 plutôt que 3.7.6, la séparation en deux réseaux et le maintien de PHP 8.3 sont des propositions de l'IA, marquées « à valider ». L'incident montre qu'une commande Docker agit sur toute la machine, pas seulement sur le dépôt : vérifier qu'un nom de projet est libre fait désormais partie de la procédure de test.
+
+**Session 6 — Noyau HTTP de nyx-php (S1-02)** :
+- **Prompt** : « Fusionne la PR #105 et passe au ticket S1-02. » La réponse a aussi validé les choix Docker de S1-01.
+- **Résultat** :
+  - **Framework** :
+    - noyau HTTP (`Kernel`, `Request` immuable, réponses JSON, tâches différées) ;
+    - `HttpException` à fabriques nommées et gestionnaire d'exceptions au format unique ;
+    - filet `ErrorGuard` pour les erreurs fatales ;
+    - `.env`, `Config` typée, horloge, journal JSON, UUID ;
+    - noyau du lanceur de tests, avancé depuis S1-08.
+  - **Application et environnement** :
+    - `composer.json` à la racine, autochargeur créé au démarrage du conteneur ;
+    - `/api/health` derrière le noyau ;
+    - 30 tests, cas PHP-KER-01 à 07.
+- **Vérification** :
+  - tests lancés dans l'image PHP du projet : 30 réussis, 356 assertions ;
+  - contre-épreuve : deux défauts introduits, détectés par 3 échecs et le code de sortie 1 ;
+  - `php -l` sur tous les fichiers ;
+  - règle d'or ;
+  - pile complète sur un clone neuf, sous un nom de projet vérifié libre au préalable : 25 contrôles ;
+  - erreur fatale et configuration invalide provoquées dans PHP-FPM, `vendor/` absent, base arrêtée : JSON à chaque fois ;
+  - projet de test entièrement supprimé ensuite.
+- **Corrections** :
+  - **Règle d'or.** Les premiers tests du framework utilisaient des exemples du jeu (`/api/games`, `gameId`, `GAME_BUSY`). Le `grep` de la règle d'or l'a signalé avant le commit, et ils ont été remplacés par des exemples neutres.
+  - **Contre-épreuve bloquée.** La première version commentait `ob_end_clean()` et laissait une boucle `while` sans fin : le conteneur a été arrêté par son identifiant, puis la mutation a été refaite avec un `break`.
+  - **Ports du script de vérification.** Le script ne lisait pas les ports dans `.env` : il visait toujours 8080, alors que le clone de test utilisait un autre port. Corrigé.
+- **Analyse critique** :
+  - Le lanceur de tests avancé de S1-08, l'emplacement de `composer.json`, l'ajout d'`ErrorGuard` et les écarts avec les diagrammes sont des propositions de l'IA, marquées « à valider » et tracées dans nyx-php.md § 10.
+  - Tous les tests ont passé du premier coup. C'est pour cela que la contre-épreuve était nécessaire : sans elle, rien ne montrait qu'ils pouvaient échouer.

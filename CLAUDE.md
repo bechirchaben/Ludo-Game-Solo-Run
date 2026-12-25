@@ -94,7 +94,8 @@
 | Migrations | `docker compose exec php php bin/nyx migrate` |
 | Données de démo | `docker compose exec php php bin/nyx seed` |
 | Lister les routes | `docker compose exec php php bin/nyx routes:list` |
-| Tests PHP | `docker compose exec php php bin/nyx test` |
+| Tests PHP | `docker compose exec php php bin/nyx test` (à partir de S1-08) |
+| Tests du framework PHP seul | `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php [filtre]` |
 | Tests JS | `node --test frameworks/nyx-js/tests/` |
 | Compiler SASS | `docker compose run --rm sass` (ou `… sass watch` en développement) |
 | Vérifier l'environnement | `sh scripts/verifier-docker.sh` |

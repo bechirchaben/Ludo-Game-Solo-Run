@@ -43,11 +43,11 @@
 | Exigence | Preuve | Ticket(s) | ✓ |
 |---|---|---|---|
 | B1 PHP 8.2+, strict, PSR-4, SOLID, interfaces/abstraites/traits | frameworks/nyx-php | S1-02…08 | ☐ |
-| B1 Point d'entrée unique, Request/Response, JSON, erreur unique | idem | S1-02 | ☐ |
+| B1 Point d'entrée unique, Request/Response, JSON, erreur unique | idem ([nyx-php.md § 10](../architecture/nyx-php.md#10-écarts-entre-la-conception-et-le-code), cas PHP-KER-01 à 07) | S1-02 | ☑ |
 | B1 Routeur (méthodes, params typés, groupes, 404/405) | idem | S1-03 | ☐ |
 | B1 Corps JSON, CORS, auth, rate limit | idem | S1-05 | ☐ |
 | B1 Conteneur DI autowiring (Reflection) | idem | S1-04 | ☐ |
-| B1 Exceptions centralisées, .env, validation ≥ 8 règles | idem | S1-02, S1-06 | ☐ |
+| B1 Exceptions centralisées, .env, validation ≥ 8 règles | idem (exceptions et `.env` ☑ en S1-02 ; validation en S1-06) | S1-02, S1-06 | ☐ |
 | B1 ≥ 4 patrons documentés dans le code | idem | S1-02…08 | ☐ |
 | B1 CLI ≥ 3 commandes | bin/nyx | S1-08 | ☐ |
 | B2 PDO, préparées, query builder, Repository, hydratation | nyx-php/Database | S1-07 | ☐ |

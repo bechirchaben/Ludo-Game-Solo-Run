@@ -33,6 +33,7 @@
 | 25/12/2026 | 7 — Routeur de nyx-php (S1-03) | Choix du noyau validés ; ajout de §4.10 « Le routeur de nyx-php » ; §5.2 aligné sur le vrai routeur ; §9 : questions 35 à 37 |
 | 25/12/2026 | 8 — Conteneur d'injection de nyx-php (S1-04) | Choix du routeur validés ; ajout de §4.11 « Le conteneur d'injection de nyx-php » ; §5.3 aligné sur le vrai conteneur ; §9 : questions 38 à 40 |
 | 25/12/2026 | 9 — Middlewares et événements de nyx-php (S1-05) | Choix du conteneur validés ; ajout de §4.12 « Les middlewares et les événements de nyx-php » ; §5.4, §5.5 et §5.9 alignés sur le vrai code ; §9 : questions 41 à 43 ; correction : suppression d'un bloc de 946 lignes recopié par erreur au milieu du §4.10 (session 7) |
+| 25/12/2026 | 10 — Validation de nyx-php (S1-06) | Choix des middlewares validés ; ajout de §4.13 « Le composant de validation de nyx-php » ; §9 : questions 44 à 46 |
 
 ## Sommaire
 
@@ -1092,6 +1093,49 @@ Pourquoi un HMAC de la clé ? La clé contient l'IP. Un SHA-256 seul se retrouve
 
 **Ce qui attend.** Le limiteur et le vérificateur de jetons ne sont pas encore câblés dans l'application. La table sera créée par `migrate` (S1-08), et les jetons arrivent avec les comptes (#39). `ApiKeyMiddleware`, `HmacSigner` et le client HTTP sont reportés au ticket des webhooks (#49), où ils serviront.
 
+### 4.13 Le composant de validation de nyx-php (S1-06)
+
+> Code : [frameworks/nyx-php/src/Validation/](frameworks/nyx-php/src/Validation/), tests : [frameworks/nyx-php/tests/Validation/](frameworks/nyx-php/tests/Validation/). Document : [nyx-php.md § 10.6](docs/architecture/nyx-php.md#106-validation-s1-06-27).
+
+**Le problème qu'il résout.** Le serveur ne fait jamais confiance au client : un pseudonyme de 2 lettres, un e-mail sans « @ » ou un champ `isAdmin` ajouté à la main doivent être refusés **avant** d'arriver en base. Le registre RGPD (§ 3.8) liste déjà les règles de chaque champ ; le validateur les applique.
+
+**Comment on l'utilise.**
+```php
+$data = $validator->validate($request->body(), [
+    'nickname' => ['required', 'string', 'min_length:3', 'max_length:20', 'pattern:/^[A-Za-z0-9_-]+$/'],
+    'email'    => ['required', 'string', 'email', 'max_length:254'],
+    'avatar'   => ['in:1,2,3'],
+]);
+```
+Si tout va bien, `$data` contient **seulement** ces champs. Sinon, une `ValidationException` part en 422 :
+```json
+{"error": {"code": "VALIDATION_FAILED", "message": "Certains champs sont invalides.",
+  "details": {"fields":   {"nickname": ["min_length"], "email": ["email"]},
+              "messages": {"nickname": ["Au moins 3 caractères."], "email": ["Adresse e-mail invalide."]}}}}
+```
+`fields` est le format du contrat (le client choisit son message par code) ; `messages` donne directement un texte en français, à afficher sous le champ.
+
+**Le patron Strategy.** Chaque règle est une petite classe qui répond à la même interface : `name()`, `passes($valeur)`, `message()`. Le validateur ne sait pas ce que fait une règle ; il lui demande seulement « cette valeur passe-t-elle ? ». On peut donc ajouter une règle sans toucher au validateur : c'est le O de SOLID (ouvert à l'extension, fermé à la modification).
+
+**Le patron Factory.** On écrit `'min_length:3'` (un texte, facile à lire), et `RuleFactory` le transforme en `new MinLengthRule(3)`. Elle vérifie les paramètres **dès la création** : `min_length:abc` ou `integer_between:6,1` sont refusés avec un message qui nomme la règle. C'est une erreur du développeur, donc un 500, pas un 422.
+
+**Les règles personnalisées.** Critère du ticket : l'application peut enregistrer ses propres règles.
+```php
+$rules->register('multiple_of', fn (array $params) => new MultipleOfRule((int) $params[0]));
+// puis : 'seconds' => ['required', 'multiple_of:15']
+```
+On peut aussi glisser directement un objet règle dans la liste, pour un usage unique. Une règle fournie (`required`…) ne peut pas être remplacée : elle ne doit pas changer de sens en silence.
+
+**Quatre choix qui comptent.**
+1. **Tous les champs d'un coup.** L'utilisateur voit toutes ses erreurs en une fois, au lieu de les corriger une par une.
+2. **Une erreur par champ**, la première dans l'ordre déclaré. « Doit être un texte » suffit ; ajouter « au moins 3 caractères » pour un nombre serait du bruit.
+3. **Liste blanche.** Un champ non décrit n'est jamais renvoyé : impossible de glisser `isAdmin: true` dans une inscription (affectation de masse).
+4. **Aucune transformation.** Retirer les espaces ou mettre en minuscules est le travail de l'application, avant la validation : le validateur dit oui ou non, il ne change rien.
+
+**Un piège évité : compter les caractères.** `strlen('é')` vaut 2 (octets en UTF-8) ; `mb_strlen('é', 'UTF-8')` vaut 1. Un pseudonyme « Zoé » doit faire 3 caractères. La contre-épreuve a montré que le premier test ne le prouvait pas : `éèà` passe dans les deux cas. Le test refuse maintenant `éé` (2 caractères, mais 4 octets).
+
+**Tests.** 8 tests, cas PHP-VAL-01 à 04 ; au total **89 tests**. Vérifié aussi dans la vraie pile, par une route d'essai ajoutée seulement dans un clone jetable.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -1424,3 +1468,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 41. Qu'est-ce qu'un middleware, et comment votre pipeline l'enchaîne-t-il ? (Une étape qui entoure le contrôleur : elle reçoit la requête et « la suite », et peut agir avant, après, ou répondre seule. Le pipeline donne à chaque middleware une copie de lui-même avancée d'un cran ; quand la liste est finie, il appelle le gestionnaire final. Les réponses remontent dans l'ordre inverse. C'est le patron Chain of Responsibility.)
 42. Pourquoi une fenêtre glissante en base, et que se passe-t-il si deux requêtes arrivent en même temps ? (Une fenêtre fixe laisse passer le double de la limite à cheval sur deux minutes ; la glissante regarde toujours les 60 dernières secondes. PHP ne garde rien entre deux requêtes et nous n'avons pas de Redis, d'où la table. Un verrou consultatif PostgreSQL par clé sérialise les requêtes simultanées : 20 requêtes pour une limite de 10 en donnent exactement 10 admises.)
 43. Pourquoi l'authentification passe-t-elle avant la limite de débit, et la barrière d'erreurs après CORS ? (Après l'authentification, on connaît le compte : le débit est compté par compte et non par IP, ce qui ne pénalise pas plusieurs joueurs derrière la même box. La barrière d'erreurs transforme l'exception en réponse JSON ; placée après CORS, cette réponse repasse par CORS et reçoit ses en-têtes, donc un front autorisé peut lire le message d'erreur.)
+44. Comment ajoutez-vous une règle de validation sans modifier le framework ? (Chaque règle implémente `RuleInterface` : nom, test, message. Le validateur ne connaît que cette interface : patron Strategy, principe ouvert/fermé. L'application enregistre sa règle avec `RuleFactory::register('nom', fabrique)` et l'écrit ensuite `'nom:paramètres'` comme les autres, ou passe directement l'objet.)
+45. Pourquoi le validateur renvoie-t-il seulement les champs décrits ? (Pour empêcher l'affectation de masse : un client qui ajoute `isAdmin: true` au corps ne peut pas le faire arriver jusqu'à la base. Le contrôleur n'utilise que le résultat du validateur, jamais le corps brut.)
+46. Quelle différence entre un 422 `VALIDATION_FAILED` et un 500 dû à la validation ? (Le 422 vient des données de l'utilisateur : il doit corriger sa saisie, chaque champ a son message. Le 500 vient du code : une règle inconnue ou mal écrite dans la description. Il est journalisé et se voit au premier essai, même avec des données valides.)

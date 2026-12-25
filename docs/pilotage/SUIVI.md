@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 25/12/2026 (session 9, Sprint 1) |
+| **Date de mise à jour** | 25/12/2026 (session 10, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,16 +14,17 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-05** (#26) : valider les règles des middlewares, listées dans [decisions.md](decisions.md) et [nyx-php.md § 10.5](../architecture/nyx-php.md#105-middlewares-et-événements-s1-05-26) :
-   - CORS limité à `APP_URL`, 403 pour la pré-vérification d'une autre origine ;
-   - compteur de débit propre aux routes avec `rateLimit()`, refus non compté ;
-   - `ApiKeyMiddleware`, `HmacSigner` et `CurlHttpClient` reportés à S2-12 (#49).
+1. **S1-06** (#27) : valider les règles du validateur, listées dans [decisions.md](decisions.md) et [nyx-php.md § 10.6](../architecture/nyx-php.md#106-validation-s1-06-27) :
+   - première règle en échec par champ, résultat limité aux champs décrits ;
+   - `details.messages` en français ajouté à `details.fields` du contrat ;
+   - normalisation laissée à l'application.
 
-   Puis fusionner la PR `feat/26-middlewares`. Tests : `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php PHP-MW` (dans le conteneur, le test PostgreSQL du limiteur s'exécute aussi).
+   Puis fusionner la PR `feat/27-validation`. Tests : `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php PHP-VAL`.
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-06** (#27) : validation (≥ 8 règles, toutes les erreurs par champ en une fois, 422 `VALIDATION_FAILED`).
+3. **S1-07** (#28) : couche d'accès aux données (PDO, constructeur de requêtes, Repository, transactions imbriquées). Elle fournira la connexion partagée que `SlidingWindowRateLimiter` attend.
 4. **Points laissés par S1-01 et S1-05** :
    - console dans `apps/ludo/api/bin/nyx` (S1-08), qui reprend `TestRunner` ; `migrate` devra créer `nyx_rate_limits` à partir de `frameworks/nyx-php/migrations/` ;
+   - règle personnalisée « 72 octets au plus » pour le mot de passe (registre RGPD § 5), avec les comptes (#39) ;
    - câbler `RateLimitMiddleware` (120 par minute, `RATE_LIMIT_PER_MINUTE`) et `SlidingWindowRateLimiter` après S1-07 et S1-08 ; le vérificateur de jetons avec les comptes (#39) ;
    - styles du DOM virtuel par `element.style`, à cause de la CSP (S1-09) ;
    - secret HMAC côté n8n sans `$env` (S2-12) ;
@@ -31,6 +32,15 @@
 5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 10 — 25/12/2026 — Validation de nyx-php (S1-06)
+**Fait** :
+- **Ouverture.** PR #109 fusionnée (#26 terminé), choix des middlewares validés ; #27 passé en cours.
+- **Code du framework** ([frameworks/nyx-php/src/Validation/](../../frameworks/nyx-php/src/Validation/)) : `Validator`, `RuleInterface`, `RuleFactory` (`register()`), `ValidationException` (422), 9 règles dans `Rule/`.
+- **Application** : `RuleFactory` partagée par le conteneur ([config/services.php](../../apps/ludo/api/config/services.php)).
+- **Tests** : écrits avant le code (8 échecs au départ), puis **89 tests, 0 échec** (1 ignoré hors conteneur ; 89 réussis dans le conteneur) ; cas PHP-VAL-01 à 04. Contre-épreuve : 4 défauts introduits ; « longueur en octets » a d'abord survécu, le test a été renforcé (`éé`), puis tous détectés. Règle d'or : 0 ligne.
+- **Vérification de la pile** sur un clone neuf (`APP_DEBUG=0`) : route d'essai ajoutée dans le clone seulement → 422 avec `fields` et `messages`, 422 `required`, 200 sans `isAdmin` ; script de vérification sans échec.
+- **Documents mis à jour** : nyx-php.md (§ 8, nouveau § 10.6), CHANGELOG de nyx-php, EXIGENCES (B1 « Exceptions centralisées, .env, validation ≥ 8 règles » ☑), decisions.md.
 
 ### Session 9 — 25/12/2026 — Middlewares et événements de nyx-php (S1-05)
 **Fait** :

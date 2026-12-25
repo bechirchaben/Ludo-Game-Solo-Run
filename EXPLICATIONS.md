@@ -31,6 +31,7 @@
 | 24/12/2026 | 5 — Docker Compose en une commande (S1-01) | Go J3 validé ; §4.2 mis à jour (planificateur) ; ajout de §4.8 « L'environnement Docker en détail » ; §9 : questions 30 et 31 |
 | 24/12/2026 | 6 — Noyau HTTP de nyx-php (S1-02) | Choix Docker validés ; ajout de §4.9 « Le noyau HTTP de nyx-php » ; §5.1 aligné sur le vrai point d'entrée ; §9 : questions 32 à 34 |
 | 25/12/2026 | 7 — Routeur de nyx-php (S1-03) | Choix du noyau validés ; ajout de §4.10 « Le routeur de nyx-php » ; §5.2 aligné sur le vrai routeur ; §9 : questions 35 à 37 |
+| 25/12/2026 | 8 — Conteneur d'injection de nyx-php (S1-04) | Choix du routeur validés ; ajout de §4.11 « Le conteneur d'injection de nyx-php » ; §5.3 aligné sur le vrai conteneur ; §9 : questions 38 à 40 |
 
 ## Sommaire
 
@@ -1943,6 +1944,43 @@ Puis la valeur est **convertie** : `'42'` devient l'entier `42`. Le contrôleur 
 
 **Un défaut de S1-02 trouvé en vérifiant.** Sur un clone neuf, `composer install` a pris environ 40 s. Le contrôle de santé de `php` n'en tolérait que 30 (3 essais × 10 s) : `php` passait « unhealthy » et `nginx`, qui l'attend, ne démarrait pas. Correction : `start_period: 120s`, un délai de grâce pendant lequel les échecs ne comptent pas. Le démarrage à froid a été rejoué pour le prouver.
 
+### 4.11 Le conteneur d'injection de nyx-php (S1-04)
+
+> Code : [frameworks/nyx-php/src/Container/](frameworks/nyx-php/src/Container/), câblage du jeu : [apps/ludo/api/config/services.php](apps/ludo/api/config/services.php), tests : [frameworks/nyx-php/tests/Container/](frameworks/nyx-php/tests/Container/). Document : [nyx-php.md § 10.4](docs/architecture/nyx-php.md#104-conteneur-dinjection-s1-04-25).
+
+**Le problème qu'il résout.** `HealthController` a besoin d'une sonde de base, qui a besoin de `Config` et du journal. Sans conteneur, il faut écrire `new HealthController(new PdoDatabaseProbe($config, $logger))` à la main, pour chaque contrôleur ; c'est ce que faisait `index.php` en S1-03. Avec 30 routes, ce câblage deviendrait illisible, et changer une dépendance obligerait à modifier tous ces `new`.
+
+**L'idée : l'injection de dépendances.** Une classe **reçoit** ce dont elle a besoin par son constructeur, elle ne le crée pas. Le conteneur est l'objet qui fait ces `new` à sa place. En test, on lui donne une `FrozenClock` au lieu de l'horloge réelle, et toute la chaîne l'utilise.
+
+**L'autowiring, pas à pas.** `$container->get(HealthController::class)` :
+1. `new ReflectionClass(HealthController::class)` lit la classe ; `getConstructor()->getParameters()` donne `DatabaseProbeInterface $database` ;
+2. pour ce paramètre, le type est une interface : le conteneur cherche sa liaison (`bind(DatabaseProbeInterface, PdoDatabaseProbe)`) et appelle `get(PdoDatabaseProbe::class)` ;
+3. même travail pour `PdoDatabaseProbe` : `Config $config` et `LoggerInterface $logger` sont déjà enregistrés ;
+4. `newInstanceArgs([...])` construit chaque objet, du plus profond au contrôleur.
+
+C'est **récursif** : la profondeur n'a pas de limite, et le contrôleur n'a besoin d'aucune ligne de configuration.
+
+**Les quatre façons de déclarer.**
+
+| Méthode | Ce qu'elle dit | Exemple dans le jeu |
+|---|---|---|
+| `bind(A, B)` | « Quand on demande A, construis B » (objet neuf à chaque fois) | `DatabaseProbeInterface` → `PdoDatabaseProbe` |
+| `singleton(A, …)` | Un seul objet, créé à la première demande puis partagé | `ClockInterface` → `SystemClock`, le `Router`, le `Kernel` |
+| `factory(A, fn)` | Appelle cette fonction à chaque demande | Pour un constructeur qui attend un scalaire |
+| `instance(A, objet)` | Cet objet-là, déjà construit | `Config` et le journal, créés par `index.php` avant le conteneur |
+
+**Quand l'autowiring ne peut pas deviner.** Un paramètre `bool $debug` n'a pas de classe à construire. Le conteneur prend alors sa valeur par défaut ; s'il n'y en a pas, il s'arrête avec un message qui dit quoi faire : « déclarer … avec factory() ». Dans le jeu, `JsonExceptionHandler` reçoit `APP_DEBUG` par une fabrique qui lit `Config`. Le conteneur ne passe **jamais** `null` de lui-même : une erreur muette serait pire qu'une erreur claire.
+
+**La dépendance circulaire.** Si A demande B, qui demande C, qui demande A, une résolution naïve tournerait jusqu'à épuiser la mémoire. Le conteneur garde la **pile** des identifiants en cours de construction. Si on redemande un identifiant déjà dans la pile, il lève `CircularDependencyException` avec la chaîne complète : `CycleA → CycleB → CycleC → CycleA`. La pile est vidée dans un `finally` : après une erreur, le conteneur reste utilisable.
+
+**Un cycle évité dans notre propre câblage.** `Kernel` et `RoutingHandler` attendent tous deux un `RequestHandlerInterface`. Lier cette interface à `RoutingHandler` aurait créé le cycle `RoutingHandler → RequestHandlerInterface → RoutingHandler`. La chaîne du noyau est donc écrite dans une fabrique : c'est exactement le cas que `factory()` et `singleton(…, fn)` servent à régler.
+
+**Le Singleton sans `static`.** `Config`, le journal ou l'horloge n'existent qu'une fois par requête, comme un Singleton classique. Mais c'est le conteneur qui garantit l'unicité, pas un `getInstance()` statique : un test crée son propre conteneur avec ses propres objets, sans état global à nettoyer.
+
+**Tests.** 10 tests, cas PHP-DI-01 à 04 ; au total **56 tests, 562 assertions**. Contre-épreuve : trois défauts (singletons jamais gardés, pile non vidée, valeur par défaut préférée au conteneur), tous détectés.
+
+**Vérifié dans la vraie pile.** Sur un clone neuf, j'ai retiré une ligne de `services.php`. Le client reçoit un 500 générique, et le journal dit exactement quoi corriger : « Paramètre $database de Ludo\Health\HealthController::__construct() : Ludo\Health\DatabaseProbeInterface n'est liée à aucune implémentation : bind() ou singleton() ».
+
 ---
 
 ## 5. Les techniques expliquées
@@ -1971,13 +2009,21 @@ Associe `méthode + chemin` → contrôleur. On transforme `/games/{gameId:int}`
 
 ### 5.3 Conteneur d'injection de dépendances (DI) + Reflection
 **Problème** : `GameController` a besoin de `GameRepository`, qui a besoin de `Database`, qui a besoin de `Config`… Les créer à la main partout est pénible et rigide.
-**Solution** : un conteneur qui lit la signature du constructeur grâce à l'**API Reflection** et crée les dépendances tout seul (*autowiring*).
+**Solution** : un conteneur qui lit la signature du constructeur grâce à l'**API Reflection** et crée les dépendances tout seul (*autowiring*). Version simplifiée du vrai code ([Container.php](frameworks/nyx-php/src/Container/Container.php)) :
 ```php
 $ref = new ReflectionClass($class);
-$params = $ref->getConstructor()?->getParameters() ?? [];
-$args = array_map(fn(ReflectionParameter $p) => $this->get($p->getType()->getName()), $params);
-return $ref->newInstanceArgs($args);
+foreach ($ref->getConstructor()?->getParameters() ?? [] as $p) {
+    $type = $p->getType();
+    $args[] = match (true) {
+        $type instanceof ReflectionNamedType && !$type->isBuiltin() && $this->has($type->getName())
+            => $this->get($type->getName()),         // une classe : on la construit (récursif)
+        $p->isDefaultValueAvailable() => $p->getDefaultValue(),
+        default => throw new ContainerException('… déclarer une fabrique avec factory()'),
+    };
+}
+return $ref->newInstanceArgs($args ?? []);
 ```
+Une pile des classes en cours de construction détecte les cycles (A → B → A). Détails au § 4.11.
 On lie aussi des **interfaces** à des implémentations (`TokenVerifier` → `DbTokenVerifier`) : c'est le **D** de SOLID (dépendre d'abstractions).
 
 ### 5.4 Middlewares (chaîne de responsabilité)
@@ -2244,3 +2290,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 35. Quelle différence entre un 404 et un 405, et que renvoie `/api/games/abc` ? (404 : l'adresse n'existe pour aucune méthode. 405 : elle existe, mais pas pour cette méthode, et l'en-tête `Allow` dit lesquelles sont admises. `abc` n'est pas un entier : aucune route ne correspond, donc 404, même avec une méthode prévue ailleurs.)
 36. Pourquoi typer les paramètres dans la route plutôt que dans le contrôleur ? (Le contrôleur reçoit un `int` déjà vérifié et n'a rien à refaire. Une valeur fausse n'atteint jamais le code métier ni la base. Et un entier trop grand est refusé au lieu d'être tronqué en silence par `(int)`.)
 37. Deux routes peuvent correspondre au même chemin : laquelle gagne ? (La première déclarée. Il n'y a pas de priorité cachée : l'ordre de `routes/api.php` fait foi, et les paramètres typés évitent la plupart des conflits, par exemple `/games/join` contre `/games/{gameId:int}`.)
+38. Qu'est-ce que l'injection de dépendances, et que fait votre conteneur de plus ? (Une classe reçoit ses dépendances par son constructeur au lieu de les créer ; on peut donc lui donner une doublure en test. Le conteneur fait les `new` à sa place : il lit le constructeur par Reflection et construit chaque dépendance, récursivement. Un contrôleur n'a besoin d'aucune configuration ; on ne déclare que les interfaces, les objets partagés et les paramètres scalaires.)
+39. Que se passe-t-il si A dépend de B et B de A ? (Le conteneur garde la pile des classes en cours de construction. Il voit A une deuxième fois et lève `CircularDependencyException` avec la chaîne `A → B → A`, au lieu de tourner jusqu'à épuiser la mémoire. Notre propre câblage l'a évité : le noyau et le routeur attendent la même interface, la chaîne est donc construite par une fabrique.)
+40. Votre `Config` est-elle un Singleton ? (Oui, au sens du patron : une seule instance partagée pendant la requête. Mais l'unicité est garantie par le conteneur, avec `instance()`, pas par un `getInstance()` statique. Un test crée son propre conteneur avec sa propre configuration, sans état global.)

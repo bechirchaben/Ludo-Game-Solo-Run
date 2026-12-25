@@ -31,3 +31,8 @@ Tags Git : `php-vX.Y.Z`.
   - `RouteNotFoundException` (404 `ROUTE_NOT_FOUND`) et `MethodNotAllowedException` (405 + `Allow`), sous-classes de `HttpException` ;
   - `RoutingHandler` (paramètres en attributs de la requête, `RouteMatch` attaché) et `ControllerInvoker` (contrôleur créé par une fonction de résolution) ;
   - `Router::routes()` pour la future commande `routes:list` ; limite de débit par route (`rateLimit()`).
+- **Conteneur d'injection** (S1-04, #25) :
+  - `Container` : `bind`, `singleton` (classe, classe liée ou fabrique), `factory`, `instance` ; le conteneur se fournit lui-même (`ContainerInterface`) ;
+  - autowiring récursif par `ReflectionClass` : type du paramètre, sinon valeur par défaut, sinon erreur qui dit quoi faire (`bind()` ou `factory()`) avec le chemin de résolution ;
+  - dépendance circulaire détectée avec la chaîne complète (`CircularDependencyException::$chain`) ;
+  - liaisons et fabriques vérifiées (sous-type, type rendu) ; `NotFoundException` pour un identifiant inconnu.

@@ -19,10 +19,16 @@ use Ludo\Health\PdoDatabaseProbe;
 use Nyx\Config\Config;
 use Nyx\Container\Container;
 use Nyx\Container\ContainerInterface;
+use Nyx\Event\EventDispatcher;
+use Nyx\Event\EventDispatcherInterface;
 use Nyx\Http\DeferredTaskQueue;
 use Nyx\Http\ExceptionHandlerInterface;
 use Nyx\Http\JsonExceptionHandler;
 use Nyx\Http\Kernel;
+use Nyx\Middleware\CorsMiddleware;
+use Nyx\Middleware\ErrorHandlerMiddleware;
+use Nyx\Middleware\JsonBodyMiddleware;
+use Nyx\Middleware\Pipeline;
 use Nyx\Routing\ControllerInvoker;
 use Nyx\Routing\Router;
 use Nyx\Routing\RoutingHandler;
@@ -41,6 +47,16 @@ return static function (Container $container): void {
         $c->get(Config::class)->bool('APP_DEBUG', false),
     ));
 
+    // CORS : seule l'origine de APP_URL (le front, servi par le même nginx) est autorisée.
+    $container->singleton(CorsMiddleware::class, static fn (ContainerInterface $c): CorsMiddleware => new CorsMiddleware(
+        [$c->get(Config::class)->string('APP_URL')],
+    ));
+
+    // Écouteurs créés par le conteneur au moment de l'envoi (webhooks : S2, #49).
+    $container->singleton(EventDispatcherInterface::class, static fn (ContainerInterface $c): EventDispatcher => new EventDispatcher(
+        static fn (string $class): object => $c->get($class),
+    ));
+
     $container->singleton(Router::class, static function (): Router {
         $router = new Router();
         (require dirname(__DIR__) . '/routes/api.php')($router);
@@ -48,15 +64,22 @@ return static function (Container $container): void {
         return $router;
     });
 
-    // Chaîne Kernel → RoutingHandler → ControllerInvoker, écrite à la main : les deux
-    // gestionnaires attendent un RequestHandlerInterface, et le lier à l'un d'eux ferait un
-    // cycle que le conteneur refuserait. Le pipeline de middlewares s'insérera ici en S1-05.
-    $container->singleton(Kernel::class, static fn (ContainerInterface $c): Kernel => new Kernel(
-        new RoutingHandler(
-            $c->get(Router::class),
-            new ControllerInvoker(static fn (string $class): object => $c->get($class)),
-        ),
-        $c->get(ExceptionHandlerInterface::class),
-        $c->get(DeferredTaskQueue::class),
-    ));
+    // Chaîne du cycle de vie (nyx-php.md § 3.3), écrite à la main : Kernel, Pipeline,
+    // RoutingHandler et ControllerInvoker sont tous des RequestHandlerInterface, et lier
+    // l'interface à l'un d'eux ferait un cycle que le conteneur refuserait.
+    // Ordre des middlewares globaux : CORS, puis la barrière d'erreurs (ses réponses
+    // reçoivent les en-têtes CORS), puis le corps JSON. Les middlewares de route (auth,
+    // débit, ETag) sont créés par le conteneur, seulement pour la route trouvée.
+    $container->singleton(Kernel::class, static function (ContainerInterface $c): Kernel {
+        $resolve = static fn (string $class): object => $c->get($class);
+
+        return new Kernel(
+            new Pipeline(
+                [$c->get(CorsMiddleware::class), $c->get(ErrorHandlerMiddleware::class), $c->get(JsonBodyMiddleware::class)],
+                new RoutingHandler($c->get(Router::class), new ControllerInvoker($resolve), $resolve),
+            ),
+            $c->get(ExceptionHandlerInterface::class),
+            $c->get(DeferredTaskQueue::class),
+        );
+    });
 };

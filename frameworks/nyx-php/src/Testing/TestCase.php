@@ -26,4 +26,13 @@ abstract class TestCase
     public function tearDown(): void
     {
     }
+
+    /**
+     * Ignore le test quand un service qu'il exige manque (base PostgreSQL hors du conteneur).
+     * Le lanceur l'affiche « IGNORÉ » avec la raison : ce n'est ni une réussite, ni un échec.
+     */
+    protected function markSkipped(string $reason): never
+    {
+        throw new SkippedTest($reason);
+    }
 }

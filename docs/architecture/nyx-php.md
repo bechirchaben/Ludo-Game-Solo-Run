@@ -794,7 +794,7 @@ $router->group('/api', [], function (Router $r) use ($config): void {
 |---|---|---|
 | S1-02 | `Http`, `Config`, `Support` (horloge, journal, UUID), noyau de `Testing` | **Livré** : 30 tests, cas PHP-KER-01 à 07 (§ 10) |
 | S1-03 | `Routing` | **Livré** : 16 tests, cas PHP-ROUT-01 à 06 (§ 10.3) |
-| S1-04 | `Container` | Autowiring récursif, interface liée, dépendance circulaire détectée |
+| S1-04 | `Container` | **Livré** : 10 tests, cas PHP-DI-01 à 04 (§ 10.4) |
 | S1-05 | `Middleware`, `Event`, `HmacSigner`, `CurlHttpClient` | 415, 400, 401, 429 avec `Retry-After`, 304, ordre des écouteurs, signature vérifiable |
 | S1-06 | `Validation` | Les 9 règles, toutes les erreurs par champ en une fois |
 | S1-07 | `Database` | Paramètres toujours liés, noms refusés, savepoints, `afterCommit` annulé par un `ROLLBACK`, traduction des SQLSTATE |
@@ -907,3 +907,58 @@ Contre-épreuve : trois défauts introduits l'un après l'autre, puis retirés :
 - 404 au lieu de 405.
 
 Le lanceur a signalé 4 échecs au total (un, un, puis deux) et renvoyé chaque fois le code de sortie 1.
+
+### 10.4 Conteneur d'injection (S1-04, #25)
+
+| Conception (§ 4.3) | Code livré | Raison |
+|---|---|---|
+| `ContainerInterface::get(): mixed` | `get(): object` | Le conteneur ne range que des objets. Les valeurs scalaires (clé, durée) se lisent dans `Config` : une seule source pour la configuration |
+| `ContainerException`, `CircularDependencyException` | + `NotFoundException` (identifiant inconnu), comme dans PSR-11 ; `ContainerException` hérite de `LogicException` | Distinguer « je ne connais pas » de « je n'arrive pas à construire ». Une erreur de câblage est une erreur du code : 500 générique, détail au journal |
+| `singleton(abstract, Closure\|string\|null)`, `factory(abstract, Closure)` | Identique ; la fabrique reçoit le conteneur (`ContainerInterface`) | Une fabrique doit pouvoir demander d'autres services |
+| — | Le conteneur s'enregistre lui-même sous `ContainerInterface` et `Container` | Pour les fabriques et pour `ControllerInvoker` |
+| — | `bind()` et `singleton()` vérifient que la classe existe et implémente l'interface ; le résultat d'une fabrique est vérifié au `get()` | L'erreur apparaît au câblage, pas loin de sa cause |
+
+**Règles de résolution retenues** (déduites, à valider) :
+- **Rien n'est partagé sans le demander.** Une classe construite par autowiring donne un objet neuf à chaque `get()`. Ce qui doit être unique (`Config`, journal, horloge, connexion PDO en S1-07) est déclaré avec `singleton()` ou `instance()`.
+- **Ordre pour un paramètre** :
+  1. un type classe ou interface que le conteneur sait fournir ;
+  2. sinon la valeur par défaut ;
+  3. sinon une erreur.
+
+  **Jamais de `null` implicite** : un `?Interface $x` sans valeur par défaut et sans liaison est une erreur. Le conteneur passe avant la valeur par défaut : `?NotifierInterface $n = null` reçoit l'implémentation dès qu'elle est liée.
+- **Type union, paramètre sans type ou scalaire** : seulement la valeur par défaut ; sinon il faut une fabrique (`factory()`).
+- **Une nouvelle déclaration remplace la précédente**, y compris l'objet déjà partagé.
+- **Paramètre variadique** : laissé vide.
+- **Aucun cache de la Reflection** (§ 7) : une dizaine de classes par requête.
+
+**Application.**
+- [config/services.php](../../apps/ludo/api/config/services.php) renvoie une fonction `(Container): void`, comme `routes/api.php`. Il ne déclare que ce que l'autowiring ne peut pas deviner : interface → implémentation, objets partagés, paramètre scalaire (`APP_DEBUG` pour `JsonExceptionHandler`). Les contrôleurs n'y figurent pas.
+- `index.php` enregistre `Config` et le journal (créés avant, pour le filet d'erreurs), charge `services.php` puis demande le `Kernel` au conteneur. La fabrique provisoire de S1-03 a disparu.
+- La chaîne `Kernel → RoutingHandler → ControllerInvoker` est écrite dans une fabrique : les deux gestionnaires attendent un `RequestHandlerInterface`, et le lier à l'un d'eux formerait un cycle (`RoutingHandler` → `RequestHandlerInterface` → `RoutingHandler`), que le conteneur refuserait.
+
+**Cas de test livrés (S1-04).**
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| PHP-DI-01 | Un contrôleur est construit sans configuration avec toute sa chaîne (contrôleur → service → dépôt → horloge liée) ; valeurs par défaut des scalaires ; classe sans constructeur ; variadique ; objets non partagés par défaut ; dépendance facultative ; branché sur le routeur, le contrôleur d'une route est créé par le conteneur | `tests/Container/ContainerTest.php` |
+| PHP-DI-02 | `bind` (interface remplacée partout, nouvelle liaison, liaison incohérente refusée) ; `singleton` paresseux et partagé (fabrique, classe liée, autowiring) ; `factory` appelée à chaque fois ; `instance` ; identifiant libre ; type rendu par une fabrique vérifié ; le conteneur se fournit lui-même | idem |
+| PHP-DI-03 | Cycle détecté avec la chaîne complète : A → B → C → A, en partant du milieu, boucle sur soi-même, à travers une liaison d'interface et une fabrique de singleton ; exception d'un constructeur transmise telle quelle ; conteneur utilisable après une erreur | idem |
+| PHP-DI-04 | Erreurs qui disent quoi faire : interface non liée et classe abstraite (`bind()`), constructeur privé, scalaire sans défaut (`factory()` et chemin `A → B`), type union ; `has()` ; `NotFoundException` | idem |
+
+Résultat : **56 tests (46 + 10), 562 assertions, 0 échec**.
+
+Contre-épreuve : trois défauts introduits l'un après l'autre, puis retirés :
+- singletons jamais mis en cache ;
+- pile de résolution non vidée après une erreur ;
+- valeur par défaut préférée au conteneur.
+
+Le lanceur a signalé 1, 6, puis 1 échec, avec le code de sortie 1 à chaque fois.
+
+**Vérifié sur un clone neuf** (`APP_DEBUG=0`) :
+- premier démarrage sans erreur ;
+- script de vérification : aucun échec ;
+- 200, 404, 405 avec `Allow: GET`, 503 base arrêtée.
+
+Une liaison retirée volontairement de `services.php` donne :
+- côté client, un 500 générique ;
+- dans le journal, « Paramètre $database de Ludo\Health\HealthController::__construct() : Ludo\Health\DatabaseProbeInterface n'est liée à aucune implémentation : bind() ou singleton() ».

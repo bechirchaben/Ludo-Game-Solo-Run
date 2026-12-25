@@ -254,3 +254,20 @@
 - **Analyse critique** :
   - Les règles de routage (paramètres toujours typés, `int` sans zéro initial, chemin exact, HEAD non implicite, première route gagnante) et la fabrique provisoire de `index.php` sont des choix de l'IA, marqués « à valider » dans decisions.md et nyx-php.md § 10.3.
   - Le sujet ne donnait pas la liste des cas PHP-ROUT-01 à 06 : l'IA l'a déduite des trois critères du ticket et de la description (liste des routes pour la CLI). Elle est maintenant écrite dans nyx-php.md § 10.3.
+
+**Session 8 — Conteneur d'injection de nyx-php (S1-04)** :
+- **Prompt** : « Fusionne la PR #107 et passe au ticket S1-04. » La réponse a aussi validé les choix du routeur (S1-03).
+- **Résultat** :
+  - **Framework** : `Container` avec `bind`, `singleton`, `factory`, `instance`, autowiring récursif par `ReflectionClass`, détection des cycles avec la chaîne complète, erreurs qui disent quoi faire (`bind()` ou `factory()`, chemin de résolution).
+  - **Application** : `config/services.php` ; le conteneur remplace la fabrique provisoire de `index.php`.
+  - 10 tests, cas PHP-DI-01 à 04, **écrits avant le code**.
+- **Vérification** :
+  - 10 échecs avant le code, puis 56 tests réussis, 562 assertions ;
+  - contre-épreuve : 3 défauts introduits (singletons non gardés, pile non vidée, valeur par défaut avant le conteneur), 8 échecs au total, code de sortie 1 ;
+  - essai du câblage sans base (404, 405, 503) ;
+  - pile complète sur un clone neuf : script de vérification sans échec, codes attendus ; liaison retirée volontairement : 500 générique et message clair au journal ; projet supprimé ensuite.
+- **Corrections** : aucune pendant la session. Une classe d'essai utilisait d'abord un compteur `static` ; il a été retiré avant le premier lancement (CLAUDE.md : pas de `static` hors fabriques), au profit de comparaisons d'identité des objets.
+- **Analyse critique** :
+  - Les règles de résolution (rien de partagé par défaut, jamais de `null` implicite, conteneur avant la valeur par défaut) et l'emplacement `config/services.php` sont des choix de l'IA, marqués « à valider ».
+  - La liste des cas PHP-DI-01 à 04 a été déduite des critères du ticket, comme pour le routeur.
+  - Le cycle `RoutingHandler → RequestHandlerInterface → RoutingHandler` a été repéré en écrivant le câblage, avant de le lancer : la chaîne du noyau est donc construite par une fabrique.

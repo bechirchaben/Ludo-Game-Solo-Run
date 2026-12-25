@@ -46,7 +46,7 @@
 | B1 Point d'entrée unique, Request/Response, JSON, erreur unique | idem ([nyx-php.md § 10](../architecture/nyx-php.md#10-écarts-entre-la-conception-et-le-code), cas PHP-KER-01 à 07) | S1-02 | ☑ |
 | B1 Routeur (méthodes, params typés, groupes, 404/405) | idem ([nyx-php.md § 10.3](../architecture/nyx-php.md#103-routeur-s1-03-24), cas PHP-ROUT-01 à 06) | S1-03 | ☑ |
 | B1 Corps JSON, CORS, auth, rate limit | idem | S1-05 | ☐ |
-| B1 Conteneur DI autowiring (Reflection) | idem | S1-04 | ☐ |
+| B1 Conteneur DI autowiring (Reflection) | idem ([nyx-php.md § 10.4](../architecture/nyx-php.md#104-conteneur-dinjection-s1-04-25), cas PHP-DI-01 à 04) | S1-04 | ☑ |
 | B1 Exceptions centralisées, .env, validation ≥ 8 règles | idem (exceptions et `.env` ☑ en S1-02 ; validation en S1-06) | S1-02, S1-06 | ☐ |
 | B1 ≥ 4 patrons documentés dans le code | idem | S1-02…08 | ☐ |
 | B1 CLI ≥ 3 commandes | bin/nyx | S1-08 | ☐ |

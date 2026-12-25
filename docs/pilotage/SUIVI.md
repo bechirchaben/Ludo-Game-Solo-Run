@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 25/12/2026 (session 7, Sprint 1) |
+| **Date de mise à jour** | 25/12/2026 (session 8, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,16 +14,14 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-03** (#24) : valider les règles du routeur, listées dans [decisions.md](decisions.md) et [nyx-php.md § 10.3](../architecture/nyx-php.md#103-routeur-s1-03-24) :
-   - paramètres toujours typés, valeur hors type = 404 ;
-   - chemin exact, première route déclarée gagnante ;
-   - HEAD et OPTIONS non implicites ;
-   - fabrique provisoire des contrôleurs dans `index.php` jusqu'à S1-04 ;
-   - délai de grâce de 120 s au contrôle de santé de `php`.
+1. **S1-04** (#25) : valider les règles du conteneur, listées dans [decisions.md](decisions.md) et [nyx-php.md § 10.4](../architecture/nyx-php.md#104-conteneur-dinjection-s1-04-25) :
+   - rien de partagé sans `singleton()` ou `instance()` ;
+   - jamais de `null` implicite, le conteneur avant la valeur par défaut ;
+   - câblage dans `config/services.php`.
 
-   Puis fusionner la PR `feat/24-routeur`. Tests : `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php PHP-ROUT`.
+   Puis fusionner la PR `feat/25-conteneur`. Tests : `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php PHP-DI`.
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-04** (#25) : conteneur d'injection (autowiring par Reflection). Il remplace la fabrique des contrôleurs de `index.php` : `new ControllerInvoker(fn (string $class) => $container->get($class))`, et partage `Config`. Ensuite S1-05 (middlewares : le pipeline exécute ceux que `RouteMatch` porte déjà ; `ErrorHandlerMiddleware` reprend `JsonExceptionHandler` ; `JsonBodyMiddleware` appelle `Request::decodeJsonBody()` ; `CorsMiddleware` répond aux `OPTIONS` avant le routeur).
+3. **S1-05** (#26) : middlewares. Le pipeline exécute ceux que `RouteMatch` porte déjà, et se branche dans la fabrique du `Kernel` de `config/services.php` ; `ErrorHandlerMiddleware` reprend `JsonExceptionHandler` ; `JsonBodyMiddleware` appelle `Request::decodeJsonBody()` ; `CorsMiddleware` répond aux `OPTIONS` avant le routeur.
 4. **Points laissés par S1-01** :
    - console dans `apps/ludo/api/bin/nyx` (S1-08), qui reprend `TestRunner` pour les tests du framework et du jeu ;
    - styles du DOM virtuel par `element.style`, à cause de la CSP (S1-09) ;
@@ -32,6 +30,15 @@
 5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 8 — 25/12/2026 — Conteneur d'injection de nyx-php (S1-04)
+**Fait** :
+- **Ouverture.** PR #107 fusionnée (#24 terminé), choix du routeur validés ; #25 passé en cours.
+- **Code du framework** ([frameworks/nyx-php/src/Container/](../../frameworks/nyx-php/src/Container/)) : `ContainerInterface`, `Container` (`bind`, `singleton`, `factory`, `instance`, autowiring récursif), `ContainerException`, `NotFoundException`, `CircularDependencyException`.
+- **Application** : [config/services.php](../../apps/ludo/api/config/services.php) ; `index.php` demande le `Kernel` au conteneur ; la fabrique provisoire de S1-03 a disparu.
+- **Tests** : écrits avant le code (10 échecs au départ), puis **56 tests, 562 assertions, 0 échec** ; cas PHP-DI-01 à 04. Contre-épreuve : 3 défauts introduits, tous détectés. Règle d'or : 0 ligne.
+- **Vérification de la pile** sur un clone neuf (`APP_DEBUG=0`) : premier démarrage sans erreur (le délai de grâce de S1-03 tient), script de vérification sans échec, 200 / 404 / 405 / 503 ; liaison retirée volontairement : 500 générique et message clair au journal.
+- **Documents mis à jour** : nyx-php.md (§ 8, nouveau § 10.4), CHANGELOG de nyx-php, EXIGENCES (B1 « Conteneur DI » ☑), decisions.md.
 
 ### Session 7 — 25/12/2026 — Routeur de nyx-php (S1-03)
 **Fait** :

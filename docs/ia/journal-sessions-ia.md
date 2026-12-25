@@ -236,3 +236,21 @@
 - **Analyse critique** :
   - Le lanceur de tests avancé de S1-08, l'emplacement de `composer.json`, l'ajout d'`ErrorGuard` et les écarts avec les diagrammes sont des propositions de l'IA, marquées « à valider » et tracées dans nyx-php.md § 10.
   - Tous les tests ont passé du premier coup. C'est pour cela que la contre-épreuve était nécessaire : sans elle, rien ne montrait qu'ils pouvaient échouer.
+
+**Session 7 — Routeur de nyx-php (S1-03)** :
+- **Prompt** : « Fusionne la PR #106 et passe au ticket S1-03. » La réponse a aussi validé les choix du noyau (S1-02).
+- **Résultat** :
+  - **Framework** : `Router` (5 méthodes, groupes imbriqués, première route gagnante), paramètres typés (`ParameterType` : int, alpha, uuid, slug), 404 et 405 + `Allow` comme sous-classes de `HttpException`, `RoutingHandler` et `ControllerInvoker`, liste des routes pour `routes:list`.
+  - **Application** : `routes/api.php`, `HealthController` à la place de l'aiguillage provisoire.
+  - 16 tests, cas PHP-ROUT-01 à 06, **écrits avant le code** (test-driven-development).
+- **Vérification** :
+  - 16 échecs avant le code, puis 46 tests réussis, 491 assertions ;
+  - contre-épreuve : 3 défauts introduits (conversion tronquée, groupe non rétabli, 404 au lieu de 405), 4 échecs, code de sortie 1 ;
+  - `php -l`, règle d'or, fins de ligne ;
+  - pile complète sur un clone neuf, nom de projet vérifié libre : codes 200, 404, 405 et 503 attendus, script de vérification sans échec ; projet supprimé ensuite.
+- **Corrections** :
+  - **Défaut de S1-02 découvert.** Au premier démarrage du clone, `composer install` a pris environ 40 s, plus que les 30 s tolérées par le contrôle de santé de `php` : `nginx` restait arrêté. Lors de la vérification de S1-02, l'installation avait été plus rapide et le problème ne s'était pas montré. Ajout de `start_period: 120s`, et démarrage à froid rejoué.
+  - **Faux échecs du script de vérification.** Lancé dans le clone sans nom de projet, il interrogeait le projet Docker par défaut (10 échecs). Relancé avec `COMPOSE_PROJECT_NAME` : 0 échec. Le script n'avait pas de défaut.
+- **Analyse critique** :
+  - Les règles de routage (paramètres toujours typés, `int` sans zéro initial, chemin exact, HEAD non implicite, première route gagnante) et la fabrique provisoire de `index.php` sont des choix de l'IA, marqués « à valider » dans decisions.md et nyx-php.md § 10.3.
+  - Le sujet ne donnait pas la liste des cas PHP-ROUT-01 à 06 : l'IA l'a déduite des trois critères du ticket et de la description (liste des routes pour la CLI). Elle est maintenant écrite dans nyx-php.md § 10.3.

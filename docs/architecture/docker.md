@@ -44,7 +44,7 @@ flowchart LR
 | Service | Image | Rôle | Santé vérifiée par |
 |---|---|---|---|
 | `nginx` | `nginx:1.30-alpine` | Sert le front et nyx-js tels quels (pas de bundler), envoie `/api` à PHP, pose les en-têtes de sécurité | `wget http://127.0.0.1/` |
-| `php` | `ludo-php:dev`, construite depuis `php:8.3-fpm-alpine` | Exécute l'API : `pdo_pgsql` ajouté, Composer copié (autoload et PHPStan seulement). Au premier démarrage, crée `vendor/autoload.php` (S1-02) | port 9000 ouvert (`fsockopen`) |
+| `php` | `ludo-php:dev`, construite depuis `php:8.3-fpm-alpine` | Exécute l'API : `pdo_pgsql` ajouté, Composer copié (autoload et PHPStan seulement). Au premier démarrage, crée `vendor/autoload.php` (S1-02) | port 9000 ouvert (`fsockopen`), avec 120 s de grâce au démarrage (`start_period`, S1-03) |
 | `scheduler` | même image que `php` ; démarre après `php` | Commandes planifiées (§ 5) | — |
 | `db` | `postgres:16-alpine` | Base du jeu `ludo` et base des tests `ludo_test` | `pg_isready` |
 | `n8n` | `n8nio/n8n:2.50.20` | Automatisations no code (ADR 007) | `wget /healthz` |
@@ -64,8 +64,8 @@ flowchart LR
 | SQLite (défaut) comme base de n8n, dans son propre volume | Aucune donnée de n8n dans PostgreSQL, et un service de moins | n8n sur PostgreSQL |
 | **PHP 8.3** | Version fixée dans [nyx-php.md](nyx-php.md) (minimum 8.2 imposé). Correctifs de sécurité jusqu'au 31/12/2027 | 8.4 ou 8.5 : à reconsidérer après le rendu |
 | Dart Sass **téléchargé depuis GitHub, empreinte SHA-256 vérifiée** | Il n'existe pas d'image officielle. Le paquet npm `sass` demanderait Node et npm. L'archive autonome officielle n'a besoin de rien ; l'empreinte garantit qu'elle n'a pas été modifiée | Paquet npm ; image non officielle |
-| Pages d'amorce **provisoires** (`index.html`, `main.scss` vide ; `index.php` en PHP brut jusqu'à S1-02) | Le critère « `localhost:8080` et `/api` répondent » doit être vérifiable dès maintenant. Depuis S1-02, `index.php` passe par le noyau de nyx-php ; seul l'aiguillage de `/api/health` reste provisoire jusqu'au routeur (S1-03) | Attendre S1-02 pour tester |
-| **Autochargeur créé au démarrage** (S1-02) : `docker/php/entrypoint.sh` lance `composer install` si `vendor/autoload.php` manque, puis passe la main à l'image officielle. `scheduler` attend que `php` soit en bonne santé | `vendor/` n'est pas versionné : sans cette étape, un clone neuf répondrait 503. Composer ne télécharge rien (aucune dépendance) ; il génère l'autochargeur PSR-4. Attendre `php` évite deux `composer install` simultanés sur le même dossier | Versionner `vendor/` ; commande manuelle après chaque clone |
+| Pages d'amorce **provisoires** (`index.html`, `main.scss` vide ; `index.php` en PHP brut jusqu'à S1-02) | Le critère « `localhost:8080` et `/api` répondent » doit être vérifiable dès maintenant. Depuis S1-02, `index.php` passe par le noyau de nyx-php, et depuis S1-03 par le routeur (`routes/api.php`) | Attendre S1-02 pour tester |
+| **Autochargeur créé au démarrage** (S1-02) : `docker/php/entrypoint.sh` lance `composer install` si `vendor/autoload.php` manque, puis passe la main à l'image officielle. `scheduler` attend que `php` soit en bonne santé. Depuis S1-03, le contrôle de santé de `php` a un délai de grâce de 120 s : sur un clone neuf, `composer install` a pris environ 40 s, plus que les 3 essais × 10 s tolérés, et `nginx` refusait de démarrer | `vendor/` n'est pas versionné : sans cette étape, un clone neuf répondrait 503. Composer ne télécharge rien (aucune dépendance) ; il génère l'autochargeur PSR-4. Attendre `php` évite deux `composer install` simultanés sur le même dossier | Versionner `vendor/` ; commande manuelle après chaque clone |
 | Arrêt avec message clair si `.env` manque (`${DB_NAME:?…}`) | `docker compose up` affiche « Copier .env.example vers .env » au lieu d'une base sans mot de passe | Valeurs par défaut dans compose.yaml |
 
 ## 4. Sécurité
@@ -147,6 +147,12 @@ Autres réglages : télémétrie désactivée (`N8N_DIAGNOSTICS_ENABLED=false`, 
 - 25 contrôles, 0 échec ;
 - erreur fatale provoquée dans PHP-FPM (mémoire épuisée) et `APP_DEBUG` invalide au démarrage : un 500 JSON générique dans les deux cas, le détail seulement dans le journal ;
 - `vendor/` absent : 503 JSON avec `Retry-After: 5`.
+
+**Revérifié le 25/12/2026 avec le routeur (S1-03)** sur un clone neuf, avec `APP_DEBUG=0` :
+- premier démarrage : `php` marqué « unhealthy » pendant `composer install` (environ 40 s), donc `nginx` non démarré. Corrigé par `start_period: 120s`, puis démarrage à froid rejoué (`vendor/` supprimé) : tout démarre ;
+- script de vérification : 0 échec (lancé avec `COMPOSE_PROJECT_NAME` du projet de test) ;
+- `GET /api/health` : 200 ; `/api/health/`, `/api/HEALTH`, `/api` : 404 `ROUTE_NOT_FOUND` ; `POST`, `DELETE` et `HEAD /api/health` : 405 avec `Allow: GET` ;
+- base arrêtée : 503 avec `Retry-After: 5`.
 
 **Points ouverts** (à trancher dans les tickets indiqués) :
 

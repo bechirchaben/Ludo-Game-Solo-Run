@@ -24,3 +24,10 @@ Tags Git : `php-vX.Y.Z`.
   - `TestCase`, `Assertions`, `TestRunner` et `TestReport` ;
   - identifiants `@case` du cahier de tests ;
   - commande `bin/run-tests.php`.
+- **Routeur** (S1-03, #24) :
+  - `Router` : `get`, `post`, `put`, `patch`, `delete` et `group` (préfixe et middlewares, groupes imbriqués) ; la première route déclarée gagne ;
+  - paramètres typés `{nom:int}`, `{nom:alpha}`, `{nom:uuid}`, `{nom:slug}` (`ParameterType`), convertis avant d'arriver au contrôleur ; une valeur hors type donne un 404 ;
+  - déclarations vérifiées au démarrage : paramètre sans type, type inconnu, route en double, chemin ou contrôleur mal écrit ;
+  - `RouteNotFoundException` (404 `ROUTE_NOT_FOUND`) et `MethodNotAllowedException` (405 + `Allow`), sous-classes de `HttpException` ;
+  - `RoutingHandler` (paramètres en attributs de la requête, `RouteMatch` attaché) et `ControllerInvoker` (contrôleur créé par une fonction de résolution) ;
+  - `Router::routes()` pour la future commande `routes:list` ; limite de débit par route (`rateLimit()`).

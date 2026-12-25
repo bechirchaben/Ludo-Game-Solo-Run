@@ -32,20 +32,25 @@ $runner = new TestRunner();
 $classes = $runner->discover(dirname(__DIR__) . '/tests', 'Nyx\\Tests');
 
 $start = hrtime(true);
-$report = $runner->run($classes, $filter, static function (string $name, ?string $case, bool $passed): void {
-    printf("  %s %-10s %s\n", $passed ? 'OK  ' : 'ÉCHEC', $case ?? '', $name);
+$report = $runner->run($classes, $filter, static function (string $name, ?string $case, ?bool $passed): void {
+    printf("  %s %-10s %s\n", match ($passed) { true => 'OK    ', false => 'ÉCHEC ', null => 'IGNORÉ' }, $case ?? '', $name);
 });
 $milliseconds = (hrtime(true) - $start) / 1e6;
+
+foreach ($report->skips as $skip) {
+    printf("\n○ %s%s ignoré : %s\n", $skip['case'] !== null ? $skip['case'] . ' — ' : '', $skip['test'], $skip['reason']);
+}
 
 foreach ($report->failures as $failure) {
     printf("\n✗ %s%s\n  %s\n", $failure['case'] !== null ? $failure['case'] . ' — ' : '', $failure['test'], str_replace("\n", "\n  ", $failure['message']));
 }
 
 printf(
-    "\n%d test(s), %d réussi(s), %d échec(s), %d assertion(s) — %.0f ms\n",
-    $report->total(),
+    "\n%d test(s), %d réussi(s), %d échec(s), %d ignoré(s), %d assertion(s) — %.0f ms\n",
+    $report->total() + $report->skipped,
     $report->passed,
     $report->failed,
+    $report->skipped,
     $report->assertions,
     $milliseconds,
 );

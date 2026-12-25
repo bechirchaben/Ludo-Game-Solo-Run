@@ -38,7 +38,7 @@ final class KernelTest extends TestCase
             [HttpException::unauthorized(), 401, 'UNAUTHENTICATED', null, []],
             [HttpException::forbidden(), 403, 'FORBIDDEN', null, []],
             [HttpException::conflict('STALE_VERSION', 'L\'état a changé.', ['expectedVersion' => 19, 'currentVersion' => 20]), 409, 'STALE_VERSION', ['expectedVersion' => 19, 'currentVersion' => 20], []],
-            [HttpException::tooManyRequests(42), 429, 'RATE_LIMITED', null, ['Retry-After' => '42']],
+            [HttpException::tooManyRequests(42), 429, 'RATE_LIMITED', ['retryAfter' => 42], ['Retry-After' => '42']],
         ];
 
         foreach ($cases as [$exception, $status, $code, $details, $headers]) {

@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 25/12/2026 (session 8, Sprint 1) |
+| **Date de mise à jour** | 25/12/2026 (session 9, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,22 +14,36 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-04** (#25) : valider les règles du conteneur, listées dans [decisions.md](decisions.md) et [nyx-php.md § 10.4](../architecture/nyx-php.md#104-conteneur-dinjection-s1-04-25) :
-   - rien de partagé sans `singleton()` ou `instance()` ;
-   - jamais de `null` implicite, le conteneur avant la valeur par défaut ;
-   - câblage dans `config/services.php`.
+1. **S1-05** (#26) : valider les règles des middlewares, listées dans [decisions.md](decisions.md) et [nyx-php.md § 10.5](../architecture/nyx-php.md#105-middlewares-et-événements-s1-05-26) :
+   - CORS limité à `APP_URL`, 403 pour la pré-vérification d'une autre origine ;
+   - compteur de débit propre aux routes avec `rateLimit()`, refus non compté ;
+   - `ApiKeyMiddleware`, `HmacSigner` et `CurlHttpClient` reportés à S2-12 (#49).
 
-   Puis fusionner la PR `feat/25-conteneur`. Tests : `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php PHP-DI`.
+   Puis fusionner la PR `feat/26-middlewares`. Tests : `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php PHP-MW` (dans le conteneur, le test PostgreSQL du limiteur s'exécute aussi).
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-05** (#26) : middlewares. Le pipeline exécute ceux que `RouteMatch` porte déjà, et se branche dans la fabrique du `Kernel` de `config/services.php` ; `ErrorHandlerMiddleware` reprend `JsonExceptionHandler` ; `JsonBodyMiddleware` appelle `Request::decodeJsonBody()` ; `CorsMiddleware` répond aux `OPTIONS` avant le routeur.
-4. **Points laissés par S1-01** :
-   - console dans `apps/ludo/api/bin/nyx` (S1-08), qui reprend `TestRunner` pour les tests du framework et du jeu ;
+3. **S1-06** (#27) : validation (≥ 8 règles, toutes les erreurs par champ en une fois, 422 `VALIDATION_FAILED`).
+4. **Points laissés par S1-01 et S1-05** :
+   - console dans `apps/ludo/api/bin/nyx` (S1-08), qui reprend `TestRunner` ; `migrate` devra créer `nyx_rate_limits` à partir de `frameworks/nyx-php/migrations/` ;
+   - câbler `RateLimitMiddleware` (120 par minute, `RATE_LIMIT_PER_MINUTE`) et `SlidingWindowRateLimiter` après S1-07 et S1-08 ; le vérificateur de jetons avec les comptes (#39) ;
    - styles du DOM virtuel par `element.style`, à cause de la CSP (S1-09) ;
    - secret HMAC côté n8n sans `$env` (S2-12) ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04).
 5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 9 — 25/12/2026 — Middlewares et événements de nyx-php (S1-05)
+**Fait** :
+- **Ouverture.** PR #108 fusionnée (#25 terminé), choix du conteneur validés ; #26 passé en cours.
+- **Code du framework** :
+  - [Middleware/](../../frameworks/nyx-php/src/Middleware/) : `Pipeline`, `MiddlewareInterface`, `CorsMiddleware`, `ErrorHandlerMiddleware`, `JsonBodyMiddleware`, `ETagMiddleware`, `AuthMiddleware` (+ `TokenVerifierInterface`, `IdentityInterface`), `RateLimitMiddleware` (+ `RateLimiterInterface`, `RateLimitResult`, `SlidingWindowRateLimiter`) ;
+  - [Event/](../../frameworks/nyx-php/src/Event/) : `EventDispatcher`, `EventDispatcherInterface`, `StoppableEventInterface` ;
+  - migration [0001_nyx_rate_limits.sql](../../frameworks/nyx-php/migrations/0001_nyx_rate_limits.sql) ; `RoutingHandler` exécute les middlewares de route ; `markSkipped()` dans le lanceur ; `details.retryAfter` sur le 429.
+- **Application** : CORS, barrière d'erreurs et corps JSON en middlewares globaux ; répartiteur d'événements partagé ([config/services.php](../../apps/ludo/api/config/services.php)).
+- **Tests** : écrits avant le code (24 échecs au départ), puis **81 tests, 0 échec** (1 ignoré hors conteneur : PostgreSQL) ; dans le conteneur, 81 réussis. Cas PHP-MW-01 à 04. Contre-épreuve : 4 défauts introduits, tous détectés. Règle d'or : 0 ligne.
+- **Vérification de la pile** sur un clone neuf (`APP_DEBUG=0`) : CORS (200 avec en-têtes, pré-vérification 204 ou 403), 415, 400, 405, 404 avec en-têtes CORS ; 20 requêtes simultanées pour une limite de 10 sur PostgreSQL → 10 admises ; script de vérification sans échec.
+- **Correction d'EXPLICATIONS.md** : depuis la PR #107, un bloc de 946 lignes (le début du fichier) était recopié au milieu du § 4.10. Cause : le texte de remplacement contenait `` $` ``, que `String.replace` de JavaScript remplace par « tout ce qui précède ». Bloc supprimé, phrase d'origine rétablie ; aucun autre fichier touché. Les scripts d'édition passent désormais le remplacement par une fonction.
+- **Documents mis à jour** : nyx-php.md (§ 8, nouveau § 10.5), CHANGELOG de nyx-php, EXIGENCES (B1 « Corps JSON, CORS, auth, rate limit » ☑), decisions.md.
 
 ### Session 8 — 25/12/2026 — Conteneur d'injection de nyx-php (S1-04)
 **Fait** :

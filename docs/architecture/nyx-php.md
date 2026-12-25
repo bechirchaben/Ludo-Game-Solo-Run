@@ -795,7 +795,7 @@ $router->group('/api', [], function (Router $r) use ($config): void {
 | S1-02 | `Http`, `Config`, `Support` (horloge, journal, UUID), noyau de `Testing` | **Livré** : 30 tests, cas PHP-KER-01 à 07 (§ 10) |
 | S1-03 | `Routing` | **Livré** : 16 tests, cas PHP-ROUT-01 à 06 (§ 10.3) |
 | S1-04 | `Container` | **Livré** : 10 tests, cas PHP-DI-01 à 04 (§ 10.4) |
-| S1-05 | `Middleware`, `Event`, `HmacSigner`, `CurlHttpClient` | 415, 400, 401, 429 avec `Retry-After`, 304, ordre des écouteurs, signature vérifiable |
+| S1-05 | `Middleware`, `Event` | **Livré** : 25 tests, cas PHP-MW-01 à 04 (§ 10.5) ; `ApiKeyMiddleware`, `HmacSigner` et `CurlHttpClient` reportés à S2-12 (#49) |
 | S1-06 | `Validation` | Les 9 règles, toutes les erreurs par champ en une fois |
 | S1-07 | `Database` | Paramètres toujours liés, noms refusés, savepoints, `afterCommit` annulé par un `ROLLBACK`, traduction des SQLSTATE |
 | S1-08 | `Console`, `TestCommand`, `Migrator` | `migrate` rejouable sans effet, code de sortie de `test` |
@@ -962,3 +962,93 @@ Le lanceur a signalé 1, 6, puis 1 échec, avec le code de sortie 1 à chaque fo
 Une liaison retirée volontairement de `services.php` donne :
 - côté client, un 500 générique ;
 - dans le journal, « Paramètre $database de Ludo\Health\HealthController::__construct() : Ludo\Health\DatabaseProbeInterface n'est liée à aucune implémentation : bind() ou singleton() ».
+
+### 10.5 Middlewares et événements (S1-05, #26)
+
+| Conception (§ 4.2 et § 4.4) | Code livré | Raison |
+|---|---|---|
+| `Pipeline::through()->then()` | `new Pipeline(middlewares, dernier gestionnaire)`. Chaque middleware reçoit comme suite une **copie** du pipeline avancée d'un cran | Le pipeline ne change jamais : il sert à toutes les requêtes, sans état partagé |
+| Middlewares de route exécutés après le routage | `RoutingHandler` les crée par une fonction de résolution (le conteneur), seulement pour la route trouvée, et les place dans un `Pipeline` devant `ControllerInvoker` | Un 404 ne crée aucun middleware ; une classe inconnue ou qui n'est pas un middleware donne un 500 journalisé |
+| `RateLimiterInterface::hit(key, limit, windowSeconds)` | `hit(key, limit)` ; la fenêtre (60 s) est fixée dans le constructeur du limiteur | Toutes les limites du contrat sont « par minute ». Une fenêtre unique permet de purger d'un coup les lignes de toutes les clés (registre RGPD, T8) |
+| `RateLimitMiddleware` : `limit`, `windowSeconds` | `perMinute` (120 par défaut). Une route avec `rateLimit()` a **son propre compteur** | La connexion (10 par minute) ne doit pas consommer le compteur général, ni l'inverse |
+| `nyx_rate_limits` : empreinte et horodatage | `key_hash CHAR(64)`, `hit_at_ms BIGINT` (millisecondes), deux index, **sans clé primaire** | SQL portable : le même scénario tourne sur SQLite (partout) et sur PostgreSQL (dans le conteneur). C'est un journal que l'on compte et que l'on purge ; aucune ligne n'est désignée |
+| — | Verrou consultatif PostgreSQL par clé (`pg_advisory_xact_lock`) dans la transaction du limiteur | Sans verrou, deux requêtes simultanées pourraient compter 119 et passer toutes les deux |
+| `listen(string, callable\|string)` | `listen(type, Closure\|classe, priorité = 0)`. Le type est une classe ou une interface, comparé par `instanceof` | Critère « écouteurs prioritaires ». Une `Closure` se vérifie par le typage, comme le contrôleur (S1-03) |
+| — | `StoppableEventInterface` | Idée de PSR-14 : un écouteur prioritaire (la modération) peut arrêter l'envoi |
+| `HttpException::tooManyRequests()` : en-tête seul | + `details.retryAfter` | Exigé par la réponse `RateLimited` du contrat |
+| — | `TestCase::markSkipped()` et statut « IGNORÉ » du lanceur | Le test PostgreSQL du limiteur ne peut pas tourner hors du conteneur. Il est ignoré et le dit, au lieu de réussir à tort |
+| `ApiKeyMiddleware`, `HmacSigner`, `CurlHttpClient` en S1-05 (§ 8) | **Reportés à S2-12** (#49, webhooks et routes d'administration) | Personne ne les utilise avant #49. Ils seront écrits et testés avec leur vrai usage |
+
+**Règles retenues** (déduites, à valider) :
+- **CORS.**
+  - Seule l'origine de `APP_URL` est autorisée, normalisée en `schéma://hôte[:port]`, sans le port par défaut.
+  - Pré-vérification d'une autre origine : 403 `FORBIDDEN`.
+  - Requête ordinaire d'une autre origine : elle est traitée, mais sans en-tête CORS, et le navigateur en bloque la lecture.
+  - Pas de `Access-Control-Allow-Credentials` : l'API s'authentifie par jeton, pas par cookie.
+  - En-têtes admis : `Authorization`, `Content-Type`, `Idempotency-Key`, `If-None-Match`. En-têtes exposés : `ETag`, `Retry-After`. Durée de la pré-vérification : 600 s.
+- **Corps JSON.**
+  - Vérifié pour POST, PUT et PATCH, seulement si le corps n'est pas vide : un corps vide est accepté sans `Content-Type`.
+  - `charset` et la casse sont tolérés, mais le type doit être exactement `application/json` (`+json` refusé).
+- **Authentification.**
+  - Même réponse 401 quelle que soit la cause (en-tête absent, mal formé, jeton refusé), avec `WWW-Authenticate: Bearer`.
+  - Un en-tête mal formé n'est pas soumis au vérificateur.
+- **Débit.**
+  - Clé : l'identité si l'authentification est passée avant, sinon l'IP.
+  - Un passage refusé n'est pas compté : un client qui insiste n'allonge pas son attente.
+  - L'attente va jusqu'à la sortie du plus ancien passage, au moins 1 s.
+  - Pas d'en-têtes `X-RateLimit-*` : le contrat n'en prévoit pas.
+- **ETag.**
+  - Seulement pour une réponse 200 à un GET.
+  - Un `ETag` posé par le contrôleur (numéro de version) est gardé.
+  - Comparaison faible (`W/` ignoré), `*` accepté.
+  - Le 304 garde les en-têtes de cache, sans ceux du corps.
+- **Événements.**
+  - Priorité la plus haute d'abord, puis ordre d'inscription.
+  - Un écouteur donné par nom de classe n'est créé qu'au premier envoi qui le concerne.
+  - L'exception d'un écouteur remonte telle quelle.
+
+**Application.**
+- [config/services.php](../../apps/ludo/api/config/services.php) place `CorsMiddleware`, `ErrorHandlerMiddleware` et `JsonBodyMiddleware` devant `RoutingHandler`, dans l'ordre du § 3.3. Les middlewares de route seront créés par le conteneur.
+- `EventDispatcherInterface` est partagé (`singleton`). Il n'a encore aucun écouteur : les webhooks arrivent en S2-12.
+- Le limiteur et le vérificateur de jetons ne sont **pas encore câblés** :
+  - la table `nyx_rate_limits` sera créée par `migrate` (S1-08) ;
+  - les jetons arrivent avec les comptes (#39).
+- `/api/health` reste sans middleware de route, car le contrôle de santé de Docker l'appelle toutes les 10 s.
+
+**Cas de test livrés (S1-05).**
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| PHP-MW-01 | Ordre à l'aller et au retour, court-circuit, pipeline vide et réutilisable, objet qui n'est pas un middleware refusé. **Critère du ticket** : l'ordre se règle par groupe de routes, de bout en bout (groupes du plus large au plus proche, puis la route). Middleware inconnu ou mauvais objet : 500 journalisé ; un 404 ne crée aucun middleware | `tests/Middleware/PipelineTest.php` |
+| PHP-MW-02 | Corps JSON (3 méthodes, corps vide, `charset`, GET et DELETE non lus) ; 415 pour 4 types et 400 pour 3 corps ; barrière d'erreurs, dont les réponses reçoivent les en-têtes CORS ; CORS (origine normalisée, `Vary` complété, autres origines, sans `Origin`) ; pré-vérification 204 ou 403, `OPTIONS` ordinaire laissé au routeur ; ETag et 304 (liste, `*`, `W/`, ETag du contrôleur ; POST et 404 non touchés) | `tests/Middleware/RequestMiddlewaresTest.php` |
+| PHP-MW-03 | Jeton Bearer valide (casse du schéma) ; 401 + `WWW-Authenticate` pour 7 en-têtes absents, mal formés ou refusés. **Critère du ticket** : 429 + `Retry-After` + `details.retryAfter`. Clé et limite selon l'identité et la route. Fenêtre glissante sur SQLite **et PostgreSQL** : borne à 60 s pile, refus non compté, empreintes HMAC seules, purge des lignes de toutes les clés | `tests/Middleware/AccessControlTest.php`, `SlidingWindowRateLimiterTest.php` |
+| PHP-MW-04 | **Critère du ticket** : écouteurs prioritaires, puis ordre d'inscription. Classes filles et interfaces ; arrêt de la propagation ; écouteur-classe créé seulement à l'envoi ; exception transmise ; erreurs de câblage | `tests/Event/EventDispatcherTest.php` |
+
+Résultat :
+- hors conteneur : **81 tests (56 + 25), 80 réussis, 1 ignoré** (PostgreSQL absent), 752 assertions ;
+- dans le conteneur `php` : **81 réussis, 0 ignoré**, 764 assertions.
+
+Contre-épreuve : quatre défauts introduits l'un après l'autre, puis retirés. Le lanceur a chaque fois renvoyé le code de sortie 1.
+
+| Défaut introduit | Échecs signalés |
+|---|---|
+| Dépassement ignoré (pas de 429) | 1 |
+| Priorité la plus basse d'abord | 4 |
+| Borne de la fenêtre exclue (`<` au lieu de `<=`) | 1 |
+| Toutes les origines autorisées | 2 |
+
+**Vérifié sur un clone neuf** (`APP_DEBUG=0`) :
+
+| Requête | Réponse |
+|---|---|
+| `GET /api/health` avec `Origin` = `APP_URL` | 200, `Access-Control-Allow-Origin` et `Vary: Origin` |
+| `GET /api/health` depuis une autre origine | 200, sans en-tête CORS |
+| Pré-vérification autorisée / refusée | 204 avec les en-têtes CORS / 403 `FORBIDDEN` |
+| `OPTIONS` sans pré-vérification | 405, `Allow: GET` |
+| `POST` en `text/plain` / JSON illisible / liste JSON | 415 / 400 / 400 |
+| `POST` avec un objet JSON | 405, `Allow: GET` (le corps passe, la route n'existe pas) |
+| Adresse inconnue avec `Origin` = `APP_URL` | 404, avec les en-têtes CORS |
+
+Autres vérifications :
+- **Concurrence** : 20 requêtes simultanées sur une même clé, limite 10, sur PostgreSQL. Résultat : exactement **10 admises, 10 refusées, 10 lignes**, grâce au verrou consultatif.
+- Script de vérification : aucun échec. Journal : 0 erreur. Projet supprimé ensuite.

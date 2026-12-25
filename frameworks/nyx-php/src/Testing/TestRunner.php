@@ -51,7 +51,8 @@ final class TestRunner
 
     /**
      * @param list<class-string<TestCase>>                 $classes
-     * @param (callable(string, ?string, bool): void)|null $onResult appelé après chaque test (affichage)
+     * @param (callable(string, ?string, ?bool): void)|null $onResult appelé après chaque test
+     *        (affichage) ; le troisième argument vaut null pour un test ignoré
      */
     public function run(array $classes, ?string $filter = null, ?callable $onResult = null): TestReport
     {
@@ -71,7 +72,11 @@ final class TestRunner
 
                 [$passed, $message, $assertions] = $this->runOne($class, $method->getName());
                 $report->assertions += $assertions;
-                $report->record($name, $case, $passed, $message);
+                if ($passed === null) {
+                    $report->skip($name, $case, $message);
+                } else {
+                    $report->record($name, $case, $passed, $message);
+                }
                 if ($onResult !== null) {
                     $onResult($name, $case, $passed);
                 }
@@ -83,7 +88,7 @@ final class TestRunner
 
     /**
      * @param class-string<TestCase> $class
-     * @return array{bool, string, int}
+     * @return array{bool|null, string, int} réussite (null : ignoré), message, nombre d'assertions
      */
     private function runOne(string $class, string $method): array
     {
@@ -100,6 +105,8 @@ final class TestRunner
             }
 
             return [true, '', $test->assertionCount()];
+        } catch (SkippedTest $skipped) {
+            return [null, $skipped->getMessage(), $test->assertionCount()];
         } catch (AssertionFailedError $failure) {
             return [false, $failure->getMessage(), $test->assertionCount()];
         } catch (\Throwable $error) {

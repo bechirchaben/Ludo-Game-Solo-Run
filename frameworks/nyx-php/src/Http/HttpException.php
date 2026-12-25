@@ -100,12 +100,17 @@ class HttpException extends \RuntimeException
         return new self(422, $code, $message, $details);
     }
 
-    /** 429 : débit dépassé ; `Retry-After` dit combien de secondes attendre. */
+    /**
+     * 429 : débit dépassé. L'attente figure deux fois, comme dans le contrat : en-tête
+     * `Retry-After` (lu par le navigateur) et `details.retryAfter` (lu par le client JS).
+     */
     public static function tooManyRequests(
         int $retryAfterSeconds,
         string $message = 'Trop de requêtes. Réessayez plus tard.',
     ): self {
-        return new self(429, 'RATE_LIMITED', $message, [], ['Retry-After' => (string) max(1, $retryAfterSeconds)]);
+        $seconds = max(1, $retryAfterSeconds);
+
+        return new self(429, 'RATE_LIMITED', $message, ['retryAfter' => $seconds], ['Retry-After' => (string) $seconds]);
     }
 
     /** 503 : situation temporaire ; réessayer après `Retry-After` réussira. */

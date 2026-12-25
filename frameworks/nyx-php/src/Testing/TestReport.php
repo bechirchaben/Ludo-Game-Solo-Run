@@ -9,13 +9,23 @@ final class TestReport
 {
     public int $passed = 0;
     public int $failed = 0;
+    public int $skipped = 0;
     public int $assertions = 0;
 
     /** @var list<array{test: string, case: string|null, message: string}> */
     public array $failures = [];
 
+    /** @var list<array{test: string, case: string|null, reason: string}> */
+    public array $skips = [];
+
     /** @var list<array{test: string, case: string|null, passed: bool}> */
     public array $results = [];
+
+    public function skip(string $test, ?string $case, string $reason): void
+    {
+        $this->skipped++;
+        $this->skips[] = ['test' => $test, 'case' => $case, 'reason' => $reason];
+    }
 
     public function record(string $test, ?string $case, bool $passed, string $message = ''): void
     {

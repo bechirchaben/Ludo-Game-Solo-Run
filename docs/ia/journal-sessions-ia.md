@@ -271,3 +271,21 @@
   - Les règles de résolution (rien de partagé par défaut, jamais de `null` implicite, conteneur avant la valeur par défaut) et l'emplacement `config/services.php` sont des choix de l'IA, marqués « à valider ».
   - La liste des cas PHP-DI-01 à 04 a été déduite des critères du ticket, comme pour le routeur.
   - Le cycle `RoutingHandler → RequestHandlerInterface → RoutingHandler` a été repéré en écrivant le câblage, avant de le lancer : la chaîne du noyau est donc construite par une fabrique.
+
+**Session 9 — Middlewares et événements de nyx-php (S1-05)** :
+- **Prompt** : « Fusionne la PR #108 et passe au ticket S1-05. » La réponse a aussi validé les choix du conteneur (S1-04).
+- **Résultat** :
+  - **Framework** : pipeline de middlewares ; CORS, barrière d'erreurs, corps JSON, ETag, authentification par jeton (interfaces pour l'application), limitation du débit à fenêtre glissante en base ; répartiteur d'événements à écouteurs prioritaires.
+  - **Application** : les trois middlewares globaux devant le routeur ; répartiteur partagé.
+  - 25 tests, cas PHP-MW-01 à 04, **écrits avant le code**.
+- **Vérification** :
+  - 24 échecs avant le code, puis 81 tests (80 réussis, 1 ignoré hors conteneur ; 81 réussis dans le conteneur, sur PostgreSQL) ;
+  - contre-épreuve : 4 défauts introduits (pas de 429, priorités inversées, borne de la fenêtre, toutes origines), 8 échecs au total, code de sortie 1 ;
+  - pile complète sur un clone neuf : codes et en-têtes attendus, concurrence (20 requêtes pour une limite de 10 → 10 admises) ; projet supprimé ensuite.
+- **Corrections** :
+  - Trois tests écrits par l'IA étaient faux, pas le code : un chemin de route vide (refusé par le routeur), un corps envoyé sans `Content-Type` (le 415 était la bonne réponse), et un test du noyau qui n'attendait pas `details.retryAfter` (ajouté pour suivre le contrat).
+  - **Défaut d'une session précédente découvert** : le script d'édition de la session 7 avait recopié le début d'EXPLICATIONS.md au milieu du § 4.10, parce que `` $` `` a un sens spécial dans `String.replace`. La revue de la PR #107 ne l'avait pas vu. Corrigé et vérifié (titres uniques, aucune autre ligne longue en double dans le dépôt).
+- **Analyse critique** :
+  - Les règles CORS, le compteur séparé par route, le refus non compté, le format de la table et le report de trois classes à S2-12 sont des choix de l'IA, marqués « à valider ».
+  - La liste des cas PHP-MW-01 à 04 a été déduite des critères du ticket.
+  - Le verrou consultatif n'était pas dans la conception : il a été ajouté parce qu'un comptage sans verrou laisse passer des requêtes simultanées, puis vérifié par un essai de concurrence.

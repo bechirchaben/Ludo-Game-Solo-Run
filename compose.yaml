@@ -56,6 +56,9 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
+      # Premier démarrage : l'entrypoint crée vendor/ avant de lancer PHP-FPM (jusqu'à ~1 min
+      # sur un disque Windows monté). Les échecs pendant ce délai ne comptent pas.
+      start_period: 120s
     networks: [app, automation]
     restart: unless-stopped
 

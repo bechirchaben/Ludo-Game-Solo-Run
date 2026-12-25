@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 24/12/2026 (session 6, Sprint 1) |
+| **Date de mise à jour** | 25/12/2026 (session 7, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,15 +14,16 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-02** (#23) : valider les choix du noyau, listés dans [decisions.md](decisions.md) et [nyx-php.md § 10](../architecture/nyx-php.md#10-écarts-entre-la-conception-et-le-code) :
-   - `composer.json` à la racine, `vendor/` créé au démarrage ;
-   - lanceur de tests avancé de S1-08 ;
-   - `ErrorGuard` pour les erreurs fatales ;
-   - écarts avec les diagrammes.
+1. **S1-03** (#24) : valider les règles du routeur, listées dans [decisions.md](decisions.md) et [nyx-php.md § 10.3](../architecture/nyx-php.md#103-routeur-s1-03-24) :
+   - paramètres toujours typés, valeur hors type = 404 ;
+   - chemin exact, première route déclarée gagnante ;
+   - HEAD et OPTIONS non implicites ;
+   - fabrique provisoire des contrôleurs dans `index.php` jusqu'à S1-04 ;
+   - délai de grâce de 120 s au contrôle de santé de `php`.
 
-   Puis fusionner la PR `feat/23-noyau-http`. Les tests du framework se lancent avec `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php`.
+   Puis fusionner la PR `feat/24-routeur`. Tests : `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php PHP-ROUT`.
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-03** (#24) : routeur de nyx-php. Il remplace l'aiguillage provisoire de `Ludo\Health\HealthHandler` (404 et 405) par `Router`. `RouteNotFoundException` et `MethodNotAllowedException` héritent de `HttpException`. Ensuite : S1-04 (conteneur, qui partagera `Config`), S1-05 (middlewares : `ErrorHandlerMiddleware` reprend `JsonExceptionHandler`, `JsonBodyMiddleware` appelle `Request::decodeJsonBody()`).
+3. **S1-04** (#25) : conteneur d'injection (autowiring par Reflection). Il remplace la fabrique des contrôleurs de `index.php` : `new ControllerInvoker(fn (string $class) => $container->get($class))`, et partage `Config`. Ensuite S1-05 (middlewares : le pipeline exécute ceux que `RouteMatch` porte déjà ; `ErrorHandlerMiddleware` reprend `JsonExceptionHandler` ; `JsonBodyMiddleware` appelle `Request::decodeJsonBody()` ; `CorsMiddleware` répond aux `OPTIONS` avant le routeur).
 4. **Points laissés par S1-01** :
    - console dans `apps/ludo/api/bin/nyx` (S1-08), qui reprend `TestRunner` pour les tests du framework et du jeu ;
    - styles du DOM virtuel par `element.style`, à cause de la CSP (S1-09) ;
@@ -31,6 +32,16 @@
 5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 7 — 25/12/2026 — Routeur de nyx-php (S1-03)
+**Fait** :
+- **Ouverture.** PR #106 fusionnée (#23 terminé), choix du noyau validés ; #24 passé en cours.
+- **Code du framework** ([frameworks/nyx-php/src/Routing/](../../frameworks/nyx-php/src/Routing/)) : `Router`, `Route`, `ParameterType` (int, alpha, uuid, slug), `RouteMatch`, `RouteNotFoundException`, `MethodNotAllowedException`, `RoutingHandler`, `ControllerInvoker`.
+- **Application** : [routes/api.php](../../apps/ludo/api/routes/api.php) ; `HealthHandler` devenu `HealthController::show()` ; `index.php` passe par `RoutingHandler` avec une fabrique provisoire des contrôleurs.
+- **Tests** : écrits avant le code (16 échecs au départ), puis **46 tests, 491 assertions, 0 échec** ; cas PHP-ROUT-01 à 06. Contre-épreuve : 3 défauts introduits, 4 échecs détectés. Règle d'or : 0 ligne.
+- **Vérification de la pile** sur un clone neuf (`APP_DEBUG=0`) : 200, 404 (barre finale, casse, chemin inconnu), 405 avec `Allow: GET` (POST, DELETE, HEAD), 503 base arrêtée ; script de vérification sans échec.
+- **Défaut de S1-02 corrigé** : le premier `composer install` (environ 40 s) dépassait la tolérance du contrôle de santé de `php`, et `nginx` ne démarrait pas. `start_period: 120s` ajouté dans [compose.yaml](../../compose.yaml), démarrage à froid rejoué.
+- **Documents mis à jour** : nyx-php.md (§ 8, nouveau § 10.3), docker.md, CHANGELOG de nyx-php, EXIGENCES (B1 « Routeur » ☑), decisions.md.
 
 ### Session 6 — 24/12/2026 — Noyau HTTP de nyx-php (S1-02)
 **Fait** :

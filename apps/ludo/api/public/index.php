@@ -9,13 +9,15 @@ declare(strict_types=1);
  * 1. l'autochargeur ;
  * 2. le filet d'erreurs, **avant** la configuration : même un .env cassé donne du JSON ;
  * 3. la configuration (variables du processus, puis .env en secours) ;
- * 4. le noyau : handle → send → terminate (tâches différées après la réponse).
+ * 4. les routes (routes/api.php), puis le noyau : handle → send → terminate (tâches
+ *    différées après la réponse).
  *
- * Le gestionnaire HealthHandler sera remplacé par le routeur (S1-03), puis par le pipeline
- * de middlewares (S1-05), et le câblage à la main par le conteneur d'injection (S1-04).
+ * Chaîne actuelle : Kernel → RoutingHandler (404, 405, paramètres typés) → ControllerInvoker.
+ * Le pipeline de middlewares s'y insérera en S1-05, et le conteneur d'injection (S1-04)
+ * remplacera la fabrique des contrôleurs écrite à la main ci-dessous.
  */
 
-use Ludo\Health\HealthHandler;
+use Ludo\Health\HealthController;
 use Ludo\Health\PdoDatabaseProbe;
 use Nyx\Config\Config;
 use Nyx\Config\DotEnvLoader;
@@ -24,6 +26,9 @@ use Nyx\Http\ErrorGuard;
 use Nyx\Http\JsonExceptionHandler;
 use Nyx\Http\Kernel;
 use Nyx\Http\Request;
+use Nyx\Routing\ControllerInvoker;
+use Nyx\Routing\Router;
+use Nyx\Routing\RoutingHandler;
 use Nyx\Support\StreamLogger;
 use Nyx\Support\SystemClock;
 
@@ -48,8 +53,23 @@ $logger = new StreamLogger(new SystemClock());
 $envFile = $root . '/.env';
 $config = Config::fromEnvironment(getenv() + (is_file($envFile) ? (new DotEnvLoader())->load($envFile) : []));
 
+$router = new Router();
+(require dirname(__DIR__) . '/routes/api.php')($router);
+
+// PROVISOIRE jusqu'au conteneur d'injection (S1-04) : chaque contrôleur et ses dépendances.
+$controllers = [
+    HealthController::class => static fn (): HealthController => new HealthController(new PdoDatabaseProbe($config, $logger)),
+];
+$invoker = new ControllerInvoker(static function (string $class) use ($controllers): object {
+    if (!isset($controllers[$class])) {
+        throw new LogicException(sprintf('Contrôleur %s absent de la fabrique de index.php.', $class));
+    }
+
+    return $controllers[$class]();
+});
+
 $kernel = new Kernel(
-    new HealthHandler(new PdoDatabaseProbe($config, $logger)),
+    new RoutingHandler($router, $invoker),
     new JsonExceptionHandler($logger, $config->bool('APP_DEBUG', false)),
     new DeferredTaskQueue($logger),
 );

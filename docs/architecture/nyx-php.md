@@ -793,7 +793,7 @@ $router->group('/api', [], function (Router $r) use ($config): void {
 | Ticket | Livre | Tests prévus (cahier S4-01) |
 |---|---|---|
 | S1-02 | `Http`, `Config`, `Support` (horloge, journal, UUID), noyau de `Testing` | **Livré** : 30 tests, cas PHP-KER-01 à 07 (§ 10) |
-| S1-03 | `Routing` | Paramètres typés, groupes, 404, 405 avec `Allow` |
+| S1-03 | `Routing` | **Livré** : 16 tests, cas PHP-ROUT-01 à 06 (§ 10.3) |
 | S1-04 | `Container` | Autowiring récursif, interface liée, dépendance circulaire détectée |
 | S1-05 | `Middleware`, `Event`, `HmacSigner`, `CurlHttpClient` | 415, 400, 401, 429 avec `Retry-After`, 304, ordre des écouteurs, signature vérifiable |
 | S1-06 | `Validation` | Les 9 règles, toutes les erreurs par champ en une fois |
@@ -858,3 +858,52 @@ Contre-épreuve : deux défauts ont été introduits volontairement, puis retir�
 - la sortie partielle non effacée.
 
 Le lanceur a signalé 3 échecs et renvoyé le code de sortie 1.
+
+### 10.3 Routeur (S1-03, #24)
+
+| Conception (§ 4.1) | Code livré | Raison |
+|---|---|---|
+| `get`, `post`, `patch`, `delete` ; contrôleur `callable\|array` | `put` en plus ; contrôleur = `\Closure` ou `[Classe::class, 'méthode']` | Le ticket demande PUT. Une chaîne appelable (`'strlen'`) ne décrit pas un contrôleur ; une `Closure` se vérifie par le typage |
+| `Route` `<<immutable>>` | Méthode, chemin et contrôleur en `readonly` ; `middleware()` et `rateLimit()` complètent la route et la renvoient | Avec une route vraiment immuable, `$r->post(…)->rateLimit(10)` produirait une copie que le routeur ne connaît pas |
+| `Route::compile()` public | Compilation privée, faite **dès la déclaration** ; `matchPath()`, `parameters()`, `describe()`, `describeHandler()` publics | Une faute dans un chemin se voit au démarrage, pas à la première requête. Les méthodes publiques servent au routeur et à `routes:list` |
+| `ParameterType::cast(): int\|string` | `cast(): int\|string\|null`, `null` voulant dire « refusé » | Un entier de 19 chiffres peut dépasser `PHP_INT_MAX` : `(int)` le tronquerait sans rien dire. Refusé, il donne un 404 |
+| `ControllerInvoker` relié au `Container` | `ControllerInvoker` reçoit une fonction de résolution `(classe) => objet`, par défaut `new` | Le conteneur n'arrive qu'en S1-04. D'ici là, `index.php` contient une petite fabrique provisoire |
+| Middlewares de route exécutés après le routage | Le routeur les **rassemble** (groupes du plus large au plus proche, puis la route, sans doublon) et les expose dans `RouteMatch`. Ils ne s'exécutent pas encore | Le pipeline arrive en S1-05. Seule `/api/health` existe, et elle n'a pas de middleware |
+| — | `RouteMatch::ATTRIBUTE` (`_route`) : la correspondance complète est attachée à la requête, en plus de chaque paramètre | Les middlewares de route (S1-05) y liront leur liste et la limite de débit. Un nom de paramètre commence par une lettre : aucun conflit avec `_route` |
+
+**Règles de routage retenues** (déduites, à valider) :
+- **Paramètre toujours typé.** `{itemId}` seul est refusé au démarrage : le contrôleur reçoit toujours une valeur déjà vérifiée.
+- **Les 4 types.**
+  - `int` : entier positif ou nul, sans zéro initial (`042` refusé), au plus `PHP_INT_MAX`. Les identifiants du contrat commencent à 1 ; le 0 sera refusé par l'application (404 métier).
+  - `alpha` : lettres ASCII.
+  - `uuid` : forme 8-4-4-4-12, rendu en minuscules.
+  - `slug` : minuscules et chiffres, séparés par un seul tiret.
+- **Chemin exact.** Pas de barre finale tolérée (`/api/health/` → 404) et casse respectée (`/api/HEALTH` → 404) : une seule écriture par adresse.
+- **Première route déclarée gagne.** Aucune priorité cachée : l'ordre de `routes/api.php` fait foi.
+- **405 seulement pour un chemin valide.** `PUT /api/items/abc` donne 404, pas 405 : l'adresse n'existe pour aucune méthode.
+- **HEAD et OPTIONS ne sont pas implicites** : ils reçoivent un 405 avec `Allow`. Le client du jeu n'envoie que GET, POST, PUT, PATCH et DELETE ; les requêtes `OPTIONS` de pré-vérification seront traitées par `CorsMiddleware`, avant le routeur (S1-05).
+- **Route en double refusée** au démarrage, avec la méthode et le chemin dans le message.
+
+**Application.**
+- [routes/api.php](../../apps/ludo/api/routes/api.php) renvoie une fonction `(Router): void` : pas de variable implicite, et le fichier se teste seul.
+- `Ludo\Health\HealthHandler` devient `HealthController::show()` : le routeur se charge désormais des 404 et 405.
+
+**Cas de test livrés (S1-03).**
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| PHP-ROUT-01 | Les 5 méthodes se déclarent et se distinguent sur un même chemin ; chemin exact ; méthode lue sans casse ; première route déclarée gagnante. De bout en bout, le contrôleur `[classe, méthode]` est créé par la fonction de résolution et reçoit les paramètres convertis | `tests/Routing/RouterTest.php`, `RoutingHandlerTest.php` |
+| PHP-ROUT-02 | Conversion des 4 types (`42` devient l'entier 42, UUID en minuscules, plusieurs paramètres) ; 19 valeurs mal formées donnent 404, dont `042`, `-1` et un entier qui dépasse `PHP_INT_MAX` ; paramètre sans type, type inconnu, nom en double ou invalide refusés à la déclaration | `tests/Routing/RouterTest.php` |
+| PHP-ROUT-03 | Groupes imbriqués : préfixes concaténés, middlewares cumulés sans doublon, état rétabli en sortie de groupe, même après une exception ; limite de débit par route | `tests/Routing/RouterTest.php` |
+| PHP-ROUT-04 | Chemin inconnu : `RouteNotFoundException` (une `HttpException` 404 `ROUTE_NOT_FOUND`) ; par le noyau, erreur JSON sans contrôleur appelé ni journalisation | `RouterTest.php`, `RoutingHandlerTest.php` |
+| PHP-ROUT-05 | Méthode non prévue : 405 `METHOD_NOT_ALLOWED`, `Allow` dans l'ordre de déclaration et sans doublon, HEAD compris ; identifiant mal formé : 404 et non 405 ; par le noyau, en-tête `Allow` présent | `RouterTest.php`, `RoutingHandlerTest.php` |
+| PHP-ROUT-06 | Liste des routes pour `routes:list` (méthode, chemin complet, paramètres, middlewares, contrôleur) ; déclarations incohérentes refusées ; erreurs de câblage (méthode absente, mauvais objet, valeur qui n'est pas une `Response`) : 500 générique journalisé | `RouterTest.php`, `RoutingHandlerTest.php` |
+
+Résultat : **46 tests (30 + 16), 491 assertions, 0 échec**.
+
+Contre-épreuve : trois défauts introduits l'un après l'autre, puis retirés :
+- conversion par `(int)`, qui tronque un entier trop grand ;
+- préfixe non rétabli en sortie de groupe ;
+- 404 au lieu de 405.
+
+Le lanceur a signalé 4 échecs au total (un, un, puis deux) et renvoyé chaque fois le code de sortie 1.

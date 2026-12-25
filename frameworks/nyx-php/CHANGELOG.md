@@ -43,6 +43,10 @@ Tags Git : `php-vX.Y.Z`.
   - `RateLimitMiddleware` (429 `RATE_LIMITED` + `Retry-After`), `RateLimiterInterface`, `RateLimitResult` et `SlidingWindowRateLimiter` : fenêtre glissante en base, empreintes HMAC, purge à chaque passage, verrou consultatif PostgreSQL ; migration `migrations/0001_nyx_rate_limits.sql` ;
   - `EventDispatcher` : écouteurs prioritaires (`Closure` ou classe invocable créée à l'envoi), classes filles et interfaces, `StoppableEventInterface` ;
   - lanceur de tests : `TestCase::markSkipped()` et statut « IGNORÉ » pour un test qui exige PostgreSQL.
+- **Validation** (S1-06, #27) :
+  - `Validator::validate(données, description)` : tous les champs sont vérifiés, puis une seule `ValidationException` (422 `VALIDATION_FAILED`) donne, par champ, la règle en échec (`details.fields`, format du contrat) et son message en français (`details.messages`) ; seuls les champs décrits sont renvoyés ;
+  - 9 règles (patron Strategy, `RuleInterface`) : `required`, `string`, `min_length`, `max_length`, `email`, `pattern`, `in`, `integer_between`, `uuid` ;
+  - `RuleFactory` : description en texte (`min_length:3`), paramètres vérifiés dès la création, règles personnalisées avec `register()` ; une règle peut aussi être passée en objet.
 
 ### Modifié
 - `HttpException::tooManyRequests()` ajoute `details.retryAfter`, comme le contrat (`RateLimited` dans openapi.yaml) (S1-05).

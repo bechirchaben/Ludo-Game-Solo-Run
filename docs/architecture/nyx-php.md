@@ -796,7 +796,7 @@ $router->group('/api', [], function (Router $r) use ($config): void {
 | S1-03 | `Routing` | **Livré** : 16 tests, cas PHP-ROUT-01 à 06 (§ 10.3) |
 | S1-04 | `Container` | **Livré** : 10 tests, cas PHP-DI-01 à 04 (§ 10.4) |
 | S1-05 | `Middleware`, `Event` | **Livré** : 25 tests, cas PHP-MW-01 à 04 (§ 10.5) ; `ApiKeyMiddleware`, `HmacSigner` et `CurlHttpClient` reportés à S2-12 (#49) |
-| S1-06 | `Validation` | Les 9 règles, toutes les erreurs par champ en une fois |
+| S1-06 | `Validation` | **Livré** : 8 tests, cas PHP-VAL-01 à 04 (§ 10.6) |
 | S1-07 | `Database` | Paramètres toujours liés, noms refusés, savepoints, `afterCommit` annulé par un `ROLLBACK`, traduction des SQLSTATE |
 | S1-08 | `Console`, `TestCommand`, `Migrator` | `migrate` rejouable sans effet, code de sortie de `test` |
 
@@ -1052,3 +1052,60 @@ Contre-épreuve : quatre défauts introduits l'un après l'autre, puis retirés.
 Autres vérifications :
 - **Concurrence** : 20 requêtes simultanées sur une même clé, limite 10, sur PostgreSQL. Résultat : exactement **10 admises, 10 refusées, 10 lignes**, grâce au verrou consultatif.
 - Script de vérification : aucun échec. Journal : 0 erreur. Projet supprimé ensuite.
+
+### 10.6 Validation (S1-06, #27)
+
+| Conception (§ 4.4) | Code livré | Raison |
+|---|---|---|
+| `RuleInterface` : `name()`, `passes()` | + `message()` : message en français, qui reprend les paramètres (« Au moins 3 caractères. ») | Critère du ticket « messages d'erreur par champ, en français » |
+| `details.fields` : règles en échec par champ | `details.fields` (inchangé) **et** `details.messages` (mêmes clés, messages en français) | Le contrat donne les noms de règles, que le client traduit. Les messages s'y ajoutent sans rien casser (`details` accepte d'autres propriétés) |
+| `ValidationException` avec `fields` | `fields` et `messages` en propriétés publiques, message général « Certains champs sont invalides. » (exemple du contrat) | — |
+| `RuleFactory::register(name, Closure)` | Identique. Le nom doit être en `snake_case` et libre : **une règle fournie ne peut pas être remplacée**. La fabrique doit rendre une règle du même nom | Une règle du contrat ne doit pas changer de sens en silence |
+| Règles écrites en texte | Texte **ou** objet `RuleInterface` dans la même liste | Une règle d'un seul usage n'a pas besoin d'être enregistrée |
+| — | `RuleFactory::names()` | Liste des règles connues (tests, documentation) |
+
+**Règles de fonctionnement retenues** (déduites, à valider) :
+- **Tous les champs**, puis une seule erreur. Pour un champ, **la première règle en échec** est retenue, dans l'ordre déclaré : un entier envoyé pour un pseudonyme donne `string`, pas `string` et `min_length`.
+- **Champ absent ou `null`.** Il n'est vérifié que s'il porte `required`, et seule cette erreur sort. Sinon, il est facultatif et omis du résultat.
+- **`required`** refuse aussi la chaîne vide et le tableau vide. `0` et `false` sont des valeurs.
+- **Résultat filtré.** Seuls les champs décrits et présents sont renvoyés : un champ en trop (`isAdmin`) est écarté, ce qui protège de l'affectation de masse.
+- **Aucune transformation.** La normalisation du registre RGPD § 5 (espaces retirés, minuscules) revient à l'application, avant la validation. Le validateur renvoie les valeurs telles quelles.
+- **Description fausse = erreur du code.** Une règle inconnue, un paramètre manquant ou en trop, des bornes inversées ou une expression régulière invalide lèvent une `InvalidArgumentException` (500 journalisé), même si les données sont valides : la faute se voit au premier essai.
+- **Détail des règles** :
+  - les longueurs se comptent en **caractères UTF-8** (« é » compte pour un) ;
+  - `in` compare le texte exact (l'entier `2` correspond à `in:1,2,3`, mais « 02 », `2.0` et `true` non) ;
+  - `integer_between` accepte un entier JSON ou un texte d'entier sans zéro initial ni `+` (paramètre d'adresse `?page=2`) ;
+  - `pattern` garde les virgules et les deux-points de l'expression ;
+  - `email` suit `FILTER_VALIDATE_EMAIL`.
+- **Pas de champs imbriqués** (`params.cardId`). Le contrat n'envoie que des corps plats ; un sous-objet se valide par un second appel.
+
+**Application.** `RuleFactory` est partagée (`singleton` dans [config/services.php](../../apps/ludo/api/config/services.php)) : une règle que l'application enregistre sert dans tous les contrôleurs. `Validator` est construit par autowiring. Aucun contrôleur ne valide encore de données : les premiers arrivent avec les comptes (#39).
+
+**Cas de test livrés (S1-06).**
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| PHP-VAL-01 | **Critère du ticket** : 9 règles (au moins 8 demandées). Pour chacune, valeurs admises et refusées, dont les mauvais types (aucune erreur PHP) | `tests/Validation/ValidatorTest.php` |
+| PHP-VAL-02 | Tous les champs en une fois : 422 `VALIDATION_FAILED`, `details.fields` et `details.messages`, et par le noyau sans journalisation ; résultat filtré (champ en trop écarté, facultatif absent omis, rien de transformé) ; `required` seul pour un champ absent, `null`, vide ; première règle en échec seulement | idem |
+| PHP-VAL-03 | **Critère du ticket** : règle personnalisée enregistrée (avec paramètre) ou passée en objet, avec son nom et son message dans l'erreur. Refusés : nom déjà pris (règle fournie comprise), nom mal formé, fabrique qui rend une autre règle | idem |
+| PHP-VAL-04 | **Critère du ticket** : messages en français, avec les paramètres et l'accord (« 1 caractère », « 12 caractères »). 14 descriptions fausses refusées ; élément ni texte ni règle refusé ; expression avec virgule et deux-points | idem |
+
+Résultat :
+- hors conteneur : **89 tests (81 + 8), 88 réussis, 1 ignoré** (PostgreSQL absent), 915 assertions ;
+- dans le conteneur `php` : **89 réussis, 0 ignoré**.
+
+Contre-épreuve : quatre défauts introduits l'un après l'autre, puis retirés. Le troisième a d'abord **survécu** : `min_length:3` acceptait `éèà` en comptant aussi bien les caractères (3) que les octets (6). Le test refuse maintenant aussi `éé` (2 caractères, 4 octets), et le défaut est détecté.
+
+| Défaut introduit | Échecs signalés |
+|---|---|
+| Arrêt au premier champ en échec | 2 |
+| Champs en trop renvoyés | 1 |
+| Longueur comptée en octets | 0, puis 1 après le renforcement du test |
+| Règle fournie remplaçable | 1 |
+
+**Vérifié sur un clone neuf** (`APP_DEBUG=0`). Une route d'essai, ajoutée dans le clone seulement, valide le corps à travers nginx, les middlewares et le conteneur :
+- données fausses : 422 avec `fields` et `messages` pour les trois champs ;
+- corps vide : 422 `required` pour les deux champs obligatoires ;
+- données valides avec `isAdmin` : 200, sans `isAdmin`.
+
+Script de vérification : aucun échec ; journal : 0 erreur. Projet supprimé ensuite.

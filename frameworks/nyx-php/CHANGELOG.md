@@ -36,3 +36,14 @@ Tags Git : `php-vX.Y.Z`.
   - autowiring récursif par `ReflectionClass` : type du paramètre, sinon valeur par défaut, sinon erreur qui dit quoi faire (`bind()` ou `factory()`) avec le chemin de résolution ;
   - dépendance circulaire détectée avec la chaîne complète (`CircularDependencyException::$chain`) ;
   - liaisons et fabriques vérifiées (sous-type, type rendu) ; `NotFoundException` pour un identifiant inconnu.
+- **Middlewares et événements** (S1-05, #26) :
+  - `Pipeline` et `MiddlewareInterface` (chaîne de responsabilité) ; les middlewares de route s'exécutent après le routage, dans l'ordre des groupes (du plus large au plus proche, puis la route), créés à la demande par une fonction de résolution (le conteneur) ;
+  - `CorsMiddleware` (origine de `APP_URL` seulement, pré-vérification 204 ou 403), `ErrorHandlerMiddleware`, `JsonBodyMiddleware` (415 `UNSUPPORTED_MEDIA_TYPE`, 400 `INVALID_JSON`), `ETagMiddleware` (304) ;
+  - `AuthMiddleware` (`Bearer`, 401 `UNAUTHENTICATED` + `WWW-Authenticate`), avec `TokenVerifierInterface` et `IdentityInterface` fournies par l'application ;
+  - `RateLimitMiddleware` (429 `RATE_LIMITED` + `Retry-After`), `RateLimiterInterface`, `RateLimitResult` et `SlidingWindowRateLimiter` : fenêtre glissante en base, empreintes HMAC, purge à chaque passage, verrou consultatif PostgreSQL ; migration `migrations/0001_nyx_rate_limits.sql` ;
+  - `EventDispatcher` : écouteurs prioritaires (`Closure` ou classe invocable créée à l'envoi), classes filles et interfaces, `StoppableEventInterface` ;
+  - lanceur de tests : `TestCase::markSkipped()` et statut « IGNORÉ » pour un test qui exige PostgreSQL.
+
+### Modifié
+- `HttpException::tooManyRequests()` ajoute `details.retryAfter`, comme le contrat (`RateLimited` dans openapi.yaml) (S1-05).
+- `RoutingHandler` accepte une fonction de résolution des middlewares de route (S1-05).

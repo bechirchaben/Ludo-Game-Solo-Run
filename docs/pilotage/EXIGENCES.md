@@ -50,7 +50,7 @@
 | B1 Exceptions centralisées, .env, validation ≥ 8 règles | idem (exceptions et `.env` en S1-02 ; validation : 9 règles, [nyx-php.md § 10.6](../architecture/nyx-php.md#106-validation-s1-06-27), cas PHP-VAL-01 à 04) | S1-02, S1-06 | ☑ |
 | B1 ≥ 4 patrons documentés dans le code | idem | S1-02…08 | ☐ |
 | B1 CLI ≥ 3 commandes | bin/nyx | S1-08 | ☐ |
-| B2 PDO, préparées, query builder, Repository, hydratation | nyx-php/Database | S1-07 | ☐ |
+| B2 PDO, préparées, query builder, Repository, hydratation | nyx-php/Database ([nyx-php.md § 10.7](../architecture/nyx-php.md#107-accès-aux-données-s1-07-28), cas PHP-DAL-01 à 04) | S1-07 | ☑ |
 | B2 Migrations + seed (≥ 50 joueurs, ≥ 1 000 parties) | apps/ludo/api | S2-01 | ☐ |
 | B2 Transactions, aucune action perdue / doublée | idem | S2-08 | ☐ |
 | B2 3 requêtes optimisées (EXPLAIN avant/après) | docs/qualite/optimisation-sql.md | S3-15 | ☐ |

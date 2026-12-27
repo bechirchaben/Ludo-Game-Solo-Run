@@ -34,6 +34,7 @@
 | 25/12/2026 | 8 — Conteneur d'injection de nyx-php (S1-04) | Choix du routeur validés ; ajout de §4.11 « Le conteneur d'injection de nyx-php » ; §5.3 aligné sur le vrai conteneur ; §9 : questions 38 à 40 |
 | 25/12/2026 | 9 — Middlewares et événements de nyx-php (S1-05) | Choix du conteneur validés ; ajout de §4.12 « Les middlewares et les événements de nyx-php » ; §5.4, §5.5 et §5.9 alignés sur le vrai code ; §9 : questions 41 à 43 ; correction : suppression d'un bloc de 946 lignes recopié par erreur au milieu du §4.10 (session 7) |
 | 25/12/2026 | 10 — Validation de nyx-php (S1-06) | Choix des middlewares validés ; ajout de §4.13 « Le composant de validation de nyx-php » ; §9 : questions 44 à 46 |
+| 27/12/2026 | 11 — Accès aux données de nyx-php (S1-07) | Choix du validateur validés ; ajout de §4.14 « La couche d'accès aux données de nyx-php » ; §9 : questions 47 à 49 |
 
 ## Sommaire
 
@@ -1136,6 +1137,84 @@ On peut aussi glisser directement un objet règle dans la liste, pour un usage u
 
 **Tests.** 8 tests, cas PHP-VAL-01 à 04 ; au total **89 tests**. Vérifié aussi dans la vraie pile, par une route d'essai ajoutée seulement dans un clone jetable.
 
+### 4.14 La couche d'accès aux données de nyx-php (S1-07)
+
+> Code : [frameworks/nyx-php/src/Database/](frameworks/nyx-php/src/Database/), tests : [frameworks/nyx-php/tests/Database/](frameworks/nyx-php/tests/Database/). Document : [nyx-php.md § 10.7](docs/architecture/nyx-php.md#107-accès-aux-données-s1-07-28).
+
+**Le problème qu'elle résout.** Le jeu lit et écrit sans cesse en base : parties, coups, comptes. Trois risques à écarter :
+- l'**injection SQL**, si une valeur reçue se retrouve collée dans le texte de la requête ;
+- les **données à moitié écrites**, si une erreur survient entre deux écritures liées ;
+- le **SQL éparpillé** dans les contrôleurs, impossible à optimiser à un seul endroit.
+
+Elle compte cinq pièces :
+
+| Pièce | Rôle | Patron |
+|---|---|---|
+| `Connection` | Enveloppe PDO ; seule porte vers la base | Adapter, Factory |
+| `QueryBuilder` | Construit une requête pas à pas | Builder |
+| `Repository` | Donne des objets, jamais de SQL | Repository, Template Method |
+| `ReflectionHydrator` | Ligne SQL ↔ objet typé | Strategy |
+| `Page` | Une page de résultats, au format du contrat | — |
+
+**1. Requêtes préparées seulement.** Une requête préparée envoie le texte SQL et les valeurs **séparément** : la base compile d'abord `WHERE email = ?`, puis reçoit la valeur. Une valeur hostile comme `' OR '1'='1` reste une simple chaîne, jamais du SQL. On désactive aussi l'**émulation** de PDO (`ATTR_EMULATE_PREPARES = false`) : sinon PDO recolle lui-même les valeurs dans le texte avant l'envoi.
+```php
+$db->select('SELECT * FROM users WHERE email = ?', [$email]);   // correct
+// $db->select("SELECT * FROM users WHERE email = '$email'");    // INTERDIT : injection
+```
+Le test PHP-DAL-01 enregistre `x'); DROP TABLE …; --`, puis le relit tel quel : la table existe toujours.
+
+**2. Ce qui ne peut pas être lié.** Un nom de colonne, un opérateur ou le sens d'un tri ne peuvent pas être des paramètres. Le constructeur les vérifie donc par **liste blanche** :
+- noms en minuscules (`colonne`, `table.colonne`) ;
+- opérateurs `=`, `<>`, `<`, `>`, `<=`, `>=`, `LIKE`, `IN` ;
+- tri `ASC` ou `DESC`.
+
+Tout le reste est refusé avant même de contacter la base.
+```php
+$db->table('games as g')
+    ->join('users as u', 'u.id', '=', 'g.host_user_id')
+    ->where('g.status', '=', 'waiting')
+    ->orderBy('g.created_at', 'desc')
+    ->limit(20)
+    ->get();
+// SELECT * FROM "games" AS "g" INNER JOIN "users" AS "u" ON "u"."id" = "g"."host_user_id"
+// WHERE "g"."status" = ? ORDER BY "g"."created_at" DESC LIMIT ?     ← paramètres : ['waiting', 20]
+```
+Le constructeur est **immuable** : chaque méthode renvoie une copie. La même requête de base peut donc servir deux fois, pour compter puis pour lire une page, sans se modifier en route.
+
+**3. Transactions et points de sauvegarde.** Une transaction regroupe plusieurs écritures en « tout ou rien ».
+```php
+$db->transaction(function (Connection $tx): void {
+    $tx->table('moves')->insert([...]);
+    $tx->table('games')->where('id', '=', $id)->update(['version' => $version + 1]);
+}, lockTimeoutMs: 2000);
+```
+- **Tout ou rien** : si une exception survient, `ROLLBACK` annule tout, puis l'exception remonte. C'est le critère « rollback automatique ».
+- **Imbrication** : une transaction ouverte dans une autre devient un **point de sauvegarde** (`SAVEPOINT`). Son échec n'annule que son propre travail, et la transaction englobante peut continuer. Sur PostgreSQL, c'est indispensable : après une erreur SQL, toute la transaction est bloquée, sauf retour à un point de sauvegarde.
+- **Délai de verrou** : `lockTimeoutMs` évite qu'une requête attende indéfiniment une partie verrouillée par une autre (concurrence.md). Au-delà, `LockTimeoutException`, que le jeu traduira en 503 `GAME_BUSY`.
+
+**4. `afterCommit()`.** On ne prévient personne (webhook, événement) avant d'être sûr que les données sont enregistrées. Une fonction passée à `afterCommit()` attend le `COMMIT` le plus extérieur. Elle est abandonnée si son niveau est annulé.
+
+**5. Erreurs traduites.** PDO lève une `PDOException` peu parlante. `Connection` lit son code SQLSTATE, un code normalisé :
+- `23505` donne `UniqueViolationException` (valeur déjà prise) ;
+- `55P03` donne `LockTimeoutException` ;
+- les autres codes donnent `QueryException`.
+
+Le message ne garde que la première ligne : la ligne `DETAIL` de PostgreSQL contient la valeur en double, par exemple une adresse e-mail, qui n'a rien à faire dans le journal (RGPD).
+
+**6. Hydratation.** Le dépôt renvoie des **objets typés**, pas des tableaux. `ReflectionHydrator` lit les paramètres du constructeur de l'entité par Reflection, et convertit chaque colonne vers le type déclaré :
+- `published_at` (texte) devient `DateTimeImmutable` ;
+- `'t'`, `true` ou `1` deviennent `bool` ;
+- un texte JSON devient `array` ;
+- `'waiting'` devient une énumération `GameStatus::Waiting`.
+
+Une valeur incompatible est refusée tout de suite, au lieu d'une erreur bizarre plus loin.
+
+**7. Le dépôt.** Une classe fille donne sa table et sa classe d'entité. Elle hérite alors de `find()`, `findBy()` et `paginate()`, et ajoute ses requêtes à partir de `query()`. Le contrôleur ne voit jamais de SQL : une requête optimisée en S3-15 ne changera qu'à un endroit.
+
+**Dans l'application.** La connexion est partagée par le conteneur : une seule par requête HTTP, donc une seule transaction en cours. Elle n'est ouverte qu'à la première requête SQL. La sonde de santé passe désormais par elle (`ConnectionDatabaseProbe`) : base arrêtée, 503 ; base relancée, 200, sans redémarrer PHP.
+
+**Tests.** 13 tests, cas PHP-DAL-01 à 04 ; au total **102 tests**. Les scénarios de transaction et d'erreur tournent sur SQLite **et** sur PostgreSQL. L'attente de verrou est prouvée avec deux vraies connexions : la seconde abandonne au bout de 200 ms. La contre-épreuve a introduit sept défauts, et tous ont été détectés.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -1471,3 +1550,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 44. Comment ajoutez-vous une règle de validation sans modifier le framework ? (Chaque règle implémente `RuleInterface` : nom, test, message. Le validateur ne connaît que cette interface : patron Strategy, principe ouvert/fermé. L'application enregistre sa règle avec `RuleFactory::register('nom', fabrique)` et l'écrit ensuite `'nom:paramètres'` comme les autres, ou passe directement l'objet.)
 45. Pourquoi le validateur renvoie-t-il seulement les champs décrits ? (Pour empêcher l'affectation de masse : un client qui ajoute `isAdmin: true` au corps ne peut pas le faire arriver jusqu'à la base. Le contrôleur n'utilise que le résultat du validateur, jamais le corps brut.)
 46. Quelle différence entre un 422 `VALIDATION_FAILED` et un 500 dû à la validation ? (Le 422 vient des données de l'utilisateur : il doit corriger sa saisie, chaque champ a son message. Le 500 vient du code : une règle inconnue ou mal écrite dans la description. Il est journalisé et se voit au premier essai, même avec des données valides.)
+47. Comment votre framework empêche-t-il l'injection SQL ? (Les valeurs ne sont jamais collées dans le SQL : elles partent en paramètres liés d'une requête préparée, avec l'émulation de PDO désactivée, donc la base les reçoit à part du texte. Ce qui ne peut pas être lié, les noms et les opérateurs, passe par une liste blanche. Le test PHP-DAL-01 enregistre `x'); DROP TABLE …; --` et le relit tel quel.)
+48. À quoi sert un point de sauvegarde (SAVEPOINT) ? (À annuler seulement une partie d'une transaction. Une transaction ouverte dans une autre devient un point de sauvegarde : si elle échoue, `ROLLBACK TO SAVEPOINT` n'annule que son travail, et la transaction englobante continue. Sur PostgreSQL, sans lui, une seule erreur SQL bloquerait toute la transaction.)
+49. Pourquoi les webhooks partent-ils après le COMMIT, et pas pendant la transaction ? (Pour ne jamais annoncer un fait qui sera finalement annulé, et pour ne pas garder la partie verrouillée pendant un appel réseau lent. `afterCommit()` met la fonction en attente jusqu'au COMMIT le plus extérieur, et l'abandonne si son niveau est annulé.)

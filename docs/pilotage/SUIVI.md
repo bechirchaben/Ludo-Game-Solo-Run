@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 25/12/2026 (session 10, Sprint 1) |
+| **Date de mise à jour** | 27/12/2026 (session 11, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,17 +14,19 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-06** (#27) : valider les règles du validateur, listées dans [decisions.md](decisions.md) et [nyx-php.md § 10.6](../architecture/nyx-php.md#106-validation-s1-06-27) :
-   - première règle en échec par champ, résultat limité aux champs décrits ;
-   - `details.messages` en français ajouté à `details.fields` du contrat ;
-   - normalisation laissée à l'application.
+1. **S1-07** (#28) : valider les règles de la couche d'accès aux données, listées dans [decisions.md](decisions.md) et [nyx-php.md § 10.7](../architecture/nyx-php.md#107-accès-aux-données-s1-07-28) :
+   - `UPDATE` et `DELETE` sans condition refusés ;
+   - `null` refusé dans `where()`, constructeur immuable ;
+   - message d'erreur réduit à sa première ligne ;
+   - hydratation stricte.
 
-   Puis fusionner la PR `feat/27-validation`. Tests : `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php PHP-VAL`.
+   Puis fusionner la PR `feat/28-dal`. Tests : `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php PHP-DAL`.
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-07** (#28) : couche d'accès aux données (PDO, constructeur de requêtes, Repository, transactions imbriquées). Elle fournira la connexion partagée que `SlidingWindowRateLimiter` attend.
+3. **S1-08** (#29) : console de nyx-php (`migrate`, `seed`, `routes:list`, `test`) et `Migrator` (table `nyx_migrations`, une transaction par fichier), sur la `Connection` de S1-07.
 4. **Points laissés par S1-01 et S1-05** :
    - console dans `apps/ludo/api/bin/nyx` (S1-08), qui reprend `TestRunner` ; `migrate` devra créer `nyx_rate_limits` à partir de `frameworks/nyx-php/migrations/` ;
    - règle personnalisée « 72 octets au plus » pour le mot de passe (registre RGPD § 5), avec les comptes (#39) ;
+   - adapter `SlidingWindowRateLimiter` à `Connection` (il attend encore un objet PDO) au moment de le câbler ;
    - câbler `RateLimitMiddleware` (120 par minute, `RATE_LIMIT_PER_MINUTE`) et `SlidingWindowRateLimiter` après S1-07 et S1-08 ; le vérificateur de jetons avec les comptes (#39) ;
    - styles du DOM virtuel par `element.style`, à cause de la CSP (S1-09) ;
    - secret HMAC côté n8n sans `$env` (S2-12) ;
@@ -32,6 +34,19 @@
 5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 11 — 27/12/2026 — Accès aux données de nyx-php (S1-07)
+**Fait** :
+- **Ouverture.** PR #110 fusionnée (#27 terminé), choix du validateur validés ; #28 passé en cours.
+- **Code du framework** ([frameworks/nyx-php/src/Database/](../../frameworks/nyx-php/src/Database/)) :
+  - `Connection` : PDO paresseux, requêtes préparées sans émulation, transactions imbriquées, `afterCommit()`, `lock_timeout`, erreurs traduites ;
+  - `QueryBuilder` immuable ;
+  - `Repository`, `ReflectionHydrator`, `Page` ;
+  - exceptions `QueryException`, `UniqueViolationException`, `LockTimeoutException`, `HydrationException`.
+- **Application** ([config/services.php](../../apps/ludo/api/config/services.php)) : connexion et hydrateur partagés ; la sonde de santé passe par la connexion (`ConnectionDatabaseProbe`).
+- **Tests** : écrits avant le code (erreur fatale au départ : classes absentes), puis **102 tests, 0 échec** (4 ignorés hors conteneur ; 102 réussis dans le conteneur) ; cas PHP-DAL-01 à 04, sur SQLite et PostgreSQL. Contre-épreuve : 7 défauts introduits, tous détectés. Règle d'or : 0 ligne, après le retrait de deux mots du domaine écrits dans des commentaires.
+- **Vérification de la pile** sur un clone neuf (`APP_DEBUG=0`) : 102 tests dans le conteneur ; santé 200, puis 503 base arrêtée, puis 200 base relancée ; script de vérification sans échec ; journal sans erreur.
+- **Documents mis à jour** : nyx-php.md (§ 8, nouveau § 10.7), CHANGELOG de nyx-php, EXIGENCES (B2 « PDO, préparées, query builder, Repository, hydratation » ☑), decisions.md.
 
 ### Session 10 — 25/12/2026 — Validation de nyx-php (S1-06)
 **Fait** :

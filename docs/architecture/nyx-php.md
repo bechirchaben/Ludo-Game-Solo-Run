@@ -797,7 +797,7 @@ $router->group('/api', [], function (Router $r) use ($config): void {
 | S1-04 | `Container` | **Livré** : 10 tests, cas PHP-DI-01 à 04 (§ 10.4) |
 | S1-05 | `Middleware`, `Event` | **Livré** : 25 tests, cas PHP-MW-01 à 04 (§ 10.5) ; `ApiKeyMiddleware`, `HmacSigner` et `CurlHttpClient` reportés à S2-12 (#49) |
 | S1-06 | `Validation` | **Livré** : 8 tests, cas PHP-VAL-01 à 04 (§ 10.6) |
-| S1-07 | `Database` | Paramètres toujours liés, noms refusés, savepoints, `afterCommit` annulé par un `ROLLBACK`, traduction des SQLSTATE |
+| S1-07 | `Database` | **Livré** : 13 tests, cas PHP-DAL-01 à 04 (§ 10.7) ; `Migrator` avec S1-08 |
 | S1-08 | `Console`, `TestCommand`, `Migrator` | `migrate` rejouable sans effet, code de sortie de `test` |
 
 ## 9. Vérification
@@ -1109,3 +1109,74 @@ Contre-épreuve : quatre défauts introduits l'un après l'autre, puis retirés.
 - données valides avec `isAdmin` : 200, sans `isAdmin`.
 
 Script de vérification : aucun échec ; journal : 0 erreur. Projet supprimé ensuite.
+
+### 10.7 Accès aux données (S1-07, #28)
+
+| Conception (§ 4.5) | Code livré | Raison |
+|---|---|---|
+| `Connection::fromConfig()` | + `fromPdo(PDO)` ; **connexion paresseuse** : PDO n'est ouvert qu'à la première requête ; + `driver()`, `emulatesPrepares()`, `inTransaction()` | Les tests passent un PDO SQLite ou PostgreSQL. Une route qui ne lit pas la base n'ouvre aucune connexion |
+| `transaction(work, int lockTimeoutMs)` | `lockTimeoutMs` facultatif. Il passe par `SELECT set_config('lock_timeout', ?, true)`, et non par `SET LOCAL`. PostgreSQL seulement : `LogicException` sur un autre pilote | `SET` n'accepte pas de paramètre lié ; `set_config(…, true)` fait la même chose, avec la valeur liée |
+| `afterCommit()` | + les fonctions d'un niveau intérieur annulé (`ROLLBACK TO SAVEPOINT`) sont abandonnées aussi ; hors transaction, la fonction s'exécute tout de suite | Un événement ne doit jamais partir pour un travail annulé, même partiellement |
+| `select(string columns)` | `select(string ...$columns)`, avec alias (`o.name as owner_name`) et `table.*` | Lisibilité des jointures |
+| `where`, `whereIn`, `join` | + `whereNull()`, `whereNotNull()`, `leftJoin()`. `where(…, 'IN', [...])` renvoie à `whereIn()` | `= NULL` n'est jamais vrai en SQL : la valeur `null` est refusée dans `where()` |
+| `insert(values): string` (identifiant) | `insert()` renvoie le **nombre de lignes** et accepte **plusieurs lignes** ; `insertGetId(values, column = 'id')` renvoie l'identifiant par `INSERT … RETURNING` | Certaines tables du MLD ont une clé composée, sans `id`. Les données de démonstration (S2-01) s'insèrent par lots |
+| Noms `^[a-z_][a-z0-9_.]*$` | `nom` ou `table.nom` (un point au plus), toujours entre **guillemets doubles** | `a.b.c` n'a pas de sens ; un mot réservé (`user`, `order`) reste un nom |
+| — | Constructeur **immuable** : chaque méthode renvoie une copie | `paginate()` compte puis lit une page avec la même requête de base |
+| `findBy(criteria)` | + tri et limite ; `null` → `IS NULL`, tableau → `IN` ; `primaryKey()` à redéfinir (`id` par défaut) | Couvre les recherches simples des dépôts sans écrire de requête |
+| `ReflectionHydrator` : `timestamptz`, `jsonb`, `boolean` | + `float` (`numeric` arrive en texte), énumération adossée (`BackedEnum`), `mixed`. Booléen accepté en `true`, `1`, `'t'`… (PostgreSQL, SQLite). Erreurs : `HydrationException` (nouvelle) | Les statuts du MLD deviennent des énumérations PHP. Une erreur d'hydratation est une erreur du code (500 journalisée) |
+| `Page` : propriété `totalPages` | Méthode `totalPages()` (0 si aucun élément, minimum du contrat) ; `toArray(?Closure $map)` | Le total de pages se déduit : il ne peut pas être incohérent |
+| `QueryException` | Message réduit à la **première ligne** de l'erreur ; exception PDO d'origine non chaînée. Doublon SQLite (`23000`, « UNIQUE constraint failed ») traduit aussi en `UniqueViolationException` | La ligne `DETAIL` de PostgreSQL contient la valeur en double (une adresse e-mail) : elle ne doit pas finir dans le journal |
+| `Migrator` | Reporté à S1-08, comme prévu au § 8 | — |
+
+**Règles de fonctionnement retenues** (déduites, à valider) :
+- **`UPDATE` et `DELETE` sans condition sont refusés** (`LogicException`) : c'est presque toujours un oubli. Pour un besoin réel, il reste `Connection::execute()`. Jointure, tri, limite et verrou y sont refusés aussi, comme les conditions dans un `INSERT`.
+- **`whereIn()` avec une liste vide** ne trouve aucune ligne (`WHERE 1 = 0`), au lieu d'un `IN ()` que les bases refusent.
+- **Exception dans une fonction `afterCommit()`** : elle remonte, mais après le `COMMIT` (les données sont validées) ; les fonctions suivantes ne partent pas ; la connexion reste utilisable. Les envois réseau passeront par la file de tâches différées, qui isole chaque tâche.
+- **Échec de l'annulation** (connexion perdue) : il est ignoré, et l'exception d'origine remonte, car c'est elle qui explique le problème. PostgreSQL annule de lui-même une transaction interrompue.
+- **Hydratation stricte** :
+  - une colonne absente sans valeur par défaut est une erreur ; une colonne en plus est ignorée (jointures) ;
+  - `string` n'accepte que du texte : un entier n'est pas converti en silence ;
+  - le message nomme la classe, le paramètre et la colonne, jamais la valeur.
+- **Valeurs liées** :
+  - une date est liée au format `Y-m-d H:i:s.uP`, avec son fuseau ;
+  - une énumération par sa valeur ;
+  - un tableau en JSON, pour les colonnes `jsonb`.
+
+**Application.**
+- [config/services.php](../../apps/ludo/api/config/services.php) : `Connection` partagée (`singleton`, `fromConfig`) et `HydratorInterface` → `ReflectionHydrator` partagé.
+- La sonde de santé `PdoDatabaseProbe`, qui ouvrait sa propre connexion, devient `ConnectionDatabaseProbe` : elle passe par la connexion partagée et transforme une `QueryException` en « base injoignable ».
+- `SlidingWindowRateLimiter` attend encore un objet PDO. Il sera adapté à `Connection` quand il sera câblé, après `migrate` (S1-08).
+
+**Cas de test livrés (S1-07).**
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| PHP-DAL-01 | **Critère du ticket « aucune valeur concaténée »** : le SQL généré ne contient que des marqueurs `?`, `LIMIT` et `OFFSET` compris. Une valeur hostile (`x'); DROP TABLE …; --`) est enregistrée et relue telle quelle. 22 constructions refusées avant tout envoi : noms, alias, opérateurs, sens du tri, bornes, `null`, objet. `UPDATE` et `DELETE` sans condition refusés | `tests/Database/QueryBuilderTest.php` |
+| PHP-DAL-02 | **Critère du ticket « hydratation vers des objets typés »** : chaque type, sous les formes renvoyées par PostgreSQL et SQLite. 12 valeurs incompatibles et 5 classes non prises en charge refusées, sans la valeur dans le message. Dépôt : `find`, `findBy`, `paginate` ; format de pagination du contrat | `tests/Database/HydrationTest.php` |
+| PHP-DAL-03 | **Critère du ticket « rollback automatique si exception »**, sur SQLite et sur PostgreSQL : annulation et exception d'origine ; point de sauvegarde après une vraie erreur SQL, la transaction englobante continuant ; exception intérieure non rattrapée qui annule tout ; `afterCommit()` au seul `COMMIT` extérieur, et abandonné avec son niveau | `tests/Database/TransactionTest.php` |
+| PHP-DAL-04 | Traduction des erreurs : doublon (SQLite `23000`, PostgreSQL `23505` avec le nom de la contrainte et sans la valeur), table absente, connexion impossible au premier usage seulement. PostgreSQL : requêtes préparées par le serveur, types natifs relus vers l'entité. **Verrou** : une seconde connexion avec 200 ms de délai abandonne (`55P03`) ; le réglage disparaît avec la transaction | `tests/Database/ConnectionErrorsTest.php` |
+
+Résultat :
+- hors conteneur : **102 tests (89 + 13), 98 réussis, 4 ignorés** (les 3 nouveaux tests PostgreSQL et celui du limiteur) ;
+- dans le conteneur `php` : **102 réussis, 0 ignoré**, 1 133 assertions.
+
+Avant le code, les tests s'arrêtaient sur une erreur fatale : les classes `Nyx\Database\*` n'existaient pas.
+
+Contre-épreuve : sept défauts introduits l'un après l'autre, puis retirés. Tous sont détectés.
+
+| Défaut introduit | Échecs signalés |
+|---|---|
+| Valeur concaténée dans le `WHERE` | 4 |
+| `COMMIT` au lieu de `ROLLBACK` sur exception | 2 |
+| Pas de retour au point de sauvegarde | 2 |
+| `afterCommit()` exécuté tout de suite | 2 |
+| Booléen converti par `(bool)` (« f » devient vrai) | 2 |
+| Ligne `DETAIL` gardée dans le message | 1 |
+| `afterCommit()` d'un niveau annulé gardé | 2 |
+
+**Vérifié sur un clone neuf** (`APP_DEBUG=0`) :
+- 102 tests réussis dans le conteneur, PostgreSQL compris ;
+- `GET /api/health` : 200 ; base arrêtée : 503 `SERVICE_UNAVAILABLE`, avec un avertissement au journal ; base relancée : de nouveau 200, sans redémarrer PHP ;
+- script de vérification : aucun échec ; journal : 0 erreur.
+
+Projet supprimé ensuite.

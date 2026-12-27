@@ -675,3 +675,80 @@ Le défaut « vue non identifiée par sa route » n'était pas détecté : aucun
 - nginx sert les nouveaux modules (`router/`, `a11y/`) en `application/javascript` ;
 - une adresse profonde (`/salon/abc?x=1`) renvoie la page de l'application (200, `text/html`) : indispensable pour qu'un lien partagé ou un rechargement fonctionne avec la History API ;
 - script de vérification sans échec (lancé 25 s après le démarrage) ; journal : 0 erreur. Projet supprimé ensuite.
+
+### 15.4 Client HTTP (S1-12, #33)
+
+| Conception (§ 7.3 et § 10) | Code livré | Raison |
+|---|---|---|
+| `HttpClient` | `new HttpClient({ baseUrl, timeout, maxAttempts, baseDelay, maxDelay, getToken, fetch, random })` ; `get`, `delete`, `post`, `put`, `patch`, `request`. Rend le corps JSON (`null` s'il est vide) ou rejette une `HttpError` | `fetch` et `random` injectables : les tests rejouent des scénarios exacts, sans réseau ni hasard |
+| Délai maximal 8 s | Délai **par essai**, lecture du corps comprise. Un essai qui dépasse le délai est réessayé comme une coupure (requêtes idempotentes) ; au dernier essai : `TIMEOUT` | Une coupure se manifeste souvent par un silence. Pour une action, c'est l'issue « inconnue » de synchronisation.md § 7.4 : on réessaie avec la même clé |
+| Nouveaux essais : réseau, 5xx, 429, 503 ; 3 au plus | Identique. Attente : moitié fixe, moitié aléatoire, de 0,25 à 0,5 s puis de 0,5 à 1 s ; `Retry-After` (secondes ou date) prioritaire, plafonné à 30 s | La part aléatoire évite que tous les clients reviennent à la même milliseconde après une panne |
+| Un `POST` réessayé seulement avec une `Idempotency-Key` | Identique, et de même pour `PATCH`. La clé est **fournie par l'application** (`idempotencyKey`), créée par `createIdempotencyKey()` une fois par intention. Le client ne l'invente jamais | Une clé inventée à chaque appel ne protégerait rien : « Réessayer » après un échec complet doit renvoyer la même clé (synchronisation.md § 7.4) |
+| Erreurs : toujours une `HttpError` | Identique. `details` vaut `{}` quand l'API n'en envoie pas (cas réel : `ROUTE_NOT_FOUND`). Codes propres au client : `NETWORK_ERROR`, `TIMEOUT`, `ABORTED` (`status` 0), `INVALID_RESPONSE`, `HTTP_<statut>` | L'appelant ne traite qu'un seul type d'erreur |
+| Jeton par `getToken()` | Lu **à chaque essai** ; seuls les chemins de l'API (`'/…'`) sont acceptés, toute adresse absolue est refusée | Le jeton ne part jamais vers un autre site |
+| ETag avec `{ cache: 'etag' }` | Identique ; sur `304`, le client renvoie **le même objet** qu'avant | La référence ne change pas : le test `Object.is` du store ne déclenche aucun rendu |
+| États de chargement exposés | Par `asyncAction` et `asyncReducer` (S1-10), le client étant injecté par le contexte du store : `createStore(reducer, état, { http })`. Pas de compteur de chargement dans le client | Un seul schéma de chargement (§ 15.2) |
+| — | Annulation par un `AbortSignal` : pendant la requête comme pendant l'attente entre deux essais ; `ABORTED` n'est jamais réessayé | `this.request((signal) => http.get('/…', { signal }))` : le démontage annule la requête |
+
+**Règles de fonctionnement retenues** (déduites, à valider) :
+- **délai par essai**, et délai dépassé réessayé pour les requêtes idempotentes ;
+- **`POST` et `PATCH` réessayés seulement avec une clé fournie par l'application** ; le client n'en crée pas tout seul ;
+- **attente** moitié fixe, moitié aléatoire ; `Retry-After` plafonné à 30 s ;
+- **chemins de l'API seulement**, aucune adresse absolue ;
+- **sur `304`, le même objet** est renvoyé ;
+- **pas d'état de chargement dans le client** : il passe par le store.
+
+**Limite connue** : le vrai `fetch` signale une coupure par une `TypeError`, comme une erreur de programmation. Le client ne peut pas les distinguer : les deux deviennent `NETWORK_ERROR`. La page de test le montre (contre-épreuve ci-dessous).
+
+**Cas de test livrés (S1-12).**
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| JS-HTTP-01 | Adresse préfixée, en-têtes (`Accept`, `Content-Type`), corps JSON, `204` ; jeton lu à chaque essai ; adresses absolues refusées ; `HttpError` depuis le format unique (avec et sans `details`), `HTTP_404`, `INVALID_RESPONSE` ; `ETag` et `304` | `tests/http/http.test.js` |
+| JS-HTTP-02 | **Critère « délai dépassé → TIMEOUT »** (8 s par défaut, délai propre à une requête, lecture du corps comprise) ; annulation pendant la requête (`GET` et `POST`), pendant l'attente, signal déjà déclenché, sans minuteur restant ; `NETWORK_ERROR` | `tests/http/http.test.js` |
+| JS-HTTP-03 | **Critère « 3 tentatives max, uniquement pour les requêtes idempotentes »** : attentes mesurées sur un faux temps, `4xx` jamais réessayées, `429` et `Retry-After`, `POST` sans clé jamais réessayé, même clé à chaque essai, `PUT` et `DELETE` réessayés, `PATCH` non, `maxAttempts`, `createIdempotencyKey` | `tests/http/http.test.js` |
+| JS-HTTP-04 | **Critère « états loading/error accessibles »** : `loading` pendant les essais, puis `success`, ou `error` avec l'`HttpError` (code, statut, détails) et les données précédentes gardées | `tests/http/http.test.js` |
+
+**Page de test** : trois vérifications ajoutées dans Chrome, avec le vrai `fetch` sous la CSP (`connect-src 'self'`) :
+- une réponse JSON est lue ;
+- un `404` devient une `HttpError` ;
+- un vrai `AbortController` annule la requête (`ABORTED`).
+
+Avec un défaut introduit (`fetch` gardé sans son `window`, donc appelé avec le mauvais `this`), la page affiche 11 sur 13 (« NETWORK_ERROR »), alors que les tests Node restent verts : le faux `fetch` ne peut pas voir ce défaut.
+
+Résultat : **135 tests Node réussis** (103 + 32), et **13 vérifications sur 13** dans Chrome. Les tests ont été écrits avant le code ; ils échouaient d'abord parce que `HttpClient` manquait.
+
+Contre-épreuve : vingt défauts introduits l'un après l'autre, puis retirés.
+
+| Défaut introduit | Échecs signalés |
+|---|---|
+| `POST` sans clé réessayé | 5 |
+| Erreurs `4xx` réessayées | 3 |
+| `429` non réessayé | 1 |
+| Délai dépassé non réessayé | 1 |
+| Un essai de trop | 5 |
+| `Retry-After` ignoré | 2 |
+| Attente constante (sans croissance) | 3 |
+| Sans part aléatoire | 2 |
+| Délai qui ne couvre pas la lecture du corps | 1 |
+| Délai dépassé vu comme une coupure réseau | 4 |
+| Annulation vue comme une coupure réseau | **0**, puis 2 |
+| Annulation ignorée pendant l'attente | **0**, puis 1 |
+| Minuteur du délai non arrêté | 2 |
+| Jeton lu une seule fois | 1 |
+| Adresse absolue acceptée | **0**, puis 1 |
+| Format unique d'erreur ignoré | 3 |
+| `If-None-Match` jamais envoyé | 1 |
+| `304` qui renvoie `null` | 1 |
+| Corps illisible accepté | 1 |
+| Clé d'idempotence non envoyée | 1 |
+
+Les trois défauts d'abord manqués révélaient de vrais trous :
+- l'annulation n'était testée que sur un `GET`, que la vérification faite avant l'essai suivant rattrapait ; un test sur un `POST` a été ajouté ;
+- le test d'annulation pendant l'attente ne vérifiait pas que le rejet était immédiat ;
+- le test des adresses absolues attendait une promesse qui, sous les faux minuteurs, ne se terminait jamais. Le lanceur classait ce test « annulé », pas « en échec », et le script de contre-épreuve ne comptait pas ces cas. Les deux ont été corrigés.
+
+**Vérifié sur un clone neuf** (`APP_DEBUG=0`) :
+- nginx sert les nouveaux modules (`http/`) en `application/javascript` ;
+- la vraie API répond à une adresse inconnue par `{"error":{"code":"ROUTE_NOT_FOUND","message":…}}`, sans `details` : un test reprend cette forme ;
+- script de vérification sans échec (lancé 25 s après le démarrage) ; journal : 0 erreur. Projet supprimé ensuite.

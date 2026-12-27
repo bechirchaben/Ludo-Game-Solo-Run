@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 27/12/2026 (session 15, Sprint 1) |
+| **Date de mise à jour** | 27/12/2026 (session 16, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,17 +14,17 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-11** (#32) : valider les règles du routeur, listées dans [decisions.md](decisions.md) et [nyx-js.md § 15.3](../architecture/nyx-js.md#153-routeur-s1-11-32) :
-   - pas de focus au premier affichage ;
-   - gardes synchrones, redirection par remplacement ;
-   - page introuvable sans changer l'adresse ;
-   - ancres de la page courante laissées au navigateur ;
-   - défilement en haut à chaque `navigate()`, pas sur précédent ;
-   - titre « titre – application ».
+1. **S1-12** (#33) : valider les règles du client HTTP, listées dans [decisions.md](decisions.md) et [nyx-js.md § 15.4](../architecture/nyx-js.md#154-client-http-s1-12-33) :
+   - délai par essai, délai dépassé réessayé pour les requêtes idempotentes ;
+   - `POST` et `PATCH` réessayés seulement avec une clé fournie par l'application ;
+   - attente moitié fixe, moitié aléatoire ; `Retry-After` plafonné à 30 s ;
+   - chemins de l'API seulement ;
+   - sur `304`, le même objet ;
+   - états de chargement par le store, pas dans le client.
 
-   Puis fusionner la PR `feat/32-routeur`. Tests : `node --test "frameworks/nyx-js/tests/**/*.test.js"`.
+   Puis fusionner la PR `feat/33-client-http`. Tests : `node --test "frameworks/nyx-js/tests/**/*.test.js"`.
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-12** (#33) : client HTTP de nyx-js (Promises, délai, nouvelles tentatives, erreurs au format unique, état de chargement), branché sur le contexte du store et le `AbortSignal` de `request`.
+3. **S1-13** (#34) : `type_checker` v3 de nyx-js (props et constructeurs), branché sur les props des composants.
 4. **Points laissés par S1-01 et S1-05** :
    - commandes `timers:tick`, `rooms:expire` et `purge` à livrer : le planificateur les signale absentes, en une ligne chacune ;
    - règle personnalisée « 72 octets au plus » pour le mot de passe (registre RGPD § 5), avec les comptes (#39) ;
@@ -36,6 +36,14 @@
 5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 16 — 27/12/2026 — Client HTTP de nyx-js (S1-12)
+**Fait** :
+- **Ouverture.** PR #115 fusionnée (#32 terminé), choix du routeur validés ; #33 passé en cours.
+- **Code** dans [frameworks/nyx-js/src/http/](../../frameworks/nyx-js/src/http/) : `HttpClient`, `HttpError`, `createIdempotencyKey`.
+- **Tests** : écrits avant le code, puis **135 tests Node** (cas JS-HTTP-01 à 04 ajoutés), avec un faux `fetch` et les faux minuteurs. Page de test : 13 vérifications sur 13 dans Chrome, dont 3 avec le vrai `fetch`. Contre-épreuve : 20 défauts ; 17 détectés d'emblée, les 3 autres ont fait renforcer les tests (annulation d'un `POST`, rejet immédiat, test bloqué compté « annulé »).
+- **Vérification sur un clone neuf** : nouveaux modules servis par nginx, script de vérification sans échec. La vraie API renvoie ses erreurs sans `details` : un test reprend cette forme.
+- **Documents mis à jour** : nyx-js.md (§ 15.4), CHANGELOG et README de nyx-js, contrat-api.md (§ 7, origine de la clé), EXIGENCES (B3 client HTTP ☑), decisions.md.
 
 ### Session 15 — 27/12/2026 — Routeur de nyx-js (S1-11)
 **Fait** :

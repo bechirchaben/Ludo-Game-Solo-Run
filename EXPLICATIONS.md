@@ -39,6 +39,7 @@
 | 27/12/2026 | 13 — DOM virtuel de nyx-js (S1-09) | Choix de la console validés ; ajout de §4.16 « Le DOM virtuel de nyx-js » ; §9 : questions 53 à 55 |
 | 27/12/2026 | 14 — Composants et store de nyx-js (S1-10) | Choix du DOM virtuel validés ; ajout de §4.17 « Les composants et le store de nyx-js » ; §9 : questions 56 à 58 |
 | 27/12/2026 | 15 — Routeur de nyx-js (S1-11) | Choix des composants et du store validés ; ajout de §4.18 « Le routeur de nyx-js » ; §9 : questions 59 à 61 |
+| 27/12/2026 | 16 — Client HTTP de nyx-js (S1-12) | Choix du routeur validés ; ajout de §4.19 « Le client HTTP de nyx-js » ; §9 : questions 62 à 64 |
 
 ## Sommaire
 
@@ -1400,6 +1401,38 @@ Au **premier** affichage, le focus ne bouge pas : le lecteur d'écran lit déjà
 
 ---
 
+### 4.19 Le client HTTP de nyx-js (S1-12)
+
+> Code : [frameworks/nyx-js/src/http/](frameworks/nyx-js/src/http/). Tests : [frameworks/nyx-js/tests/http/](frameworks/nyx-js/tests/http/). Document : [nyx-js.md § 15.4](docs/architecture/nyx-js.md#154-client-http-s1-12-33).
+
+**Pourquoi une surcouche de `fetch`.** `fetch` envoie une requête, mais il ne fixe aucun délai maximal, ne réessaie pas, et ne lève une erreur que si le réseau est coupé : un `500` arrive comme une réponse normale. Chaque écran devrait refaire ce travail. `HttpClient` le fait une fois pour toutes :
+```js
+const http = new HttpClient({ baseUrl: '/api', getToken: () => store.getState().session.token });
+const items = await http.get('/items');                        // corps JSON déjà lu
+await http.post('/items', { name: 'Nouveau' });                // corps envoyé en JSON
+```
+
+**Le délai maximal.** Chaque essai a 8 s pour répondre. Au-delà, le client interrompt la requête avec un `AbortController` (l'outil standard qui annule un `fetch`) et lève une `HttpError` de code `TIMEOUT`. Sans délai, un écran pourrait attendre indéfiniment une réponse perdue.
+
+**Les nouveaux essais.** Certaines erreurs sont passagères : coupure réseau, serveur surchargé (`429`, `503`), panne (`5xx`). Le client réessaie alors, 3 fois au plus, en attendant de plus en plus longtemps (environ 0,5 s puis 1 s, avec une part de hasard pour que tous les navigateurs ne reviennent pas à la même milliseconde). Si le serveur indique `Retry-After: 2`, le client attend 2 s. Une erreur `4xx` (requête refusée, données invalides) n'est **jamais** réessayée : renvoyer la même requête donnerait la même réponse.
+
+**L'idempotence.** Une requête est *idempotente* si l'envoyer deux fois a le même effet qu'une fois : lire (`GET`), remplacer (`PUT`), supprimer (`DELETE`). Un `POST` peut créer deux fois la même chose. Le client ne réessaie donc un `POST` que s'il porte une **`Idempotency-Key`** : une clé unique que le serveur mémorise. Si la même clé revient, il renvoie le résultat déjà calculé, sans rejouer l'action.
+```js
+const key = createIdempotencyKey();                            // une fois par intention
+await http.post('/actions', intent, { idempotencyKey: key });  // même clé à chaque essai
+```
+La clé est créée **par l'application**, pas par le client : si tous les essais échouent, le bouton « Réessayer » doit renvoyer **la même** clé. Une clé neuve pourrait faire jouer l'action deux fois.
+
+**Une seule forme d'erreur.** Toute erreur est une `HttpError` avec `status`, `code`, `message`, `details` et `retryAfter`, construite à partir du format unique de l'API (`{"error": {"code", "message", "details"}}`). Les problèmes survenus avant toute réponse ont leurs propres codes : `NETWORK_ERROR`, `TIMEOUT`, `ABORTED`.
+
+**La sécurité du jeton.** Le jeton est demandé à l'application à chaque essai (`getToken()`), et le client n'accepte que des chemins de l'API (`/items`). Une adresse complète vers un autre site est refusée : le jeton ne peut pas fuir.
+
+**Les états de chargement.** Le client ne garde pas d'état de chargement lui-même : il est injecté dans le store (`createStore(reducer, état, { http })`), et `asyncAction` donne déjà `loading`, `success` et `error` (§ 4.17). Un composant qui se démonte annule sa requête par le signal de `this.request`.
+
+**Tests.** 32 nouveaux tests (cas JS-HTTP-01 à 04), donc 135 tests JS au total. Un faux `fetch` rejoue des scénarios (`503` puis `200`, coupure, silence), et de faux minuteurs mesurent les attentes à la milliseconde. Dans Chrome, trois vérifications utilisent le vrai `fetch` : 13 sur 13. La contre-épreuve a introduit vingt défauts ; trois sont d'abord passés inaperçus et ont révélé des tests trop faibles, renforcés depuis.
+
+---
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -1748,3 +1781,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 59. Comment une application d'une seule page change-t-elle d'adresse sans se recharger ? (Avec la History API : `pushState` ajoute une entrée et change l'adresse, l'événement `popstate` signale « Précédent » et « Suivant ». nginx renvoie `index.html` pour toute adresse inconnue, donc un lien partagé ou un rechargement affiche la bonne vue. Le test vérifie l'historique entrée par entrée, et la page de test le refait dans Chrome.)
 60. Comment un utilisateur de lecteur d'écran sait-il que la page a changé ? (Rien ne se charge, donc le routeur envoie deux signaux : le titre du document change, et le focus va au `h1` de la nouvelle vue, rendu focalisable par `tabindex="-1"`. Au premier affichage, le focus ne bouge pas : le lecteur lit déjà la page depuis le début. Un défaut introduit dans le focus fait échouer les tests et la page navigateur.)
 61. Pourquoi une garde redirige-t-elle en remplaçant l'entrée d'historique ? (Sinon, après la redirection vers `/connexion`, « Précédent » ramènerait à la page gardée, qui renverrait aussitôt à la connexion : l'utilisateur serait coincé. Avec `replaceState`, la page gardée ne laisse aucune trace. Et deux gardes qui se renvoient l'une à l'autre sont arrêtées après 10 redirections, avec une erreur claire.)
+62. Pourquoi ne pas réessayer toutes les requêtes qui échouent ? (Une erreur `4xx` est une réponse définitive : la même requête recevra la même. Et un `POST` peut agir deux fois : s'il a été traité mais que la réponse s'est perdue, le renvoyer créerait un doublon. Le client ne réessaie que les erreurs passagères (réseau, délai, `429`, `5xx`), et seulement pour les requêtes idempotentes ou munies d'une `Idempotency-Key`. Les tests comptent les essais et mesurent les attentes.)
+63. À quoi sert la clé d'idempotence, et qui la crée ? (Le serveur la mémorise avec le résultat : la même clé reçue deux fois renvoie le résultat déjà calculé, sans rejouer l'action. L'application la crée une fois par intention et la réutilise à chaque essai, y compris quand l'utilisateur clique « Réessayer » : une clé neuve pourrait faire jouer le coup deux fois. Le test vérifie que les trois essais portent la même clé.)
+64. Comment le client évite-t-il qu'un écran attende indéfiniment ? (Chaque essai a un délai de 8 s, contrôlé par un `AbortController`, lecture du corps comprise. Au-delà : erreur `TIMEOUT`. Un composant démonté annule aussi sa requête et l'attente entre deux essais : aucun minuteur ne reste actif. Les faux minuteurs prouvent que le rejet tombe à 8 000 ms pile.)

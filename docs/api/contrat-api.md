@@ -179,7 +179,7 @@ Le protocole complet (version, minuteur, hors ligne, reconnexion, comparaison av
 
 ## 7. Concurrence et idempotence (rappel de [concurrence.md](../donnees/concurrence.md))
 
-- `POST /actions` exige l'en-tête **`Idempotency-Key`** (UUID). Il est généré **une fois par intention**, et réutilisé lors d'une nouvelle tentative ou d'un double clic. L'en-tête est mis automatiquement par le client HTTP de nyx-js sur les POST (S1-12).
+- `POST /actions` exige l'en-tête **`Idempotency-Key`** (UUID). Il est généré **une fois par intention**, et réutilisé lors d'une nouvelle tentative ou d'un double clic. Le client HTTP de nyx-js ajoute l'en-tête à partir de la clé fournie par l'application (`idempotencyKey`, créée par `createIdempotencyKey()`), et ne réessaie un `POST` que s'il en porte une (S1-12, [nyx-js.md § 15.4](../architecture/nyx-js.md#154-client-http-s1-12-33)).
 - La clé est déjà enregistrée et l'intention est identique (même `type` et mêmes paramètres) : **200** avec l'état actuel, sans nouvel effet (X17).
 - La clé est déjà enregistrée mais l'intention est **différente** : **422 `IDEMPOTENCY_KEY_REUSED`**. Renvoyer le premier résultat à une autre demande cacherait un bogue du client.
 - Deux copies arrivent en même temps : le verrou de la partie les **met en file**. La seconde trouve la clé et reçoit le même 200. Il n'y a pas de cas « en cours de traitement » à gérer.

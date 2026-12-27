@@ -57,6 +57,17 @@ check('SASS-NAV-02', 'thèmes locaux : une zone garde son thème quel que soit c
   return problems.join(' ; ');
 });
 
+// Le texte sans couleur propre hérite de la couleur calculée : la zone doit la redéclarer.
+const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+check('SASS-NAV-07', 'thèmes locaux : le texte simple d\'une zone prend la couleur de son thème', () => {
+  if (prefs.forced) return '';
+  const problems = zones.slice(1).flatMap(([name, element, theme]) => {
+    const color = getComputedStyle(element.querySelector('.plain')).color;
+    return color === rgb(colors[theme].text) ? [] : [`${name} : ${color}`];
+  });
+  return problems.join(' ; ');
+});
+
 check('SASS-NAV-03', `contraste élevé ${prefs.contrast ? 'demandé : bordures renforcées partout' : 'non demandé : bordures normales'}`, () => {
   const problems = zones.flatMap(([name, element, theme]) => {
     const expected = prefs.contrast ? colors[theme].borderStrong : colors[theme].border;

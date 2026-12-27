@@ -200,7 +200,10 @@ La pile des titres est passée à nyx-sass par configuration (`$font-family-head
 | Sources | Icônes génériques de l'interface (fermer, menu, envoyer, réglages, drapeau de signalement…) reprises du jeu libre **Lucide** (licence ISC), copiées en SVG avec leur licence dans `apps/ludo/web/assets/icons/LICENSE`. Aucune bibliothèque JavaScript n'est chargée. Icônes propres au jeu (personnages, pièges, cartes, formes des sièges) **dessinées maison** dans le même style |
 | Accessibilité | Une icône est toujours accompagnée d'un **texte visible**, ou d'un `aria-label` sur son bouton. Une icône décorative porte `aria-hidden="true"`. Jamais d'émoji comme icône |
 
-### 5.2 Icônes du jeu à dessiner (S1-15)
+### 5.2 Icônes du jeu (dessinées en S1-15)
+
+Dessinées dans le sprite [apps/ludo/web/assets/icons/icons.svg](../../apps/ludo/web/assets/icons/icons.svg) (symboles `cheval`, `chevalier`, `mage`, `voleur`, `soleil`, `lune`, `case-sure`, `fosse`, `pics`, `entrave`, `gouffre`), aux côtés de 23 icônes Lucide. Rendu : [maquettes haute fidélité](maquettes-haute-fidelite.md).
+
 
 | Élément | Motif | Remarque |
 |---|---|---|
@@ -259,5 +262,5 @@ Une animation ne bloque **jamais** une action : on peut jouer pendant qu'un pion
 
 - **S0-18** : inventaire des composants (variantes, états, rôles ARIA), qui utilise ces tokens.
 - **S0-19 / S1-15** : maquettes fil de fer puis haute fidélité (6 écrans, mobile et ordinateur), qui appliquent cette charte.
-- **S1-14** : écriture des tokens dans nyx-sass ; **S2-10** : tokens du jeu (`--ludo-*`) dans `apps/ludo/web/styles`.
+- **S1-14** : écriture des tokens dans nyx-sass ; **S1-15** : tokens du jeu (`--ludo-*`) écrits dans `apps/ludo/web/styles/_tokens.scss`, avec une règle pour le thème sombre (sièges et or en valeurs de nuit, à valider) ; **S2-10** : composants.
 - Tout changement de couleur passe par le script de contrastes avant d'être accepté.

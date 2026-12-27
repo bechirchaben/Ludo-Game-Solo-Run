@@ -12,6 +12,13 @@ body {
   line-height: var(--#{config.$prefix}-line-height-base);
 }
 
+// Thème local (nyx-sass.md § 6.2) : une zone redéfinit les --nyx-color-*, mais la couleur du
+// texte est héritée déjà calculée depuis body. La zone redéclare donc son texte et son fond.
+[data-#{config.$prefix}-theme] {
+  background-color: fn.color(bg);
+  color: fn.color(text);
+}
+
 h1,
 h2,
 h3,

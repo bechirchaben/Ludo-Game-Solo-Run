@@ -155,5 +155,5 @@ Le gabarit commun (lien d'évitement, navigation) n'ajoute pas de composant : ce
 
 ## 6. Suite
 
-- **S1-15** : maquettes haute fidélité des mêmes écrans, avec la charte (couleurs, thème nuit, icônes Lucide).
+- **S1-15** : fait, voir [maquettes-haute-fidelite.md](maquettes-haute-fidelite.md) (18 PNG, mêmes écrans, thème nuit, icônes ; M6 prolongé : HTML exporté par script plutôt que Figma).
 - **S2-10, S2-11** : composants nyx-sass et nyx-js, puis l'application ; les ordres de tabulation ci-dessus deviennent des cas du cahier de tests manuels d'accessibilité (S4-01).

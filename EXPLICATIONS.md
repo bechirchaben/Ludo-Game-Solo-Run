@@ -42,6 +42,7 @@
 | 27/12/2026 | 16 — Client HTTP de nyx-js (S1-12) | Choix du routeur validés ; ajout de §4.19 « Le client HTTP de nyx-js » ; §9 : questions 62 à 64 |
 | 27/12/2026 | 17 — type_checker de nyx-js (S1-13) | Choix du client HTTP validés ; format « v3 » tranché (support indisponible) ; ajout de §4.20 « Le type_checker de nyx-js » ; §5.15 mis à jour ; §9 : questions 65 à 67 |
 | 27/12/2026 | 18 — Framework SASS nyx-sass (S1-14) | Choix du type_checker validés ; ajout de §4.21 « Le framework SASS nyx-sass » ; §5.17 mis à jour ; §9 : questions 68 à 70 |
+| 27/12/2026 | 19 — Maquettes haute fidélité (S1-15) | Choix de nyx-sass validés ; ajout de §4.22 « Les maquettes haute fidélité » ; §9 : questions 71 à 73 |
 
 ## Sommaire
 
@@ -1521,6 +1522,41 @@ Ces trois règles reprennent la liste des sélecteurs des thèmes : sans elle, l
 
 **Comment c'est testé.** Il n'existe pas de bibliothèque de test SASS autorisée. Le script `run-tests.sh` compile donc de petits fichiers et lit leur sortie. Chaque cas annonce ce qu'il attend dans un commentaire (`// attendu:`, `// absent:`, `// erreur:`). Résultat : 26 contrôles réussis. Une page de navigateur vérifie la cascade réelle sous 9 combinaisons de préférences : 9 sur 9. Le script de contrastes lit maintenant la palette dans les sources SASS : 110 couples vérifiés, aucun échec. Contre-épreuve : 35 défauts introduits. Trois sont passés au travers au départ et ont fait ajouter des assertions ; un autre ne change rien au CSS produit (défaut « équivalent »).
 
+### 4.22 Les maquettes haute fidélité (S1-15)
+
+> Maquettes : [docs/maquettes/haute-fidelite/](docs/maquettes/haute-fidelite/). Document : [maquettes-haute-fidelite.md](docs/maquettes/maquettes-haute-fidelite.md). Script : [scripts/maquettes-haute-fidelite.mjs](scripts/maquettes-haute-fidelite.mjs).
+
+**Le problème.** Les maquettes basse fidélité fixaient la structure en niveaux de gris. Il fallait maintenant montrer le vrai rendu (couleurs, thème nuit, icônes) et **prouver** que les contrastes tiennent. Une image dessinée à la main dans un logiciel ne garantit rien : la couleur du dessin peut différer de celle du code.
+
+**Le choix : des maquettes construites avec le vrai CSS.** Chaque écran est une page HTML qui utilise nyx-sass et les tokens du jeu. Un script ouvre ces pages dans Chrome et les photographie. Les couleurs mesurées sont donc exactement celles que l'application utilisera.
+
+**Comment la page est construite.**
+- `maquette.html` est vide : `maquettes.js` lit l'adresse (`?ecran=E4&cycle=nuit`) et construit l'écran.
+- Les éléments sont créés avec l'API du DOM (`document.createElement`, `textContent`), jamais avec `innerHTML` : c'est la règle du projet pour toute donnée affichée.
+- Les placements sur la grille du plateau passent par `element.style.gridRow` (le CSSOM), car la politique de sécurité de nginx interdit les attributs `style` écrits dans le HTML.
+- Les icônes sont des `<use href="icons.svg#cheval">` vers un **sprite** : un seul fichier SVG qui contient toutes les icônes, chacune dans un `<symbol>`.
+
+**Comment le script travaille.** Il pilote Chrome sans interface par le **protocole DevTools** : un WebSocket sur lequel on envoie des commandes JSON. Les commandes utilisées sont les suivantes.
+- `Emulation.setDeviceMetricsOverride` fixe la largeur : 1 280 pour l'ordinateur, 360 pour le mobile, avec une densité de 2 pour une image nette.
+- `Emulation.setEmulatedMedia` force le thème clair, puis le thème sombre.
+- `Runtime.evaluate` exécute l'audit dans la page.
+- `Page.captureScreenshot` prend la photo, après avoir agrandi la fenêtre à la hauteur de la page.
+
+**L'audit des contrastes.** Pour chaque texte, le script lit la couleur du texte et cherche le **fond effectif** : il remonte les parents et superpose les fonds semi-transparents jusqu'à un fond opaque. Il calcule ensuite le rapport de contraste WCAG (luminance relative, puis `(L1 + 0,05) / (L2 + 0,05)`). Les seuils sont 4,5 pour le texte, 3 pour le grand texte et pour les icônes. Les boutons désactivés sont exemptés, comme le prévoit le critère 1.4.3. Un détail technique : `color-mix()` renvoie une couleur au format `color(srgb 0.8 0.5 0.2)`, et non `rgb()`, et le script lit les deux formats.
+
+**Ce que l'audit a trouvé.**
+1. **L'or du jour en thème sombre** : `#8A5300` sur fond sombre ne donne que 2,7:1. Le thème sombre prend maintenant les valeurs de nuit des sièges et de l'or (règle à valider).
+2. **Des débordements sur mobile** : une grille `repeat(3, 1fr)` ne rétrécit pas sous la largeur de son contenu, car `1fr` vaut en réalité `minmax(auto, 1fr)`. `minmax(0, 1fr)` corrige ce défaut.
+3. **Un débordement que l'audit ne voyait pas d'abord** : en émulation mobile, Chrome élargit la fenêtre avec le contenu, donc `scrollWidth > innerWidth` ne voit rien. L'audit compare maintenant chaque élément à la largeur demandée, sauf dans les zones défilantes.
+
+**Un piège de la cascade, trouvé deux fois.** Une propriété personnalisée qui en lit une autre (`--ludo-cell: var(--nyx-color-surface)`) est **calculée là où elle est déclarée**, puis héritée telle quelle. Déclarée sur `:root`, elle garde la surface du thème de la page, même dans la zone de nuit qui redéfinit `--nyx-color-surface`. Le même phénomène touchait la couleur du texte dans une zone `[data-nyx-theme]` de nyx-sass. Dans les deux cas, la correction consiste à redéclarer la propriété sur chaque zone où les couleurs changent. Pour nyx-sass, le test SASS-NAV-07 a d'abord échoué avant la correction.
+
+**Comment on sait que l'audit fonctionne (contre-épreuve).** Deux défauts ont été remis volontairement.
+- Avec l'or clair remis le jour, E5 échoue.
+- Avec la grille d'avatars remise en `1fr`, E6 mobile échoue (18 éléments débordent).
+
+Un troisième défaut était **équivalent** : il ne changeait rien, car ce n'était pas la vraie cause du débordement.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -1881,3 +1917,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 68. Comment le thème sombre fonctionne-t-il sans dupliquer les styles ? (Les composants n'utilisent que des propriétés `--nyx-color-*`. Le mixin `theme()` redéfinit ces propriétés : sur `:root` pour le thème clair, sous `prefers-color-scheme: dark`, et sur `[data-nyx-theme]` pour le choix de l'utilisateur ou une zone. Aucun sélecteur de composant ne change, et la page de test le vérifie sous 9 combinaisons de préférences.)
 69. Comment prouvez-vous qu'il n'y a aucun `px` ? (La fonction `rem()` refuse toute valeur avec unité : la compilation s'arrête. Les tests de compilation cherchent `px` dans le CSS produit et dans les sources, et la feuille du jeu compilée a été vérifiée de la même façon sur un clone neuf.)
 70. Comment teste-t-on du SASS sans bibliothèque de test ? (On compile de petits fichiers dans le conteneur `sass` et on lit leur sortie : chaque cas dit en commentaire ce qui doit apparaître, ne pas apparaître, ou quelle erreur doit arrêter la compilation. Une page de navigateur complète ces tests pour la cascade réelle, et une contre-épreuve de 35 défauts a montré que les tests les détectent.)
+71. Pourquoi des maquettes en HTML plutôt que dans Figma ? (Elles utilisent les mêmes tokens et le même CSS que l'application : les contrastes mesurés sont ceux du vrai code. Un script les régénère et les audite en une commande, et Git montre ce qui a changé. Figma reste une alternative pour dessiner librement, mais rien n'y garantirait les couleurs réelles.)
+72. Comment avez-vous vérifié les contrastes sur les maquettes ? (Un audit exécuté dans Chrome : pour chaque texte et chaque icône, il compose les fonds semi-transparents jusqu'à un fond opaque et calcule le rapport WCAG. Seuils : 4,5 pour le texte, 3 pour le grand texte et les icônes, en thème clair et en thème sombre. Il a trouvé un vrai défaut, l'or du jour en thème sombre à 2,7:1, qui a été corrigé.)
+73. Pourquoi votre grille débordait-elle sur mobile alors que vous utilisiez `1fr` ? (`1fr` vaut `minmax(auto, 1fr)` : la colonne ne descend pas sous la largeur minimale de son contenu. Avec `minmax(0, 1fr)`, elle peut rétrécir. L'audit le détecte en comparant chaque élément à la largeur de l'écran.)

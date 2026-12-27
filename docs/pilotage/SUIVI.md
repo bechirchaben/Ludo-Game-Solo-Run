@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 27/12/2026 (session 18, Sprint 1) |
+| **Date de mise à jour** | 27/12/2026 (session 19, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,17 +14,16 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-14** (#35) : valider les choix de nyx-sass, listés dans [decisions.md](decisions.md) et [nyx-sass.md § 11](../architecture/nyx-sass.md#11-écarts-entre-la-conception-et-le-code-s1-14-35) :
-   - valeurs des ombres par thème ;
-   - règle `[data-nyx-theme='light']` en plus de `dark` ;
-   - contraste élevé et couleurs forcées sur la liste des sélecteurs des thèmes ;
-   - `!important` du mouvement réduit ;
-   - palette non réexportée ; `color()` validé sur le thème clair ;
-   - familles d'utilitaires et colonnes 1 à 6 par point de rupture.
+1. **S1-15** (#36) : valider les choix des maquettes, listés dans [decisions.md](decisions.md) et [maquettes-haute-fidelite.md § 4](../maquettes/maquettes-haute-fidelite.md#4-décisions-prises-par-ces-maquettes-à-valider) :
+   - maquettes HTML exportées en PNG plutôt que Figma, 18 captures ;
+   - thème sombre : sièges et or en valeurs de nuit ;
+   - tokens du jeu écrits dès S1-15, prototypes de composants dans `docs/` ;
+   - numéros sur les cases vides seulement, en-tête mobile sur deux lignes, boutons de rejeu en icônes sur mobile, partie sur 90rem ;
+   - correction de nyx-sass (zone `[data-nyx-theme]` qui redéclare texte et fond).
 
-   Puis fusionner la PR `feat/35-nyx-sass`. Tests : `docker compose run --rm --entrypoint sh sass frameworks/nyx-sass/tests/run-tests.sh`.
+   Puis fusionner la PR `feat/36-maquettes-hf`. Régénérer : `node scripts/maquettes-haute-fidelite.mjs`.
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-15** (#36) : maquettes haute fidélité (6 écrans × 2 supports, écran de partie en thème nuit), contrastes revérifiés ; puis **S1-16** (#37) : CI, release v0.1.0 des trois frameworks et revue du Sprint 1.
+3. **S1-16** (#37) : CI GitHub Actions (tests PHP, JS, SASS, pages de test et audit des maquettes), release v0.1.0 des trois frameworks et revue du Sprint 1.
 4. **Points laissés par S1-01 et S1-05** :
    - commandes `timers:tick`, `rooms:expire` et `purge` à livrer : le planificateur les signale absentes, en une ligne chacune ;
    - règle personnalisée « 72 octets au plus » pour le mot de passe (registre RGPD § 5), avec les comptes (#39) ;
@@ -36,6 +35,16 @@
 5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 19 — 27/12/2026 — Maquettes haute fidélité (S1-15)
+**Fait** :
+- **Ouverture.** PR #118 fusionnée (#35 terminé), choix de nyx-sass validés ; #36 passé en cours.
+- **Maquettes** : 18 PNG (8 écrans et la partie de nuit, ordinateur et mobile) dans [docs/maquettes/haute-fidelite/](../maquettes/haute-fidelite/), construites en HTML avec nyx-sass et les tokens du jeu. Document : [maquettes-haute-fidelite.md](../maquettes/maquettes-haute-fidelite.md).
+- **Ressources du jeu** : tokens `--ludo-*` ([_tokens.scss](../../apps/ludo/web/styles/_tokens.scss)), sprite de 34 icônes (23 Lucide, 11 maison).
+- **Script** [maquettes-haute-fidelite.mjs](../../scripts/maquettes-haute-fidelite.mjs) : compile, capture et audite (contrastes en clair et en sombre, débordements, erreurs de page). Résultat : 0 échec. Contre-épreuve : 2 défauts détectés, 1 équivalent.
+- **Défauts trouvés et corrigés** : or du jour illisible en thème sombre (2,7:1) ; débordements sur mobile ; texte d'une zone `[data-nyx-theme]` resté à la couleur de la page (nyx-sass, test SASS-NAV-07 rouge, puis vert).
+- **Vérifications** : tests SASS 26 sur 26, page des préférences 9 sur 9, 110 couples de contraste, 156 tests JS, règle d'or, clone neuf.
+- **Documents mis à jour** : maquettes-haute-fidelite.md (nouveau), charte (§ 5.2, § 9), maquettes-basse-fidelite.md (§ 6), nyx-sass (CHANGELOG, § 11), EXIGENCES (A4, B5), decisions.md, CLAUDE.md (§ 9).
 
 ### Session 18 — 27/12/2026 — Framework SASS nyx-sass (S1-14)
 **Fait** :

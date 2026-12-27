@@ -1,0 +1,6 @@
+// Mobile d'abord ; borne haute diminuée de 0.02rem (§ 7.2).
+// attendu: @media (min-width: 48rem) {
+// attendu: @media (min-width: 36rem) and (max-width: 63.98rem) {
+@use '../../src' as nyx;
+.a { @include nyx.breakpoint(md) { display: grid; } }
+.b { @include nyx.breakpoint(sm, lg) { display: flex; } }

@@ -1,0 +1,15 @@
+// Focus visible, masquage accessible, mouvement réduit, contraste élevé, zone tactile.
+// attendu: .a:focus-visible {
+// attendu: outline: var(--nyx-border-width-focus) solid var(--nyx-color-focus);
+// attendu: clip-path: inset(50%) !important;
+// attendu: @media (prefers-reduced-motion: no-preference) {
+// attendu: @media (prefers-reduced-motion: reduce) {
+// attendu: @media (forced-colors: active) {
+// attendu: inline-size: max(100%, var(--nyx-touch-target));
+@use '../../src' as nyx;
+.a { @include nyx.focus-ring; }
+.b { @include nyx.visually-hidden; }
+.c { @include nyx.motion-safe { transition: transform nyx.duration(slow); } }
+.d { @include nyx.motion-reduce { transition: opacity nyx.duration(fast); } }
+.e { @include nyx.forced-colors { border: 0.0625rem solid transparent; } }
+.f { @include nyx.touch-target; }

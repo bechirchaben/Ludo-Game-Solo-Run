@@ -1,0 +1,4 @@
+// API publique de nyx-sass : réglages, fonctions et mixins, sans produire de CSS.
+// Une feuille qui ne veut que les outils : @use '…/nyx-sass/src' as nyx;
+@forward 'settings';
+@forward 'tools';

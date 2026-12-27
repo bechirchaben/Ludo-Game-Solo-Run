@@ -1,0 +1,16 @@
+// Les fonctions renvoient var(--nyx-…), jamais la valeur brute (§ 7.1).
+// attendu: margin: var(--nyx-space-4);
+// attendu: color: var(--nyx-color-text-muted);
+// attendu: font-size: var(--nyx-font-size-lg);
+// attendu: border-radius: var(--nyx-radius-full);
+// attendu: z-index: var(--nyx-z-modal);
+// attendu: transition-duration: var(--nyx-duration-fast);
+@use '../../src' as nyx;
+.a {
+  margin: nyx.space(4);
+  color: nyx.color(text-muted);
+  font-size: nyx.font-size(lg);
+  border-radius: nyx.radius(full);
+  z-index: nyx.z(modal);
+  transition-duration: nyx.duration(fast);
+}

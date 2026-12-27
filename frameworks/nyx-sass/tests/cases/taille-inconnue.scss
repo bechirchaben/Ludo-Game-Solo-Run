@@ -1,0 +1,3 @@
+// erreur: Taille de police inconnu : huge.
+@use '../../src' as nyx;
+.a { font-size: nyx.font-size(huge); }

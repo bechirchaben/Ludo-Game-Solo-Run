@@ -1,0 +1,17 @@
+// Feuille complète : thème clair par défaut, sombre selon le système sauf choix contraire,
+// choix explicite par data-nyx-theme, préférences d'accessibilité (§ 6).
+// attendu: color-scheme: light;
+// attendu: @media (prefers-color-scheme: dark) {
+// attendu: :root:not([data-nyx-theme=light]) {
+// attendu: [data-nyx-theme=dark] {
+// attendu: [data-nyx-theme=light] {
+// attendu: @media (prefers-reduced-motion: reduce) {
+// attendu: transition-duration: 0.01ms !important;
+// attendu: @media (prefers-contrast: more) {
+// attendu: --nyx-color-border: var(--nyx-color-border-strong);
+// attendu: --nyx-shadow-lg: none;
+// une-fois: --nyx-space-4: 1rem;
+// attendu: --nyx-touch-target: 2.75rem;
+// attendu: --nyx-measure: 42rem;
+// attendu: --nyx-container-max: 72rem;
+@use '../../src/nyx';

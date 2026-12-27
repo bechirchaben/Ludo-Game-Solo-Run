@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nyx-sass : page de test</title>
+  <!-- Page de test des thèmes et des préférences d'accessibilité de nyx-sass (S1-14) dans un
+       vrai navigateur : la cascade réelle, que les tests de compilation ne voient pas.
+       1. Compiler la feuille : les tests de compilation écrivent dist/nyx.css.
+       2. Servir le dépôt en HTTP, ouvrir frameworks/nyx-sass/tests/browser/themes.html.
+       3. Changer les préférences (outils de développement > Rendu : prefers-color-scheme,
+          prefers-contrast, forced-colors, prefers-reduced-motion) et recharger : la page
+          calcule ce qu'elle attend à partir de matchMedia, toutes les lignes doivent rester vertes.
+       ?racine=light ou ?racine=dark simule le choix posé par nyx-js sur <html>.
+       Aucun script ni style en ligne : la page fonctionne sous la CSP de nginx. -->
+  <link rel="stylesheet" href="../../dist/nyx.css">
+  <link rel="stylesheet" href="themes.page.css">
+  <script type="module" src="themes.page.js"></script>
+</head>
+<body>
+  <main class="nyx-o-container nyx-o-stack">
+    <h1>nyx-sass : vérifications dans le navigateur</h1>
+    <p id="summary" role="status">Vérifications en cours…</p>
+    <p id="preferences"></p>
+    <ul id="results"></ul>
+    <div class="nyx-o-grid nyx-o-grid--cols-3" id="grid">
+      <section id="zone-dark" data-nyx-theme="dark"><p class="probe">Zone sombre</p></section>
+      <section id="zone-light" data-nyx-theme="light"><p class="probe">Zone claire</p></section>
+      <p class="probe nyx-u-mt-4" id="motion">Transition</p>
+    </div>
+  </main>
+</body>
+</html>

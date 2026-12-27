@@ -1,0 +1,6 @@
+// rem() convertit les pixels de la maquette (nyx-sass.md § 5).
+// attendu: width: 1.5rem;
+// attendu: height: 0.0625rem;
+// attendu: min-height: 7.5rem;
+@use '../../src' as nyx;
+.a { width: nyx.rem(24); height: nyx.rem(1); min-height: nyx.rem(120); }

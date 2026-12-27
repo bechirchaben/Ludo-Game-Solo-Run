@@ -8,3 +8,9 @@ Tags Git : `sass-vX.Y.Z`.
 
 ### Ajouté
 - Structure initiale du dossier.
+- Réglages (S1-14, #35) : préfixe et taille de référence configurables, palette brute privée, thèmes clair et sombre (24 rôles), ombres par thème, typographie, espacements, rayons, bordures, durées, courbes, plans, dimensions et points de rupture, tous en `rem` et surchargeables par `with (…)`.
+- 7 fonctions (`rem`, `space`, `color`, `font-size`, `radius`, `z`, `duration`) qui renvoient `var(--nyx-…)` et refusent une clé inconnue.
+- 9 mixins : `breakpoint`, `focus-ring`, `visually-hidden`, `motion-safe`, `motion-reduce`, `theme`, `touch-target`, `truncate`, `forced-colors`.
+- Feuille complète (`src/nyx.scss`) en couches ITCSS : propriétés `--nyx-*`, thème par `data-nyx-theme` puis `prefers-color-scheme`, contraste élevé, couleurs forcées, mouvement réduit, reset, éléments, objets (pile, grappe, conteneur, grille responsive) et 94 classes utilitaires générées par boucles.
+- API seule, sans CSS (`src/_index.scss`).
+- Tests de compilation (`tests/run-tests.sh`, 26 contrôles) et page de test des préférences dans le navigateur (`tests/browser/themes.html`).

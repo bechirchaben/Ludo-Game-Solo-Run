@@ -430,3 +430,25 @@
 - **Analyse critique** :
   - Le format « version 3 » du cours n'a pas pu être vérifié : c'est une exigence du sujet tenue sur la base d'une proposition de l'IA, validée par le titulaire faute de support.
   - Lever une erreur (plutôt qu'avertir), admettre les props non déclarées et refuser les options inconnues sont des choix de l'IA, marqués « à valider ».
+
+**Session 18 — framework SASS nyx-sass (S1-14)** :
+- **Prompt** : « oui, fusionne la PR #117 et passe au ticket S1-14 ».
+- **Résultat** :
+  - couches ITCSS de nyx-sass : tokens, 7 fonctions, 9 mixins, thèmes clair et sombre, préférences d'accessibilité, grille responsive, utilitaires générés par boucles ;
+  - feuille du jeu branchée sur nyx-sass ;
+  - script de contrastes qui lit les sources SASS ;
+  - 26 contrôles de compilation et une page de test des préférences.
+- **Vérification** :
+  - compilation sans avertissement, aucun `px`, règle d'or respectée ;
+  - page de test : 9 combinaisons de préférences sur 9, avec émulation par le protocole DevTools ;
+  - contre-épreuve : 35 défauts, 31 détectés d'emblée ;
+  - contrastes : 110 couples, 0 échec, et le script échoue bien si une couleur est rendue illisible dans le SASS ;
+  - clone neuf.
+- **Corrections** :
+  - le premier lanceur de tests se signalait lui-même : son motif de la règle d'or contenait les mots interdits, et un commentaire contenait « 24px ». Le motif est maintenant écrit avec des classes de caractères (`p[a]wn`), ce qui évite aussi qu'il soit trouvé par le grep global ;
+  - le script de contrastes lisait la map des thèmes jusqu'à la map des ombres : la map se termine par `) !default;`, pas par `);` ;
+  - trois défauts n'étaient pas détectés : les tests ne vérifiaient ni la surcharge du nombre de colonnes, ni l'association point de rupture et media query, ni l'émission de `--nyx-touch-target` ;
+  - en couleurs forcées, Chrome impose `color-scheme: light dark` : la page n'exige plus ce point dans ce mode.
+- **Analyse critique** :
+  - La règle du contraste élevé sur `:root` seul aurait été écrasée par le thème sombre du système : seule la page de navigateur, et non la compilation, pouvait le voir. Elle n'est pas encore lancée par la CI (S1-16).
+  - Les valeurs des ombres, la règle `[data-nyx-theme='light']`, les familles d'utilitaires et les 6 colonnes sont des choix de l'IA, marqués « à valider ».

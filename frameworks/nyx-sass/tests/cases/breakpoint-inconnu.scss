@@ -1,0 +1,3 @@
+// erreur: Point de rupture inconnu : xxl.
+@use '../../src' as nyx;
+.a { @include nyx.breakpoint(xxl) { display: grid; } }

@@ -1,0 +1,8 @@
+// Charger la feuille et l'API plusieurs fois ne duplique aucune ligne de CSS (§ 2).
+// une-fois: --nyx-space-4: 1rem;
+// une-fois: .nyx-u-mt-4 {
+// attendu: margin: var(--nyx-space-2);
+@use '../../src/nyx';
+@use '../../src' as api;
+.a { margin: nyx.space(2); }
+.b { margin: api.space(2); }

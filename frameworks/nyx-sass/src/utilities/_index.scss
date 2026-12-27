@@ -1,0 +1,50 @@
+@use '../settings/config';
+@use '../settings/tokens';
+@use '../tools/functions' as fn;
+@use '../tools/mixins';
+
+// Classes utilitaires générées par boucles (nyx-sass.md § 7.3). Ajouter une valeur à
+// $space crée automatiquement ses classes. !important n'est admis que dans cette couche :
+// une classe utilitaire doit toujours gagner. Propriétés logiques (prêtes pour une
+// écriture de droite à gauche).
+$p: config.$prefix;
+
+$-spacing: (
+  m: margin,
+  mt: margin-block-start,
+  mb: margin-block-end,
+  p: padding,
+  px: padding-inline,
+  py: padding-block,
+  gap: gap,
+);
+
+@each $short, $property in $-spacing {
+  @each $step, $_ in tokens.$space {
+    .#{$p}-u-#{$short}-#{$step} {
+      #{$property}: fn.space($step) !important;
+    }
+  }
+}
+
+@each $role in (text, text-muted, primary, success, warning, danger, info) {
+  .#{$p}-u-text-#{$role} {
+    color: fn.color($role) !important;
+  }
+}
+
+@each $align in (start, center, end) {
+  .#{$p}-u-text-#{$align} {
+    text-align: $align !important;
+  }
+}
+
+@each $display in (block, inline-block, flex, inline-flex, grid, none) {
+  .#{$p}-u-#{$display} {
+    display: $display !important;
+  }
+}
+
+.#{$p}-u-visually-hidden {
+  @include mixins.visually-hidden;
+}

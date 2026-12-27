@@ -1,0 +1,5 @@
+// attendu: text-overflow: ellipsis;
+// attendu: -webkit-line-clamp: 3;
+@use '../../src' as nyx;
+.a { @include nyx.truncate; }
+.b { @include nyx.truncate(3); }

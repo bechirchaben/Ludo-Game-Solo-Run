@@ -1,0 +1,3 @@
+// erreur: Rôle de couleur inconnu : violet.
+@use '../../src' as nyx;
+.a { color: nyx.color(violet); }

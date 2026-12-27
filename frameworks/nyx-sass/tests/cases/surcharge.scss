@@ -1,0 +1,19 @@
+// Configuration par l'application, une fois, au premier chargement (§ 2).
+// attendu: --acme-space-4: 1.5rem;
+// attendu: .acme-u-mt-4 {
+// attendu: --acme-font-family-heading: Georgia, serif;
+// attendu: @media (min-width: 40rem) {
+// attendu: .acme-o-grid--cols-4 {
+// attendu: .acme-o-grid--lg-cols-4 {
+// absent: .acme-o-grid--cols-5 {
+// absent: .acme-o-grid--lg-cols-5 {
+// attendu: margin: var(--acme-space-4);
+// absent: --nyx-
+@use '../../src/nyx' with (
+  $prefix: 'acme',
+  $font-family-heading: (Georgia, serif),
+  $space: (0: 0, 1: 0.25rem, 2: 0.5rem, 4: 1.5rem),
+  $grid-columns: 4,
+  $breakpoints: (sm: 30rem, md: 40rem, lg: 60rem, xl: 75rem),
+);
+.a { margin: nyx.space(4); }

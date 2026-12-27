@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 27/12/2026 (session 17, Sprint 1) |
+| **Date de mise à jour** | 27/12/2026 (session 18, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,27 +14,41 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-13** (#34) : valider les règles du `type_checker`, listées dans [decisions.md](decisions.md) et [nyx-js.md § 15.5](../architecture/nyx-js.md#155-type_checker-s1-13-34) :
-   - `.optional` admet `undefined` et `null` ;
-   - props non déclarées admises, options inconnues signalées ;
-   - `T.shape` admet des clés en plus ; `T.object` admet les instances ;
-   - `T.number` refuse `NaN` et `Infinity` ; `T.oneOf` strict ;
-   - erreur levée en développement, cinq lignes au plus.
+1. **S1-14** (#35) : valider les choix de nyx-sass, listés dans [decisions.md](decisions.md) et [nyx-sass.md § 11](../architecture/nyx-sass.md#11-écarts-entre-la-conception-et-le-code-s1-14-35) :
+   - valeurs des ombres par thème ;
+   - règle `[data-nyx-theme='light']` en plus de `dark` ;
+   - contraste élevé et couleurs forcées sur la liste des sélecteurs des thèmes ;
+   - `!important` du mouvement réduit ;
+   - palette non réexportée ; `color()` validé sur le thème clair ;
+   - familles d'utilitaires et colonnes 1 à 6 par point de rupture.
 
-   Puis fusionner la PR `feat/34-type-checker`. Tests : `node --test "frameworks/nyx-js/tests/**/*.test.js"`.
+   Puis fusionner la PR `feat/35-nyx-sass`. Tests : `docker compose run --rm --entrypoint sh sass frameworks/nyx-sass/tests/run-tests.sh`.
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-14** (#35) : nyx-sass (tokens, mixins, fonctions, utilitaires, thèmes jour et nuit), d'après la charte de S0-17.
+3. **S1-15** (#36) : maquettes haute fidélité (6 écrans × 2 supports, écran de partie en thème nuit), contrastes revérifiés ; puis **S1-16** (#37) : CI, release v0.1.0 des trois frameworks et revue du Sprint 1.
 4. **Points laissés par S1-01 et S1-05** :
    - commandes `timers:tick`, `rooms:expire` et `purge` à livrer : le planificateur les signale absentes, en une ligne chacune ;
    - règle personnalisée « 72 octets au plus » pour le mot de passe (registre RGPD § 5), avec les comptes (#39) ;
    - adapter `SlidingWindowRateLimiter` à `Connection` (il attend encore un objet PDO) au moment de le câbler ;
    - câbler `RateLimitMiddleware` (120 par minute, `RATE_LIMIT_PER_MINUTE`) et `SlidingWindowRateLimiter` après S1-07 et S1-08 ; le vérificateur de jetons avec les comptes (#39) ;
-   - page de test du DOM virtuel à lancer par la CI (S1-16) ;
+   - pages de test du DOM virtuel et de nyx-sass, et tests SASS, à lancer par la CI (S1-16) ;
    - secret HMAC côté n8n sans `$env` (S2-12) ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04).
 5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 18 — 27/12/2026 — Framework SASS nyx-sass (S1-14)
+**Fait** :
+- **Ouverture.** PR #117 fusionnée (#34 terminé), choix du `type_checker` validés ; #35 passé en cours.
+- **Code** dans [frameworks/nyx-sass/src/](../../frameworks/nyx-sass/src/) :
+  - réglages : palette privée, thèmes clair et sombre, ombres, typographie, espacements, points de rupture ;
+  - 7 fonctions et 9 mixins ;
+  - propriétés `--nyx-*`, thème par `data-nyx-theme` puis par le système, contraste élevé, couleurs forcées, mouvement réduit ;
+  - reset, éléments, objets (dont la grille responsive), 94 classes utilitaires générées par boucles.
+- **Feuille du jeu** branchée sur nyx-sass, avec la pile de titres de la charte. **Script de contrastes** : palette et thèmes lus dans les sources SASS (110 couples, 0 échec).
+- **Tests** : 26 contrôles de compilation ([run-tests.sh](../../frameworks/nyx-sass/tests/run-tests.sh)). Page de test des préférences : 9 combinaisons sur 9 dans Chrome. Contre-épreuve : 35 défauts ; 31 détectés d'emblée, 3 ont fait ajouter des assertions, 1 équivalent.
+- **Vérification sur un clone neuf** : feuille du jeu compilée au démarrage et servie par nginx (sans `px`), tests SASS lancés par la commande documentée, script de vérification sans échec.
+- **Documents mis à jour** : nyx-sass.md (§ 11), CHANGELOG et README de nyx-sass, EXIGENCES (B5), decisions.md, CLAUDE.md (§ 9).
 
 ### Session 17 — 27/12/2026 — type_checker de nyx-js (S1-13)
 **Fait** :

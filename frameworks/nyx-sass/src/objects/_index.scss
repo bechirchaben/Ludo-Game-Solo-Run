@@ -1,0 +1,55 @@
+@use '../settings/config';
+@use '../settings/tokens';
+@use '../tools/functions' as fn;
+@use '../tools/mixins';
+
+// Objets de mise en page, sans habillage (nyx-sass.md § 2, couche 5).
+$p: config.$prefix;
+
+/// Pile verticale à écart régulier (réglable par --nyx-stack-gap).
+.#{$p}-o-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--#{$p}-stack-gap, #{fn.space(4)});
+}
+
+/// Éléments en ligne qui passent à la ligne (boutons, badges).
+.#{$p}-o-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--#{$p}-cluster-gap, #{fn.space(2)});
+}
+
+/// Conteneur centré, largeur maximale --nyx-container-max.
+.#{$p}-o-container {
+  inline-size: 100%;
+  max-inline-size: var(--#{$p}-container-max);
+  margin-inline: auto;
+  padding-inline: fn.space(4);
+}
+
+/// Grille responsive : par défaut, autant de colonnes d'au moins --nyx-grid-min (16rem)
+/// que la largeur le permet, sans media query.
+.#{$p}-o-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--#{$p}-grid-min, 16rem)), 1fr));
+  gap: var(--#{$p}-grid-gap, #{fn.space(4)});
+}
+
+// Nombre de colonnes fixe, puis à partir de chaque point de rupture (générés par @for).
+@for $columns from 1 through tokens.$grid-columns {
+  .#{$p}-o-grid--cols-#{$columns} {
+    grid-template-columns: repeat($columns, minmax(0, 1fr));
+  }
+}
+
+@each $name, $_ in tokens.$breakpoints {
+  @include mixins.breakpoint($name) {
+    @for $columns from 1 through tokens.$grid-columns {
+      .#{$p}-o-grid--#{$name}-cols-#{$columns} {
+        grid-template-columns: repeat($columns, minmax(0, 1fr));
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+// Surcharge des thèmes par l'application (§ 9) : les --nyx-color-* émises prennent les
+// nouvelles valeurs, et color() valide les rôles du thème fourni.
+// attendu: --nyx-color-text: #111111;
+// attendu: --nyx-color-bg: #FAFAFA;
+// attendu: --nyx-color-text: #EEEEEE;
+// attendu: color: var(--nyx-color-text);
+// absent: #181B22
+@use '../../src' as nyx with (
+  $themes: (
+    light: (text: #111111, bg: #FAFAFA),
+    dark: (text: #EEEEEE, bg: #101010),
+  ),
+  $shadows: (light: (), dark: ()),
+);
+.clair { @include nyx.theme(light); }
+.sombre { @include nyx.theme(dark); }
+.a { color: nyx.color(text); }

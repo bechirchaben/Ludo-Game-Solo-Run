@@ -1,0 +1,4 @@
+// Une valeur en px est refusée : le mot px n'apparaît jamais dans les sources.
+// erreur: rem() attend un nombre sans unité (pixels de la maquette), reçu 24px.
+@use '../../src' as nyx;
+.a { width: nyx.rem(24px); }

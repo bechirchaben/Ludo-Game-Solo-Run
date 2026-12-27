@@ -1,0 +1,75 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+@use '../tools/mixins';
+
+// Balises HTML nues : seulement des valeurs de tokens, aucune classe.
+
+body {
+  background-color: fn.color(bg);
+  color: fn.color(text);
+  font-family: var(--#{config.$prefix}-font-family-base);
+  font-size: fn.font-size(base);
+  line-height: var(--#{config.$prefix}-line-height-base);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--#{config.$prefix}-font-family-heading);
+  font-weight: var(--#{config.$prefix}-font-weight-bold);
+  line-height: var(--#{config.$prefix}-line-height-tight);
+}
+
+h1 {
+  font-size: fn.font-size(2xl);
+}
+
+h2 {
+  font-size: fn.font-size(xl);
+}
+
+h3 {
+  font-size: fn.font-size(lg);
+}
+
+h4,
+h5,
+h6 {
+  font-size: fn.font-size(base);
+}
+
+a {
+  color: fn.color(primary);
+  text-underline-offset: 0.125rem;
+
+  &:hover {
+    color: fn.color(primary-hover);
+  }
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--#{config.$prefix}-font-family-mono);
+}
+
+// Focus toujours visible au clavier, sur tout élément focalisable.
+:focus-visible {
+  outline: var(--#{config.$prefix}-border-width-focus) solid fn.color(focus);
+  outline-offset: 0.125rem;
+}
+
+::selection {
+  background-color: fn.color(primary-soft);
+  color: fn.color(text);
+}
+
+@include mixins.forced-colors {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}

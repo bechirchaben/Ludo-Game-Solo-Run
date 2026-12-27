@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 27/12/2026 (session 13, Sprint 1) |
+| **Date de mise à jour** | 27/12/2026 (session 14, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,15 +14,16 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-09** (#30) : valider les règles du DOM virtuel, listées dans [decisions.md](decisions.md) et [nyx-js.md § 15.1](../architecture/nyx-js.md#151-dom-virtuel-s1-09-30) :
-   - erreur en développement, retrait silencieux en production pour une prop dangereuse ;
-   - champs contrôlés ;
-   - second enfant de même clé créé ;
-   - `h()` sans props qui accepte un enfant en deuxième argument.
+1. **S1-10** (#31) : valider les règles des composants et du store, listées dans [decisions.md](decisions.md) et [nyx-js.md § 15.2](../architecture/nyx-js.md#152-composants-et-store-s1-10-31) :
+   - nettoyage même si `onUnmount` échoue ;
+   - erreurs sans appelant signalées par `onError` ;
+   - réponse périmée ignorée ;
+   - promesse d'une action asynchrone jamais rejetée ;
+   - état gelé en développement.
 
-   Puis fusionner la PR `feat/30-dom-virtuel`. Tests : `node --test "frameworks/nyx-js/tests/**/*.test.js"`.
+   Puis fusionner la PR `feat/31-composants-store`. Tests : `node --test "frameworks/nyx-js/tests/**/*.test.js"`.
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-10** (#31) : composants de nyx-js (props, état local, cycle de vie, nettoyage automatique, rendu groupé par microtâche) et store global, au-dessus du DOM virtuel de S1-09 ; les champs contrôlés remettent la saisie dans l'état.
+3. **S1-11** (#32) : routeur côté client de nyx-js (History, paramètres, gardes, 404) et gestion du focus après navigation, au-dessus des composants de S1-10.
 4. **Points laissés par S1-01 et S1-05** :
    - commandes `timers:tick`, `rooms:expire` et `purge` à livrer : le planificateur les signale absentes, en une ligne chacune ;
    - règle personnalisée « 72 octets au plus » pour le mot de passe (registre RGPD § 5), avec les comptes (#39) ;
@@ -34,6 +35,14 @@
 5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 14 — 27/12/2026 — Composants et store de nyx-js (S1-10)
+**Fait** :
+- **Ouverture.** PR #113 fusionnée (#30 terminé), choix du DOM virtuel validés ; #31 passé en cours.
+- **Code** dans [frameworks/nyx-js/src/component/](../../frameworks/nyx-js/src/component/) (`Component`, ordonnanceur, symboles internes) et [store/](../../frameworks/nyx-js/src/store/) (`createStore`, `combineReducers`, `asyncAction`, `asyncReducer`) ; DOM virtuel étendu aux composants.
+- **Tests** : écrits avant le code, puis **75 tests Node** (cas JS-COMP-01 à 04 ajoutés), avec de faux minuteurs qui comptent les minuteurs actifs. Page de test : 8 vérifications sur 8 dans Chrome. Contre-épreuve : 12 défauts, 11 détectés ; le dernier était équivalent, la garde inutile a été retirée.
+- **Vérification sur un clone neuf** : nouveaux modules servis par nginx, tests réussis. Le script de vérification avait d'abord échoué, lancé 5 s après le démarrage (n8n encore « starting ») ; relancé après 20 s, aucun échec.
+- **Documents mis à jour** : nyx-js.md (§ 15.2), CHANGELOG et README de nyx-js, EXIGENCES (B3 composants et actions asynchrones ☑), decisions.md.
 
 ### Session 13 — 27/12/2026 — DOM virtuel de nyx-js (S1-09)
 **Fait** :

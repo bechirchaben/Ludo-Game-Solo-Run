@@ -3,7 +3,7 @@
  * Complète les tests Node (faux DOM) : focus réel, CSP réelle, analyseur HTML réel.
  * Les résultats sont écrits par textContent, sans passer par le code vérifié.
  */
-import { h, render } from '../../src/index.js';
+import { Component, h, render } from '../../src/index.js';
 
 const stage = document.getElementById('stage');
 const results = [];
@@ -102,6 +102,43 @@ check('CSP', 'la page est bien servie avec style-src \'self\' : un attribut styl
 
 for (const [name, descriptor] of trapped) Object.defineProperty(Element.prototype, name, descriptor);
 
+// Composants (S1-10) avec les vrais queueMicrotask et setInterval du navigateur.
+{
+  const container = document.createElement('div');
+  stage.appendChild(container);
+  let renders = 0;
+  let ticks = 0;
+  let instance = null;
+  class Ticker extends Component {
+    state = { n: 0 };
+
+    onMount() {
+      instance = this;
+      this.every(10, () => {
+        ticks += 1;
+      });
+    }
+
+    render() {
+      renders += 1;
+      return h('output', null, this.state.n);
+    }
+  }
+  render(h(Ticker), container);
+  instance.setState({ n: 1 });
+  instance.setState({ n: instance.state.n + 1 });
+  await Promise.resolve();
+  const batched = renders === 2 && container.textContent === '2';
+  results.push({ id: 'JS-COMP-02', label: 'deux setState : un seul rendu, après la microtâche', ok: batched, detail: batched ? '' : `${renders} rendu(s), « ${container.textContent} »` });
+
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  render(null, container);
+  const ticksAtUnmount = ticks;
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const stopped = ticksAtUnmount > 0 && ticks === ticksAtUnmount;
+  results.push({ id: 'JS-COMP-03', label: 'setInterval réel arrêté au démontage', ok: stopped, detail: stopped ? '' : `${ticksAtUnmount} puis ${ticks} tic(s)` });
+}
+
 // L'onerror d'une image injectée serait asynchrone : on attend un peu avant de conclure.
 setTimeout(() => {
   if (window.nyxInjected) results.push({ id: 'JS-VDOM-05', label: 'aucun script injecté exécuté', ok: false, detail: 'script exécuté' });
@@ -114,6 +151,6 @@ setTimeout(() => {
   const passed = results.filter((result) => result.ok).length;
   const summary = `${passed}/${results.length} vérifications réussies`;
   document.getElementById('summary').textContent = summary;
-  document.title = `JS-VDOM : ${summary}`;
+  document.title = `nyx-js : ${summary}`;
   document.documentElement.dataset.result = passed === results.length ? 'ok' : 'echec';
 }, 300);

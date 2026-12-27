@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 27/12/2026 (session 14, Sprint 1) |
+| **Date de mise à jour** | 27/12/2026 (session 15, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,16 +14,17 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-10** (#31) : valider les règles des composants et du store, listées dans [decisions.md](decisions.md) et [nyx-js.md § 15.2](../architecture/nyx-js.md#152-composants-et-store-s1-10-31) :
-   - nettoyage même si `onUnmount` échoue ;
-   - erreurs sans appelant signalées par `onError` ;
-   - réponse périmée ignorée ;
-   - promesse d'une action asynchrone jamais rejetée ;
-   - état gelé en développement.
+1. **S1-11** (#32) : valider les règles du routeur, listées dans [decisions.md](decisions.md) et [nyx-js.md § 15.3](../architecture/nyx-js.md#153-routeur-s1-11-32) :
+   - pas de focus au premier affichage ;
+   - gardes synchrones, redirection par remplacement ;
+   - page introuvable sans changer l'adresse ;
+   - ancres de la page courante laissées au navigateur ;
+   - défilement en haut à chaque `navigate()`, pas sur précédent ;
+   - titre « titre – application ».
 
-   Puis fusionner la PR `feat/31-composants-store`. Tests : `node --test "frameworks/nyx-js/tests/**/*.test.js"`.
+   Puis fusionner la PR `feat/32-routeur`. Tests : `node --test "frameworks/nyx-js/tests/**/*.test.js"`.
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-11** (#32) : routeur côté client de nyx-js (History, paramètres, gardes, 404) et gestion du focus après navigation, au-dessus des composants de S1-10.
+3. **S1-12** (#33) : client HTTP de nyx-js (Promises, délai, nouvelles tentatives, erreurs au format unique, état de chargement), branché sur le contexte du store et le `AbortSignal` de `request`.
 4. **Points laissés par S1-01 et S1-05** :
    - commandes `timers:tick`, `rooms:expire` et `purge` à livrer : le planificateur les signale absentes, en une ligne chacune ;
    - règle personnalisée « 72 octets au plus » pour le mot de passe (registre RGPD § 5), avec les comptes (#39) ;
@@ -35,6 +36,14 @@
 5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 15 — 27/12/2026 — Routeur de nyx-js (S1-11)
+**Fait** :
+- **Ouverture.** PR #114 fusionnée (#31 terminé), choix des composants et du store validés ; #32 passé en cours.
+- **Code** dans [frameworks/nyx-js/src/router/](../../frameworks/nyx-js/src/router/) (`match.js` : `matchPath`, `parseQuery` ; `links.js` : `linkTarget` ; `router.js` : `Router`) et [a11y/focus.js](../../frameworks/nyx-js/src/a11y/focus.js) (`focusHeading`).
+- **Tests** : écrits avant le code, puis **103 tests Node** (cas JS-ROUT-01 à 04 ajoutés), avec une fausse fenêtre ([fake-browser.js](../../frameworks/nyx-js/tests/support/fake-browser.js)) et un faux DOM qui gère le focus. Page de test : 10 vérifications sur 10 dans Chrome (clic, focus, titre, précédent). Contre-épreuve : 17 défauts ; 16 détectés d'emblée, le dernier a révélé un test manquant (deux routes, même vue), ajouté.
+- **Vérification sur un clone neuf** : nouveaux modules servis par nginx, adresse profonde renvoyée vers l'application, script de vérification sans échec (lancé après 25 s).
+- **Documents mis à jour** : nyx-js.md (§ 15.3), CHANGELOG et README de nyx-js, EXIGENCES (B3 routeur ☑, B6 focus en partie), decisions.md.
 
 ### Session 14 — 27/12/2026 — Composants et store de nyx-js (S1-10)
 **Fait** :

@@ -59,7 +59,7 @@
 | B3 Composants : props, état, cycle de vie, nettoyage | idem ([nyx-js.md § 15.2](../architecture/nyx-js.md#152-composants-et-store-s1-10-31), cas JS-COMP-01 à 03) | S1-10 | ☑ |
 | B3 DOM virtuel (pas de reconstruction totale) | idem ([nyx-js.md § 15.1](../architecture/nyx-js.md#151-dom-virtuel-s1-09-30), cas JS-VDOM-01 à 05) | S1-09 | ☑ |
 | B3 Actions async + échappement XSS | idem (échappement : cas JS-VDOM-05 ; actions asynchrones : cas JS-COMP-04, [nyx-js.md § 15.2](../architecture/nyx-js.md#152-composants-et-store-s1-10-31)) | S1-09, S1-10 | ☑ |
-| B3 Routeur History (params, gardes, 404) | idem | S1-11 | ☐ |
+| B3 Routeur History (params, gardes, 404) | idem ([nyx-js.md § 15.3](../architecture/nyx-js.md#153-routeur-s1-11-32), cas JS-ROUT-01 à 03) | S1-11 | ☑ |
 | B3 Client HTTP Promises (délai, retries, erreurs, chargement) | idem | S1-12 | ☐ |
 | B3 type_checker v3 (props + constructeurs) | idem | S1-13 | ☐ |
 | B3 Mini-app < 300 lignes | apps/todo-demo | S2-11 | ☐ |
@@ -83,7 +83,7 @@
 | B5 Guide de style | page de doc | S4-05 | ☐ |
 | B6 Clavier, focus visible, ordre logique | jeu | S2-09 | ☐ |
 | B6 ARIA live sans rafale | nyx-js | S3-09 | ☐ |
-| B6 Gestion du focus par le framework | nyx-js | S1-11, S3-09 | ☐ |
+| B6 Gestion du focus par le framework | nyx-js | S1-11, S3-09 | ☐ (focus après changement de page fait en S1-11, cas JS-ROUT-04 ; reste le `FocusManager` : nœud disparu, fenêtre modale, S3-09) |
 | B6 Contrastes, pas la couleur seule, formulaires | jeu | S0-17, S2-02 | ☐ (conception faite : 110 contrastes vérifiés, couleur + forme + lettre ; reste l'implémentation S2-02) |
 | B6 Audit RGAA 5 écrans + NVDA + taux + plan | docs/accessibilite | S4-04 | ☐ |
 | B7 Grille de choix no code (≥ 5 critères, ≥ 2 plateformes) + ADR | docs/adr/007 | S0-16 | ☑ |

@@ -377,3 +377,21 @@
 - **Analyse critique** :
   - `diff` appelle désormais le `render()` des composants conservés. Il reste sans effet sur le DOM, mais il n'est plus pur au sens strict : il dépend de `render()` sans effet de bord, règle déjà posée au § 3.2.
   - La promesse jamais rejetée et le gel de l'état en développement sont des choix de l'IA, marqués « à valider ».
+
+**Session 15 — Routeur de nyx-js (S1-11)** :
+- **Prompt** : « Fusionne la PR #114 et passe au ticket S1-11. » La réponse a aussi validé les choix des composants et du store (S1-10).
+- **Résultat** :
+  - `Router` sur la History API : paramètres, gardes, page introuvable, liens interceptés ;
+  - focus sur le `h1` et titre du document après chaque navigation ;
+  - 28 tests (cas JS-ROUT-01 à 04) **écrits avant le code**, avec une fausse fenêtre ; 2 vérifications de plus dans la page de test.
+- **Vérification** :
+  - modules absents avant le code, puis 103 tests réussis ;
+  - page de test : 10 sur 10 dans Chrome ; avec le focus retiré, 8 sur 10 ;
+  - contre-épreuve : 17 défauts, 16 détectés d'emblée ;
+  - clone neuf, dont une adresse profonde servie par nginx.
+- **Corrections** :
+  - un défaut de la contre-épreuve (vue non identifiée par sa route) n'était pas détecté. Cette fois, le défaut n'était pas équivalent : deux routes qui partagent une vue doivent la recréer. Le test manquant a été ajouté ;
+  - le script de vérification a été lancé 25 s après le démarrage, leçon tirée de la session 14.
+- **Analyse critique** :
+  - La fausse fenêtre est écrite par l'IA, comme le routeur qu'elle vérifie. La page de test, avec la vraie History API, sert de garde-fou ; elle n'est pas encore lancée par la CI (S1-16).
+  - L'absence de focus au premier affichage, les gardes synchrones et le format du titre sont des choix de l'IA, marqués « à valider ».

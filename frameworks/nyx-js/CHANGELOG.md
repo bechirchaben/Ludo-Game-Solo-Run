@@ -23,4 +23,12 @@ Tags Git : `js-vX.Y.Z`.
   - `createStore(reducer, état, contexte)` : abonnés prévenus seulement si l'état change ; actions asynchrones (fonctions) ; état gelé en mode développement ; `combineReducers` ;
   - `asyncAction` et `asyncReducer` : états `idle`, `loading`, `success`, `error` ; la réponse d'une requête dépassée est ignorée ;
   - `configure({ onError })` : erreurs des rendus groupés, des abonnés et de `onUnmount`.
+- **Routeur** (S1-11, #32) :
+  - `Router({ routes, notFound, notFoundTitle, appName, window })`, `start(conteneur)`, `stop()`, `navigate(adresse, { replace })`, `current` ; History API (`pushState`, `replaceState`, `popstate`) ;
+  - route `{ path: '/items/:id', view, title, guard }` : paramètres décodés, barre finale ignorée, encodage invalide = page introuvable ; `title` en texte ou en fonction de la correspondance ; la vue reçoit `params`, `query`, `url` et `router` ;
+  - liens internes interceptés au niveau du document ; laissés au navigateur : touche de modification, autre bouton, `target` autre que `_self`, `download`, `rel="external"`, autre origine, ancre de la page courante ;
+  - gardes synchrones : `true` ou adresse de redirection, appliquée par `replaceState` ; boucle de redirections arrêtée par une erreur explicite ;
+  - page introuvable par défaut, sans changer l'adresse ; `document.title` au format « titre – application » ;
+  - `focusHeading(conteneur)` : focus sur le premier `h1` (`tabindex="-1"`), sinon sur le conteneur, après chaque navigation (pas au premier affichage) ;
+  - `matchPath` et `parseQuery` exportés.
 - Faux DOM de test et page de test navigateur (`tests/browser/vdom.html`).

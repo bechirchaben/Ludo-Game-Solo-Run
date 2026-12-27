@@ -412,3 +412,21 @@
 - **Analyse critique** :
   - Le faux `fetch` ne voit pas les défauts liés au vrai navigateur (contexte d'appel de `fetch`) : seule la page de test les attrape, et elle n'est pas encore dans la CI (S1-16).
   - La clé d'idempotence fournie par l'application (et non créée automatiquement), le délai par essai et le plafond de 30 s sont des choix de l'IA, marqués « à valider ».
+
+**Session 17 — type_checker de nyx-js (S1-13)** :
+- **Prompt** : « Fusionne la PR #116 et passe au ticket S1-13. » L'IA a cherché le support « type_checker v3 » dans le dépôt et le dossier de travail, sans le trouver, puis a posé la question. Réponse : « je n'ai pas le support, continue avec l'API proposée ».
+- **Résultat** :
+  - `T` (types de base, tableaux, formes, unions, instances, règles personnalisées, `.optional`), `checkProps`, `checkArgs` ;
+  - props des composants vérifiées au montage et à la mise à jour ; options de `HttpClient`, `Router` et `createStore` vérifiées ;
+  - 21 tests (cas JS-TYPE-01 à 03) **écrits avant le code** ; 2 vérifications de plus dans la page de test.
+- **Vérification** :
+  - export absent avant le code, puis 156 tests réussis ;
+  - page de test : 15 sur 15 ; avec une règle `window` trop stricte, 14 sur 15 alors que les tests Node restaient verts ;
+  - contre-épreuve : 20 défauts, 19 détectés d'emblée ;
+  - clone neuf.
+- **Corrections** :
+  - `oneOf` comparé avec `==` n'était pas détecté : un test `'1'` contre `1` a été ajouté ;
+  - la première contre-épreuve de la page (règle `window` remplacée par `T.object`) ne détectait rien. L'analyse a montré que ce n'était pas un défaut : `T.object` admet les instances. L'essai a été refait avec une règle réellement fausse.
+- **Analyse critique** :
+  - Le format « version 3 » du cours n'a pas pu être vérifié : c'est une exigence du sujet tenue sur la base d'une proposition de l'IA, validée par le titulaire faute de support.
+  - Lever une erreur (plutôt qu'avertir), admettre les props non déclarées et refuser les options inconnues sont des choix de l'IA, marqués « à valider ».

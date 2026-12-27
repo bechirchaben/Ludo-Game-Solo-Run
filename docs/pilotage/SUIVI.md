@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 27/12/2026 (session 16, Sprint 1) |
+| **Date de mise à jour** | 27/12/2026 (session 17, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,17 +14,16 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-12** (#33) : valider les règles du client HTTP, listées dans [decisions.md](decisions.md) et [nyx-js.md § 15.4](../architecture/nyx-js.md#154-client-http-s1-12-33) :
-   - délai par essai, délai dépassé réessayé pour les requêtes idempotentes ;
-   - `POST` et `PATCH` réessayés seulement avec une clé fournie par l'application ;
-   - attente moitié fixe, moitié aléatoire ; `Retry-After` plafonné à 30 s ;
-   - chemins de l'API seulement ;
-   - sur `304`, le même objet ;
-   - états de chargement par le store, pas dans le client.
+1. **S1-13** (#34) : valider les règles du `type_checker`, listées dans [decisions.md](decisions.md) et [nyx-js.md § 15.5](../architecture/nyx-js.md#155-type_checker-s1-13-34) :
+   - `.optional` admet `undefined` et `null` ;
+   - props non déclarées admises, options inconnues signalées ;
+   - `T.shape` admet des clés en plus ; `T.object` admet les instances ;
+   - `T.number` refuse `NaN` et `Infinity` ; `T.oneOf` strict ;
+   - erreur levée en développement, cinq lignes au plus.
 
-   Puis fusionner la PR `feat/33-client-http`. Tests : `node --test "frameworks/nyx-js/tests/**/*.test.js"`.
+   Puis fusionner la PR `feat/34-type-checker`. Tests : `node --test "frameworks/nyx-js/tests/**/*.test.js"`.
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-13** (#34) : `type_checker` v3 de nyx-js (props et constructeurs), branché sur les props des composants.
+3. **S1-14** (#35) : nyx-sass (tokens, mixins, fonctions, utilitaires, thèmes jour et nuit), d'après la charte de S0-17.
 4. **Points laissés par S1-01 et S1-05** :
    - commandes `timers:tick`, `rooms:expire` et `purge` à livrer : le planificateur les signale absentes, en une ligne chacune ;
    - règle personnalisée « 72 octets au plus » pour le mot de passe (registre RGPD § 5), avec les comptes (#39) ;
@@ -36,6 +35,15 @@
 5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 17 — 27/12/2026 — type_checker de nyx-js (S1-13)
+**Fait** :
+- **Ouverture.** PR #116 fusionnée (#33 terminé), choix du client HTTP validés ; #34 passé en cours.
+- **Décision** : le support de cours « type_checker v3 » n'est pas disponible ; l'API proposée (nyx-js.md § 11) est gardée (decisions.md).
+- **Code** : [frameworks/nyx-js/src/types/types.js](../../frameworks/nyx-js/src/types/types.js) (`T`, `checkProps`, `checkArgs`), branché sur le montage et la mise à jour des composants, et sur `HttpClient`, `Router` et `createStore`.
+- **Tests** : écrits avant le code, puis **156 tests Node** (cas JS-TYPE-01 à 03 ajoutés). Page de test : 15 vérifications sur 15 dans Chrome. Contre-épreuve : 20 défauts ; 19 détectés d'emblée, le dernier a fait ajouter un test (`oneOf` strict).
+- **Vérification sur un clone neuf** : nouveau module servi par nginx, script de vérification sans échec.
+- **Documents mis à jour** : nyx-js.md (§ 11, § 15.5), CHANGELOG et README de nyx-js, EXIGENCES (B3 type_checker ☑ avec réserve, B3 « JS natif » ☑), conception/README.md, decisions.md.
 
 ### Session 16 — 27/12/2026 — Client HTTP de nyx-js (S1-12)
 **Fait** :

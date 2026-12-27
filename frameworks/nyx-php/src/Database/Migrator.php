@@ -181,7 +181,10 @@ final class Migrator
         $applied = [];
         foreach ($this->db->table($this->table)->orderBy('name')->get() as $row) {
             $date = is_string($row['applied_at'] ?? null) ? new \DateTimeImmutable($row['applied_at']) : null;
-            $applied[(string) $row['name']] = ['checksum' => (string) $row['checksum'], 'appliedAt' => $date];
+            if (!is_string($row['name'] ?? null) || !is_string($row['checksum'] ?? null)) {
+                throw new \UnexpectedValueException(sprintf('Table %s : ligne sans nom ou sans empreinte.', $this->table));
+            }
+            $applied[$row['name']] = ['checksum' => $row['checksum'], 'appliedAt' => $date];
         }
 
         return $applied;

@@ -222,7 +222,9 @@ final class QueryBuilder
     {
         $row = $this->connection->selectOne('SELECT COUNT(*) AS "aggregate" FROM ' . $this->from . $this->joinsAndWheres(), $this->whereParams);
 
-        return (int) ($row['aggregate'] ?? 0);
+        $count = $row['aggregate'] ?? 0;
+
+        return is_numeric($count) ? (int) $count : 0;
     }
 
     /**

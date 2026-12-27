@@ -26,6 +26,7 @@ final class ErrorGuard
      * Mémoire réservée puis libérée à l'arrêt : sans elle, après « mémoire épuisée »,
      * la fonction d'arrêt n'aurait même pas de quoi construire la réponse.
      */
+    /** @phpstan-ignore property.onlyWritten (seule l'écriture compte : réserver, puis libérer) */
     private ?string $reservedMemory = null;
 
     public function __construct(private readonly LoggerInterface $logger)

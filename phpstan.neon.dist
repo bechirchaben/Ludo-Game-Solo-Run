@@ -1,0 +1,21 @@
+# Analyse statique PHP (S1-16, #37) : PHPStan, seul outil de développement autorisé avec l'autoload.
+# Lancer : docker compose exec php vendor/bin/phpstan analyse (la CI lance la même commande).
+parameters:
+    level: 9
+    paths:
+        - frameworks/nyx-php/src
+        - frameworks/nyx-php/bin
+        - apps/ludo/api/src
+        - apps/ludo/api/public
+        - apps/ludo/api/config
+        - apps/ludo/api/bin/nyx
+    # Les gardes d'exécution (instanceof, is_string…) protègent contre un appelant non typé :
+    # les types des commentaires PHPDoc ne sont donc pas tenus pour certains.
+    treatPhpDocTypesAsCertain: false
+    ignoreErrors:
+        # Les fabriques de règles reçoivent toujours explode(',', …), une list<string> ; PHPStan ne
+        # déduit pas le type d'un paramètre de fermeture rangée dans un tableau littéral.
+        -
+            identifier: argument.type
+            path: frameworks/nyx-php/src/Validation/RuleFactory.php
+            count: 10

@@ -33,6 +33,7 @@ final class Route
     /** @var list<string> */
     private array $middlewares = [];
 
+    /** @var positive-int|null validée par rateLimit() */
     private ?int $rateLimitPerMinute = null;
 
     /**
@@ -82,6 +83,7 @@ final class Route
         return $this->middlewares;
     }
 
+    /** @return positive-int|null */
     public function rateLimitPerMinute(): ?int
     {
         return $this->rateLimitPerMinute;

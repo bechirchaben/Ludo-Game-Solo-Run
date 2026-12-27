@@ -59,4 +59,4 @@ try {
     exit(1);
 }
 
-exit($console->run(array_values($argv)));
+exit($console->run($argv));

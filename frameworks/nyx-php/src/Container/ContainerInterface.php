@@ -13,6 +13,12 @@ namespace Nyx\Container;
 interface ContainerInterface
 {
     /**
+     * Le type rendu est vérifié (checkType) : get(Foo::class) renvoie toujours un Foo.
+     *
+     * @template T of object
+     * @param class-string<T>|string $id
+     * @return ($id is class-string<T> ? T : object)
+     *
      * @throws NotFoundException  identifiant inconnu
      * @throws ContainerException objet impossible à construire (cycle, paramètre non résolu…)
      */

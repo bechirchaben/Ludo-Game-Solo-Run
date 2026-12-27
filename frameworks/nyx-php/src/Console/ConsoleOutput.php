@@ -55,6 +55,7 @@ final class ConsoleOutput
                 $widths[$index] = max($widths[$index] ?? 0, mb_strlen($cell));
             }
         }
+        $widths = array_values($widths);
         $this->writeln(self::line($headers, $widths));
         $this->writeln(self::line(array_map(static fn (int $width): string => str_repeat('-', $width), $widths), $widths));
         foreach ($rows as $row) {

@@ -28,6 +28,7 @@ Du plus rapide et nombreux au plus lent et rare :
 | **Contrôles statiques** | `STAT-` | Typage PHP (PHPStan), règle d'or (`grep` du vocabulaire du jeu dans `frameworks/`), absence de `px`, de `var`, d'`innerHTML` avec des données, de secrets ; contrastes des tokens | PHPStan, `grep`, [contraste-tokens.mjs](../../scripts/contraste-tokens.mjs) | Oui | Chaque PR |
 | **Unitaires PHP** | `PHP-` | Classes de nyx-php (routeur, conteneur, validation, query builder…) et services du jeu, isolés par des doublures (`FrozenClock`, dépôts en mémoire) | Lanceur maison `bin/nyx test` | Oui | Chaque PR |
 | **Unitaires JS** | `JS-` | Modules **purs** de nyx-js (`h`, `diff`, `store`, routeur, `type_checker`, file de l'`Announcer`, `Poller` avec horloge injectée) et du jeu | `node --test` | Oui | Chaque PR |
+| **Feuilles SASS** | `SASS-` | nyx-sass : compilation (fonctions, mixins, thèmes, aucun `px`) et cascade réelle des thèmes et des préférences dans une page de test | [run-tests.sh](../../frameworks/nyx-sass/tests/run-tests.sh), page [themes.html](../../frameworks/nyx-sass/tests/browser/themes.html) pilotée par [pages-de-test.mjs](../../scripts/pages-de-test.mjs) | Oui | Chaque PR |
 | **Règles du jeu** | `RULE-` | Le moteur de règles, **en PHP et en JS**, sur les mêmes cas : état de départ, action, résultat attendu (coups légaux, nouvel état ou code d'erreur) | `apps/ludo/shared/rule-cases.json`, lu par les deux suites | Oui | Chaque PR |
 | **Intégration API** | `INT-` | Une requête traverse toute la pile (middlewares, contrôleur, transaction, PostgreSQL) : codes HTTP, format d'erreur unique, machine à états, journal des refus, idempotence | `bin/nyx test`, requêtes passées au noyau en mémoire (§ 6), base de test réelle | Oui | Chaque PR |
 | **Synchronisation** | `SYNC-` | Versions, 304, `ETag`, droits sur `/state`, minuteur et action automatique | Comme l'intégration ; horloge figée | Oui | Chaque PR |
@@ -38,7 +39,7 @@ Du plus rapide et nombreux au plus lent et rare :
 | **Recette** | `REC-` | Parcours complets de bout en bout, sur Firefox et Chrome ; les 2 parcours avec n8n forment la famille `REC-NC-` | Cahier manuel | Non | Fin de chaque sprint (parcours disponibles), campagne complète au Sprint 4 (S4-02) |
 | **No code** | `REC-NC-` | Scénarios n8n : déclencheur, condition, action ; webhook falsifié ou rejoué refusé | Cahier manuel + cas `INT-` côté API | En partie | Sprint 3, puis recette |
 
-**Pourquoi cette répartition.** La logique (règles, framework) est testée en masse et en millisecondes. Ce qui dépend d'un humain (lecteur d'écran, ressenti d'un parcours) est testé moins souvent, mais toujours avec le même gabarit. Le DOM n'est pas testé automatiquement (ADR 008) : `patch`, `mount` et les écouteurs sont couverts par l'application de démonstration (S2-11) et par les cas `A11Y-` et `REC-`.
+**Pourquoi cette répartition.** La logique (règles, framework) est testée en masse et en millisecondes. Ce qui dépend d'un humain (lecteur d'écran, ressenti d'un parcours) est testé moins souvent, mais toujours avec le même gabarit. Le DOM est testé en partie automatiquement : un faux DOM sous Node, et des pages de test dans Chrome rejouées par la CI (ADR 008, mises à jour du 27/12/2026). Les parcours complets restent couverts par l'application de démonstration (S2-11) et par les cas `A11Y-` et `REC-`.
 
 ## 3. Lien avec les user stories
 
@@ -131,7 +132,7 @@ Un identifiant n'est **jamais réutilisé** : un cas supprimé garde son numéro
 | Moment | Ce qui tourne | Preuve |
 |---|---|---|
 | Avant chaque commit (poste) | Tests du module modifié (`bin/nyx test`, `node --test`) | — |
-| Chaque PR (CI, S1-16) | `STAT-`, `PHP-`, `JS-`, `RULE-`, `INT-`, `SYNC-`, `CONC-` | Coche verte obligatoire avant fusion (`main` protégée) |
+| Chaque PR ([CI](../architecture/integration-continue.md), S1-16) | `STAT-`, `PHP-`, `JS-`, `SASS-`, `RULE-`, `INT-`, `SYNC-`, `CONC-` ; contrastes et débordements des maquettes | Coche verte avant fusion (exigée par le jeu de règles de `main` : proposé en S1-16) |
 | Fin de chaque sprint | Campagne : cahiers manuels (`A11Y-`, `REC-`, `REC-NC-`) des fonctions livrées, plus un rappel de la dernière CI verte | Tableau de campagne daté dans `docs/pilotage/revues/sprint-N.md` |
 | Sprint 4 | Campagne complète (S4-01, S4-02), audit de sécurité (S4-03), audit RGAA (S4-04) | `docs/qualite/cahiers/`, rapports d'audit |
 

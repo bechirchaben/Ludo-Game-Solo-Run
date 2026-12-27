@@ -6,6 +6,10 @@ Tags Git : `sass-vX.Y.Z`.
 
 ## [Non publié]
 
+## [0.1.0] - 2026-12-27
+
+Première version publiée, fin du sprint 1 (S1-16, #37). Tag Git : `sass-v0.1.0`.
+
 ### Ajouté
 - Structure initiale du dossier.
 - Réglages (S1-14, #35) : préfixe et taille de référence configurables, palette brute privée, thèmes clair et sombre (24 rôles), ombres par thème, typographie, espacements, rayons, bordures, durées, courbes, plans, dimensions et points de rupture, tous en `rem` et surchargeables par `with (…)`.

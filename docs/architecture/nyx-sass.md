@@ -542,6 +542,8 @@ Ces cas, et vingt autres contrôles, sont livrés en S1-14 : voir le [§ 11](#11
 | Règle d'or | `grep -riE "pawn|board|card|player|game|dice|ludo" frameworks/` |
 | Contrastes | `node scripts/contraste-tokens.mjs` (code de sortie ≠ 0 en cas d'échec) |
 | Tests de compilation | `sh frameworks/nyx-sass/tests/run-tests.sh`, dans le conteneur `sass` |
+| Préférences dans un vrai navigateur | `node scripts/pages-de-test.mjs themes` (9 combinaisons) |
+| Où et quand | tâche « SASS et navigateur » de la [CI](integration-continue.md), à chaque PR (aucun `px` vérifié aussi dans `app.css`) |
 
 ## 10. Liens
 

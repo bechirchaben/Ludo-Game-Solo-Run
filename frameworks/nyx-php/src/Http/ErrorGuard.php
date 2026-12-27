@@ -26,6 +26,7 @@ final class ErrorGuard
      * Mémoire réservée puis libérée à l'arrêt : sans elle, après « mémoire épuisée »,
      * la fonction d'arrêt n'aurait même pas de quoi construire la réponse.
      */
+    /** @phpstan-ignore property.onlyWritten (seule l'écriture compte : réserver, puis libérer) */
     private ?string $reservedMemory = null;
 
     public function __construct(private readonly LoggerInterface $logger)
@@ -35,6 +36,11 @@ final class ErrorGuard
     public function register(): void
     {
         $this->reservedMemory = str_repeat(' ', 64 * 1024);
+
+        // Le filet écrit lui-même la réponse d'erreur en JSON : l'affichage natif de PHP la
+        // corromprait (texte « Fatal error: … » avant le JSON) quand le php.ini de l'hôte ne le
+        // coupe pas (serveur intégré, CLI, PHP installé par la CI). La journalisation reste active.
+        ini_set('display_errors', '0');
 
         set_error_handler($this->handleError(...));
         set_exception_handler($this->handleUncaught(...));

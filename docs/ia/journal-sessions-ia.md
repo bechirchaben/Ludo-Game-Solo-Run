@@ -471,3 +471,22 @@
 - **Analyse critique** :
   - Le choix de maquettes HTML plutôt que Figma, la règle « thème sombre = valeurs de nuit » et les 18 captures sont des choix de l'IA, marqués « à valider ».
   - La lisibilité des formes de sièges sur les cases n'est pas mesurée par l'audit ; elle repose sur la charte et reste à vérifier à l'audit S4-04.
+
+**Session 20 — CI, version 0.1.0 et revue du Sprint 1 (S1-16)** :
+- **Prompt** : « oui, fusionne la PR #119 et passe au ticket S1-16 ».
+- **Résultat** :
+  - CI GitHub Actions en 5 tâches parallèles, verte sur la PR #120 ;
+  - PHPStan niveau 9 et corrections de typage ; script de 6 contrôles statiques ; pilotage de Chrome sans bibliothèque, partagé par les pages de test et l'audit des maquettes ;
+  - CHANGELOG 0.1.0 des trois frameworks, revue et rétrospective du Sprint 1.
+- **Vérification** :
+  - contre-épreuves : 8 mutants introduits exprès, tous détectés ;
+  - tests sous PHP 8.2 (image officielle sans php.ini) et 8.3 ; clone neuf sur le poste et dans la CI ;
+  - relecture des journaux de la CI pour confirmer ce qui a réellement tourné (nombre de tests, 0 test ignoré).
+- **Corrections** :
+  - la première exécution de la CI a échoué deux fois : aucun test trouvé dans la pile (Composer supposait `--no-dev` sur un clone neuf) et feuille compilée illisible (conteneur root) ; l'IA avait supposé que `composer dump-autoload` incluait toujours `autoload-dev` ;
+  - le test d'erreur fatale échouait sous PHP 8.2 sans php.ini : vrai défaut d'`ErrorGuard` (#122), corrigé dans le framework plutôt que masqué par une option de la CI ;
+  - la page du DOM virtuel provoque exprès deux erreurs (sondes de la CSP et du 404) : le script les déclare au lieu de les ignorer toutes ;
+  - plusieurs chiffres de la revue (tailles des tickets, tickets des commandes planifiées) ont été corrigés après vérification dans le backlog.
+- **Analyse critique** :
+  - Le niveau 9 de PHPStan, le navigateur piloté dans la CI (contraire à l'ADR 008 initial), l'avance du Sprint 2 et la CI obligatoire avant fusion sont des propositions de l'IA, marquées « à valider ».
+  - Le script Python d'édition a d'abord écrit des fins de ligne Windows (CRLF) ; elles ont été remises en LF avant le commit.

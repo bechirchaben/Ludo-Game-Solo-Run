@@ -73,6 +73,11 @@ final class Container implements ContainerInterface
         return class_exists($id) && (new \ReflectionClass($id))->isInstantiable();
     }
 
+    /**
+     * @template T of object
+     * @param class-string<T>|string $id
+     * @return ($id is class-string<T> ? T : object)
+     */
     public function get(string $id): object
     {
         if (isset($this->instances[$id])) {
@@ -110,6 +115,9 @@ final class Container implements ContainerInterface
     /** Autowiring : crée la classe en résolvant chaque paramètre de son constructeur. */
     private function build(string $class): object
     {
+        if (!class_exists($class) && !interface_exists($class)) {
+            throw new NotFoundException(sprintf('« %s » : ni déclaré dans le conteneur, ni le nom d\'une classe existante%s.', $class, $this->path()));
+        }
         $reflection = new \ReflectionClass($class);
         if (!$reflection->isInstantiable()) {
             if ($reflection->isInterface() || $reflection->isAbstract()) {

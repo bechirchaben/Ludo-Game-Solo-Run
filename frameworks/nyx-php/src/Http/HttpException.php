@@ -39,13 +39,21 @@ class HttpException extends \RuntimeException
         parent::__construct($message, 0, $previous);
     }
 
-    /** 400 : la requête ne peut même pas être lue (INVALID_JSON). */
+    /**
+     * 400 : la requête ne peut même pas être lue (INVALID_JSON).
+     *
+     * @param array<string, mixed> $details
+     */
     public static function badRequest(string $code, string $message, array $details = []): self
     {
         return new self(400, $code, $message, $details);
     }
 
-    /** 401 : identité non établie, le client doit se (re)connecter. */
+    /**
+     * 401 : identité non établie, le client doit se (re)connecter.
+     *
+     * @param array<string, mixed> $details
+     */
     public static function unauthorized(
         string $code = 'UNAUTHENTICATED',
         string $message = 'Authentification requise.',
@@ -54,7 +62,11 @@ class HttpException extends \RuntimeException
         return new self(401, $code, $message, $details);
     }
 
-    /** 403 : identité connue, mais droit refusé. */
+    /**
+     * 403 : identité connue, mais droit refusé.
+     *
+     * @param array<string, mixed> $details
+     */
     public static function forbidden(
         string $code = 'FORBIDDEN',
         string $message = 'Action non autorisée.',
@@ -63,7 +75,11 @@ class HttpException extends \RuntimeException
         return new self(403, $code, $message, $details);
     }
 
-    /** 404 : la cible n'existe pas. */
+    /**
+     * 404 : la cible n'existe pas.
+     *
+     * @param array<string, mixed> $details
+     */
     public static function notFound(string $code, string $message, array $details = []): self
     {
         return new self(404, $code, $message, $details);
@@ -81,7 +97,11 @@ class HttpException extends \RuntimeException
         return new self(405, 'METHOD_NOT_ALLOWED', $message, [], ['Allow' => $allowed]);
     }
 
-    /** 409 : la requête contredit l'état actuel ; le client doit resynchroniser. */
+    /**
+     * 409 : la requête contredit l'état actuel ; le client doit resynchroniser.
+     *
+     * @param array<string, mixed> $details
+     */
     public static function conflict(string $code, string $message, array $details = []): self
     {
         return new self(409, $code, $message, $details);
@@ -94,7 +114,11 @@ class HttpException extends \RuntimeException
         return new self(415, 'UNSUPPORTED_MEDIA_TYPE', $message);
     }
 
-    /** 422 : requête lisible mais contenu invalide ; l'utilisateur doit changer son choix. */
+    /**
+     * 422 : requête lisible mais contenu invalide ; l'utilisateur doit changer son choix.
+     *
+     * @param array<string, mixed> $details
+     */
     public static function unprocessable(string $code, string $message, array $details = []): self
     {
         return new self(422, $code, $message, $details);

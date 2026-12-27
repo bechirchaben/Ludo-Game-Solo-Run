@@ -65,7 +65,7 @@ flowchart LR
 | **PHP 8.3** | Version fixée dans [nyx-php.md](nyx-php.md) (minimum 8.2 imposé). Correctifs de sécurité jusqu'au 31/12/2027 | 8.4 ou 8.5 : à reconsidérer après le rendu |
 | Dart Sass **téléchargé depuis GitHub, empreinte SHA-256 vérifiée** | Il n'existe pas d'image officielle. Le paquet npm `sass` demanderait Node et npm. L'archive autonome officielle n'a besoin de rien ; l'empreinte garantit qu'elle n'a pas été modifiée | Paquet npm ; image non officielle |
 | Pages d'amorce **provisoires** (`index.html`, `main.scss` vide ; `index.php` en PHP brut jusqu'à S1-02) | Le critère « `localhost:8080` et `/api` répondent » doit être vérifiable dès maintenant. Depuis S1-02, `index.php` passe par le noyau de nyx-php, et depuis S1-03 par le routeur (`routes/api.php`) | Attendre S1-02 pour tester |
-| **Autochargeur créé au démarrage** (S1-02) : `docker/php/entrypoint.sh` lance `composer install` si `vendor/autoload.php` manque, puis passe la main à l'image officielle. `scheduler` attend que `php` soit en bonne santé. Depuis S1-03, le contrôle de santé de `php` a un délai de grâce de 120 s : sur un clone neuf, `composer install` a pris environ 40 s, plus que les 3 essais × 10 s tolérés, et `nginx` refusait de démarrer | `vendor/` n'est pas versionné : sans cette étape, un clone neuf répondrait 503. Composer ne télécharge rien (aucune dépendance) ; il génère l'autochargeur PSR-4. Attendre `php` évite deux `composer install` simultanés sur le même dossier | Versionner `vendor/` ; commande manuelle après chaque clone |
+| **Autochargeur créé au démarrage** (S1-02) : `docker/php/entrypoint.sh` lance `composer dump-autoload --dev` (avant S1-16 : `composer install`) si `vendor/autoload.php` manque, puis passe la main à l'image officielle. `scheduler` attend que `php` soit en bonne santé. Depuis S1-03, le contrôle de santé de `php` a un délai de grâce de 120 s : sur un clone neuf, `composer install` a pris environ 40 s, plus que les 3 essais × 10 s tolérés, et `nginx` refusait de démarrer | `vendor/` n'est pas versionné : sans cette étape, un clone neuf répondrait 503. Composer ne télécharge rien (aucune dépendance) ; il génère l'autochargeur PSR-4. Attendre `php` évite deux `composer install` simultanés sur le même dossier | Versionner `vendor/` ; commande manuelle après chaque clone |
 | Arrêt avec message clair si `.env` manque (`${DB_NAME:?…}`) | `docker compose up` affiche « Copier .env.example vers .env » au lieu d'une base sans mot de passe | Valeurs par défaut dans compose.yaml |
 
 ## 4. Sécurité
@@ -154,10 +154,14 @@ Autres réglages : télémétrie désactivée (`N8N_DIAGNOSTICS_ENABLED=false`, 
 - `GET /api/health` : 200 ; `/api/health/`, `/api/HEALTH`, `/api` : 404 `ROUTE_NOT_FOUND` ; `POST`, `DELETE` et `HEAD /api/health` : 405 avec `Allow: GET` ;
 - base arrêtée : 503 avec `Retry-After: 5`.
 
+**Revérifié le 27/12/2026 avec la CI (S1-16)** :
+- l'entrypoint lance `composer dump-autoload --dev` au lieu de `composer install` : rien n'est téléchargé au démarrage, et la démonstration fonctionne hors ligne. PHPStan, seul outil de développement, s'installe à la demande (`docker compose exec php composer install`). `--dev` est nécessaire : sans installation préalable, Composer suppose `--no-dev` et oublie les classes de test (défaut trouvé par la première exécution de la CI) ;
+- la tâche « Pile Docker » de la [CI](integration-continue.md) rejoue à chaque PR ce que faisait ce paragraphe à la main : clone neuf, `.env` aux secrets aléatoires, `docker compose up -d --build`, attente des contrôles de santé, `verifier-docker.sh`, `bin/nyx test` sans aucun test ignoré, journaux PHP sans erreur, `down -v` ;
+- sur le poste (Windows, clone neuf, projet `ludo-s116`) : `vendor/` créé par `dump-autoload --dev`, script de vérification « Tout est en ordre », 112 tests sur 112, `app.css` servie, 0 erreur PHP, aucun conteneur, volume ni réseau restant.
+
 **Points ouverts** (à trancher dans les tickets indiqués) :
 
 | Point | Ticket |
 |---|---|
 | Emplacement de la console : `apps/ludo/api/bin/nyx`, puisque le dossier de travail des services `php` et `scheduler` est `apps/ludo/api` (CLAUDE.md : `docker compose exec php php bin/nyx …`) | S1-08 |
 | Secret HMAC côté n8n sans `$env` : identifiant n8n chiffré, ou levée ciblée de `N8N_BLOCK_ENV_ACCESS_IN_NODE` | S2-12 |
-| Contrôles de la CI repris de `scripts/verifier-docker.sh` | S1-16 |

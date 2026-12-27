@@ -24,6 +24,7 @@ final class RateLimitMiddleware implements MiddlewareInterface
 {
     private const SHARED_BUCKET = '*';
 
+    /** @param positive-int $perMinute vérifiée ci-dessous pour un appelant non typé */
     public function __construct(
         private readonly RateLimiterInterface $limiter,
         private readonly int $perMinute = 120,

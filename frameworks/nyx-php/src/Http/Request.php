@@ -62,8 +62,8 @@ final class Request
         $body = file_get_contents('php://input');
 
         return self::create(
-            (string) ($server['REQUEST_METHOD'] ?? 'GET'),
-            (string) ($server['REQUEST_URI'] ?? '/'),
+            is_string($server['REQUEST_METHOD'] ?? null) ? $server['REQUEST_METHOD'] : 'GET',
+            is_string($server['REQUEST_URI'] ?? null) ? $server['REQUEST_URI'] : '/',
             $headers,
             $body === false ? '' : $body,
             $server,

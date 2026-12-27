@@ -60,13 +60,14 @@ final class SlidingWindowRateLimiter implements RateLimiterInterface
                 'SELECT COUNT(*) AS hits, MIN(hit_at_ms) AS oldest FROM nyx_rate_limits WHERE key_hash = :key',
                 ['key' => $hash],
             )->fetch(\PDO::FETCH_ASSOC);
-            $hits = (int) ($row['hits'] ?? 0);
+            $hits = is_array($row) && is_numeric($row['hits'] ?? null) ? (int) $row['hits'] : 0;
 
             if ($hits < $limit) {
                 $this->run('INSERT INTO nyx_rate_limits (key_hash, hit_at_ms) VALUES (:key, :now)', ['key' => $hash, 'now' => $now]);
                 $result = RateLimitResult::allowed($limit - $hits - 1);
             } else {
-                $oldest = (int) $row['oldest'];
+                // Refus : au moins un passage existe, donc MIN(hit_at_ms) aussi.
+                $oldest = is_array($row) && is_numeric($row['oldest'] ?? null) ? (int) $row['oldest'] : $now;
                 $result = RateLimitResult::refused((int) ceil(($oldest + $windowMs - $now) / 1000));
             }
 

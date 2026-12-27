@@ -359,3 +359,21 @@
   - Le faux DOM est écrit par l'IA, comme le code qu'il vérifie : un défaut commun aux deux passerait inaperçu. La page de test, sur un vrai navigateur, sert de garde-fou.
   - La page de test n'est pas encore lancée par la CI (S1-16) : il faut l'ouvrir à la main.
   - Le retrait silencieux en production et les champs contrôlés sont des choix de l'IA, marqués « à valider ».
+
+**Session 14 — Composants et store de nyx-js (S1-10)** :
+- **Prompt** : « Fusionne la PR #113 et passe au ticket S1-10. » La réponse a aussi validé les choix du DOM virtuel (S1-09).
+- **Résultat** :
+  - `Component` : rendu groupé par microtâche, cycle de vie, ressources libérées au démontage ;
+  - store avec abonnements, actions asynchrones et état de chargement ;
+  - 28 tests (cas JS-COMP-01 à 04) **écrits avant le code** ; 2 vérifications de plus dans la page de test.
+- **Vérification** :
+  - erreur d'export absent avant le code, puis 75 tests réussis ;
+  - page de test : 8 sur 8 dans Chrome ;
+  - contre-épreuve : 12 défauts, 11 détectés ;
+  - clone neuf.
+- **Corrections** :
+  - un défaut de la contre-épreuve n'a pas été détecté. L'analyse a montré qu'il était équivalent au code : la garde testée ne servait à rien et a été retirée, plutôt que d'écrire un test artificiel ;
+  - le script de vérification a échoué parce que l'IA l'avait lancé trop tôt après le démarrage (n8n pas encore prêt). L'IA avait d'abord supprimé le clone sans lire le détail ; elle l'a recréé pour trouver la cause.
+- **Analyse critique** :
+  - `diff` appelle désormais le `render()` des composants conservés. Il reste sans effet sur le DOM, mais il n'est plus pur au sens strict : il dépend de `render()` sans effet de bord, règle déjà posée au § 3.2.
+  - La promesse jamais rejetée et le gel de l'état en développement sont des choix de l'IA, marqués « à valider ».

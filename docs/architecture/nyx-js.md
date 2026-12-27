@@ -541,3 +541,69 @@ La sonde CSP de la page a aussi sa contre-épreuve : servie avec `'unsafe-inline
 - 47 tests Node réussis ; script de vérification : aucun échec ; journal : 0 erreur.
 
 Projet supprimé ensuite.
+
+### 15.2 Composants et store (S1-10, #31)
+
+| Conception (§ 3, § 6 et § 7) | Code livré | Raison |
+|---|---|---|
+| `setState(partiel)` puis rendu groupé | Identique. L'état est **fusionné tout de suite** ; seul le rendu attend la microtâche | `setState({ n: this.state.n + 1 })` deux fois de suite donne bien + 2, sans fonction de mise à jour |
+| `static props` vérifiées par le `type_checker` | **Pas encore** : le `type_checker` arrive avec S1-13 | Un ticket, une brique |
+| `shouldUpdate(nextProps, nextState)` | Appelée seulement quand le **parent** redessine. Un `setState` en attente n'est jamais perdu : le composant reste marqué et l'ordonnanceur le dessine dans la même salve | Après `setState`, comparer l'état à lui-même n'aurait pas de sens |
+| `this.connect(store, sélecteur)` | Renvoie une fonction qui lit la dernière valeur sélectionnée, par exemple `this.count = this.connect(store, (s) => s.count)` dans le constructeur, puis `this.count()` dans `render()` | Le composant ne relit pas tout le store à chaque rendu |
+| `this.request(promesse)` : suivi `loading` / `error` et annulation | `this.request((signal) => …)` : passe un `AbortSignal`, déclenché au démontage. Le suivi du chargement passe par `asyncAction` | Le client HTTP (S1-12) recevra ce signal. Un seul schéma de chargement, celui du store |
+| Démontage : `onUnmount()` puis nettoyage | Identique, du parent vers l'enfant. Une erreur dans `onUnmount` est signalée (`configure({ onError })`) et le nettoyage a lieu quand même. Une ressource demandée après le démontage n'est jamais lancée | Critère « aucun minuteur actif après démontage » |
+| `dispatch(thunk)` avec `{ dispatch, getState, http }` | `createStore(reducer, état, contexte)` : le contexte est fusionné dans l'objet passé à l'action | Le client HTTP sera injecté en S1-12, sans que le store le connaisse |
+| Schéma `{ status, data, error }` | `asyncAction(type, travail)` et `asyncReducer(type)` : `{ status, data, error, requestId }`, actions `type/pending`, `type/success`, `type/error` | Le numéro de requête écarte la réponse lente d'une requête dépassée. C'est la même idée que la version qui ne recule jamais (§ 7.1, règle 2) |
+| Immutabilité (§ 7.1, règle 3) | En mode développement, l'état est **gelé en profondeur** : une modification directe lève une erreur | Une modification en place casserait le test `Object.is` des abonnés |
+| — | `combineReducers({ tranche: reducer })` | Les tranches `session`, `lobby`, `game`… du § 12 |
+| — | `render()` qui renvoie `null` affiche un nœud texte vide, remplacé quand le contenu apparaît | Rendu conditionnel d'un composant entier |
+| `diff` pur | `diff` ne touche toujours pas au DOM. Pour un composant conservé, il lui passe ses nouvelles props et appelle son `render()` ; l'opération `updated` fait appeler `onUpdate` par `patch`, une fois le DOM à jour | `render()` est sans effet de bord (§ 3.2) |
+
+**Règles de fonctionnement retenues** (déduites, à valider) :
+- **`onMount`** est appelé une fois le nœud **inséré dans le document**, enfants avant parents ; `onUpdate` après la mise à jour du DOM.
+- **Erreurs** sans appelant (rendu groupé, abonné du store, `onUnmount`) : signalées par `configure({ onError })` (par défaut `console.error`). Elles n'arrêtent ni les autres rendus, ni les autres abonnés, ni le nettoyage.
+- **`setState` après le démontage** : ignoré, avec un avertissement en mode développement.
+- **Abonnés du store** prévenus seulement si l'état change (`Object.is`) ; un abonné retiré pendant une notification n'est plus appelé ; `dispatch` pendant un reducer est refusé.
+- **Action asynchrone** : la promesse renvoyée par `dispatch` n'est jamais rejetée (`{ ok, data }` ou `{ ok, error }`). Pendant le chargement et après une erreur, les données précédentes restent dans l'état.
+
+**Cas de test livrés (S1-10).**
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| JS-COMP-01 | Montage (`onMount` après insertion, enfants avant parents, `props.children`), instance conservée avec son état quand le parent redessine, classe changée = démontage puis montage, `onUpdate(prevProps)`, `shouldUpdate`, liste de composants à clés réordonnée sans recréation, `render()` qui renvoie `null`, type invalide refusé | `tests/component/component.test.js` |
+| JS-COMP-02 | **Critère « plusieurs setState → un seul rendu »** : état fusionné tout de suite, un rendu après la microtâche, `prevState` du rendu précédent, parent et enfant dessinés une fois chacun (parent d'abord), `setState` dans `onMount`, `setState` après démontage, erreur de rendu isolée | `tests/component/component.test.js` |
+| JS-COMP-03 | **Critère « aucun minuteur actif après démontage »** (faux minuteurs qui comptent les minuteurs actifs) : `every`, `after`, `listen`, `connect` et `request` libérés ; démontage par `render(null)` et par remplacement d'un parent ; erreur dans `onUnmount` ; ressource demandée après démontage ; annulation anticipée | `tests/component/component.test.js` |
+| JS-COMP-04 | **Critère « actions async avec états pending/success/error »** : `idle` → `loading` → `success` ou `error`, données gardées, réponse périmée ignorée ; store (abonnés, désabonnement en cours de notification, erreurs d'abonné, actions invalides, `dispatch` dans un reducer, gel en développement, `combineReducers`, contexte) ; `connect` ne redessine que si la valeur sélectionnée change | `tests/store/store.test.js` |
+
+**Page de test** : deux vérifications ajoutées dans Chrome, avec les vrais `queueMicrotask` et `setInterval` :
+- deux `setState` donnent un seul rendu, après la microtâche ;
+- un `setInterval` réel s'arrête au démontage.
+
+Avec un défaut introduit (ressources non libérées), la page affiche 7 sur 8 : « 7 puis 12 tic(s) ».
+
+Résultat : **75 tests Node réussis** (47 + 28), et **8 vérifications sur 8** dans Chrome, servi avec l'en-tête CSP de nginx. Les tests ont été écrits avant le code ; ils échouaient d'abord parce que `Component` manquait.
+
+Contre-épreuve : douze défauts introduits l'un après l'autre, puis retirés.
+
+| Défaut introduit | Échecs signalés |
+|---|---|
+| `setState` qui rend tout de suite (sans regroupement) | 6 |
+| File de rendu non triée par profondeur | 1 |
+| Ressources non libérées au démontage | 3 |
+| Composant retiré sans démontage | 7 |
+| Erreur de `onUnmount` qui interrompt le nettoyage | 1 |
+| Réponse périmée acceptée | 1 |
+| Abonnés prévenus même sans changement | 1 |
+| `connect` qui redessine à chaque action | 1 |
+| État non gelé en développement | 1 |
+| `setState` accepté après démontage | 1 |
+| `onMount` appelé avant l'insertion dans le DOM | 1 |
+| `shouldUpdate` qui ignore un `setState` en attente | **0** |
+
+Le dernier défaut est **équivalent** : le composant ignoré reste marqué, et l'ordonnanceur le dessine dans la même salve. La garde correspondante était donc inutile : elle a été retirée du code.
+
+**Vérifié sur un clone neuf** (`APP_DEBUG=0`) :
+- nginx sert les nouveaux modules (`component/`, `store/`) en `application/javascript`, au contenu identique au dépôt ;
+- 75 tests Node réussis ; journal : 0 erreur.
+
+Le script de vérification a d'abord signalé un échec, parce qu'il avait été lancé 5 s après le démarrage : n8n était encore « starting ». Relancé après 20 s : aucun échec. Projet supprimé ensuite.

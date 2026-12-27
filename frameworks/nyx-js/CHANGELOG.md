@@ -14,4 +14,13 @@ Tags Git : `js-vX.Y.Z`.
   - `diff(ancien, nouveau)` pur : opérations `create`, `remove`, `replace`, `text`, `props`, `move` ; enfants appariés par clé, puis plus longue sous-suite croissante (ADR 001) ;
   - `patch(opérations)`, `mount(nœud, parent)`, `render(nœud, conteneur)` : un seul écouteur par type et par élément, `value`, `checked`, `selected` et `disabled` en propriétés, style par `element.style` (CSP), `ref` appelée après la mise à jour, éléments SVG dans leur espace de noms ;
   - `configure({ dev, warn })` : mode développement (clés absentes ou en double signalées).
+- **Composants et store** (S1-10, #31) :
+  - `Component` :
+    - `setState` fusionne tout de suite et programme **un seul rendu par microtâche**, parents avant enfants ;
+    - cycle de vie : `onMount` (après insertion dans le DOM), `onUpdate(prevProps, prevState)`, `onUnmount`, `shouldUpdate` ;
+    - ressources retenues, libérées au démontage même si `onUnmount` échoue : `listen`, `after`, `every`, `connect`, `request` (`AbortSignal`) ;
+  - DOM virtuel : `h(Classe, props, ...enfants)` ; l'instance est conservée à la même place et démontée quand elle est retirée ou remplacée ; `render()` peut renvoyer `null` ;
+  - `createStore(reducer, état, contexte)` : abonnés prévenus seulement si l'état change ; actions asynchrones (fonctions) ; état gelé en mode développement ; `combineReducers` ;
+  - `asyncAction` et `asyncReducer` : états `idle`, `loading`, `success`, `error` ; la réponse d'une requête dépassée est ignorée ;
+  - `configure({ onError })` : erreurs des rendus groupés, des abonnés et de `onUnmount`.
 - Faux DOM de test et page de test navigateur (`tests/browser/vdom.html`).

@@ -37,6 +37,7 @@
 | 27/12/2026 | 11 — Accès aux données de nyx-php (S1-07) | Choix du validateur validés ; ajout de §4.14 « La couche d'accès aux données de nyx-php » ; §9 : questions 47 à 49 |
 | 27/12/2026 | 12 — Console et migrations de nyx-php (S1-08) | Choix de l'accès aux données validés ; ajout de §4.15 « La console et les migrations de nyx-php » ; §9 : questions 50 à 52 |
 | 27/12/2026 | 13 — DOM virtuel de nyx-js (S1-09) | Choix de la console validés ; ajout de §4.16 « Le DOM virtuel de nyx-js » ; §9 : questions 53 à 55 |
+| 27/12/2026 | 14 — Composants et store de nyx-js (S1-10) | Choix du DOM virtuel validés ; ajout de §4.17 « Les composants et le store de nyx-js » ; §9 : questions 56 à 58 |
 
 ## Sommaire
 
@@ -1312,6 +1313,49 @@ En mode développement, ces erreurs sont signalées tout de suite. En production
 
 Résultat : 47 tests, et 6 vérifications sur 6 dans le navigateur. La contre-épreuve a introduit dix défauts, et tous ont été détectés.
 
+### 4.17 Les composants et le store de nyx-js (S1-10)
+
+> Code : [frameworks/nyx-js/src/component/](frameworks/nyx-js/src/component/), [frameworks/nyx-js/src/store/](frameworks/nyx-js/src/store/). Tests : [frameworks/nyx-js/tests/component/](frameworks/nyx-js/tests/component/), [frameworks/nyx-js/tests/store/](frameworks/nyx-js/tests/store/). Document : [nyx-js.md § 15.2](docs/architecture/nyx-js.md#152-composants-et-store-s1-10-31).
+
+**Un composant.** C'est une classe qui hérite de `Component` et décrit un morceau d'écran :
+```js
+class Counter extends Component {
+  state = { clicks: 0 };
+  render() {
+    return h('button', { type: 'button', onClick: () => this.setState({ clicks: this.state.clicks + 1 }) },
+      `Cliqué ${this.state.clicks} fois`);
+  }
+}
+render(h(Counter), document.getElementById('app'));
+```
+Il reçoit des **props** de son parent (lecture seule) et garde un **état local** (`state`). Quand le parent redessine, l'instance est **conservée** : elle reçoit les nouvelles props et garde son état.
+
+**Le rendu groupé.** `setState` met l'état à jour tout de suite, mais ne redessine pas tout de suite. Il note le composant dans une file et programme un rendu dans une **microtâche** : un petit travail que le navigateur exécute juste après le code en cours, avant d'afficher quoi que ce soit. Dix `setState` dans le même clic donnent donc **un seul** rendu. Si un parent et son enfant changent ensemble, le parent est dessiné d'abord, et l'enfant ne l'est qu'une fois.
+
+**Le cycle de vie.**
+- **`onMount()`** : le composant est dans la page. C'est le moment de lancer un minuteur ou de donner le focus.
+- **`onUpdate(prevProps, prevState)`** : la page vient d'être mise à jour.
+- **`onUnmount()`** : le composant va disparaître.
+
+**Le nettoyage automatique.** Un composant qui lance un minuteur et oublie de l'arrêter continue de tourner après avoir quitté l'écran : appels réseau fantômes et fuite de mémoire. Le framework tient donc la liste de tout ce que le composant a ouvert, et la vide au démontage :
+- `this.every(1000, …)` et `this.after(…)` : minuteurs ;
+- `this.listen(document, 'keydown', …)` : écouteurs ;
+- `this.connect(store, …)` : abonnements au store ;
+- `this.request((signal) => …)` : requêtes, annulées par un `AbortSignal`.
+
+Même si `onUnmount` plante, le nettoyage a lieu. Le test le prouve avec de faux minuteurs qui comptent ceux encore actifs : **zéro** après le démontage.
+
+**Le store.** Un objet unique garde l'état partagé par toute l'application (session, salon, partie). On ne le modifie jamais directement : on lui envoie une **action** (`{ type: 'items/received', payload }`). Un **reducer**, fonction pure, calcule le nouvel état à partir de l'ancien et de l'action. Les composants abonnés sont prévenus seulement si l'état a changé. Comme l'état n'est jamais modifié en place, « a-t-il changé ? » se teste par une simple comparaison de références. En mode développement, l'état est même gelé : une modification directe lève une erreur.
+
+**Les actions asynchrones.** Charger des données prend du temps. `asyncAction('items', …)` envoie trois actions :
+1. `items/pending` : l'état passe à `loading`, et l'écran affiche un indicateur ;
+2. `items/success` : les données arrivent (`success`) ;
+3. ou `items/error` : l'écran affiche l'erreur et garde les anciennes données.
+
+Chaque requête porte un **numéro**. Si une réponse lente arrive après une plus récente, elle est ignorée : l'écran ne revient jamais en arrière.
+
+**Tests.** 28 nouveaux tests (cas JS-COMP-01 à 04), donc 75 tests JS au total, plus 2 vérifications dans le navigateur. La contre-épreuve a introduit douze défauts, et onze ont été détectés. Le douzième était équivalent au code d'origine : la ligne en cause était inutile, elle a été retirée.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -1656,3 +1700,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 53. Pourquoi un DOM virtuel plutôt que redessiner la page ? (Un élément recréé perd le focus : un joueur au clavier ou avec un lecteur d'écran repartirait au début à chaque mise à jour, toutes les secondes. Le diff ne touche que les nœuds qui changent. La page de test le vérifie avec un vrai `MutationObserver` : un texte modifié = une seule mutation, et le focus reste en place quand une liste est réordonnée.)
 54. À quoi sert la clé d'un élément de liste, et pourquoi pas son index ? (Elle identifie la donnée : quand la liste change d'ordre, on retrouve le même élément réel et on le déplace au lieu d'en changer le contenu. L'index change avec l'ordre, donc il ne permet pas cette correspondance. La plus longue sous-suite croissante garde en place le plus grand groupe déjà bien rangé : `A B C D` → `D A B C` donne un seul déplacement.)
 55. Comment le framework empêche-t-il une injection de script ? (Le texte passe toujours par des nœuds texte, jamais par `innerHTML`, qui est refusé. Sont aussi refusés un `onclick` écrit en texte et une URL `javascript:`, même déguisée. La CSP de nginx bloque en plus tout script en ligne. Les tests vérifient qu'un pseudonyme `<img onerror=…>` s'affiche comme du texte, sans exécution.)
+56. Pourquoi regrouper les rendus dans une microtâche ? (Un clic peut déclencher plusieurs `setState`. Redessiner à chaque fois ferait plusieurs comparaisons d'arbres pour un seul affichage. La microtâche s'exécute juste après le code en cours, avant que le navigateur affiche quoi que ce soit : on ne dessine qu'une fois, sans retard visible. Le test JS-COMP-02 compte les rendus.)
+57. Comment être sûr qu'aucun minuteur ne tourne après la fermeture d'un écran ? (Le composant ne lance pas ses minuteurs lui-même : il passe par `this.every` ou `this.after`, qui les inscrivent dans une liste. Au démontage, le framework vide cette liste, même si `onUnmount` échoue. Le test remplace les minuteurs par des faux qui comptent ceux encore actifs : zéro après le démontage. Dans Chrome, un vrai `setInterval` s'arrête aussi.)
+58. Que se passe-t-il si deux chargements se croisent ? (Chaque requête porte un numéro. Seule la réponse de la dernière requête lancée est gardée : une réponse lente arrivée après une plus récente est ignorée, et l'écran ne revient jamais en arrière. C'est la même idée que le numéro de version de l'état de partie.)

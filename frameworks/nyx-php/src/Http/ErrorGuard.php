@@ -37,6 +37,11 @@ final class ErrorGuard
     {
         $this->reservedMemory = str_repeat(' ', 64 * 1024);
 
+        // Le filet écrit lui-même la réponse d'erreur en JSON : l'affichage natif de PHP la
+        // corromprait (texte « Fatal error: … » avant le JSON) quand le php.ini de l'hôte ne le
+        // coupe pas (serveur intégré, CLI, PHP installé par la CI). La journalisation reste active.
+        ini_set('display_errors', '0');
+
         set_error_handler($this->handleError(...));
         set_exception_handler($this->handleUncaught(...));
         register_shutdown_function($this->handleShutdown(...));

@@ -76,10 +76,10 @@
 | Angle A aperçu client revérifié serveur | jeu | S2-09 | ☐ |
 | Angle A délai par tour + action auto | jeu | S3-04 | ☐ |
 | Angle A rejeu pas à pas depuis la BDD | jeu | S3-07 | ☐ |
-| B5 SASS maison, tokens en maps → CSS custom props | frameworks/nyx-sass | S1-14 | ☐ |
-| B5 ≥ 5 mixins (dont breakpoints), ≥ 3 fonctions, utilitaires en boucles | idem | S1-14 | ☐ |
-| B5 Grille responsive + ≥ 12 composants BEM | idem | S2-10 | ☐ |
-| B5 Thèmes clair/sombre, reduced motion, 2 supports | idem | S1-14, S4-04 | ☐ |
+| B5 SASS maison, tokens en maps → CSS custom props | frameworks/nyx-sass ([nyx-sass.md § 11](../architecture/nyx-sass.md#11-écarts-entre-la-conception-et-le-code-s1-14-35), 26 contrôles de compilation) | S1-14 | ☑ |
+| B5 ≥ 5 mixins (dont breakpoints), ≥ 3 fonctions, utilitaires en boucles | idem (9 mixins, 7 fonctions, 94 classes utilitaires) | S1-14 | ☑ |
+| B5 Grille responsive + ≥ 12 composants BEM | idem | S1-14, S2-10 | ☐ (grille responsive livrée en S1-14 ; composants en S2-10) |
+| B5 Thèmes clair/sombre, reduced motion, 2 supports | idem (page de test SASS-NAV-01 à 06) | S1-14, S4-04 | ☐ (thèmes et mouvement réduit livrés en S1-14 ; 2 supports en S4-04) |
 | B5 Guide de style | page de doc | S4-05 | ☐ |
 | B6 Clavier, focus visible, ordre logique | jeu | S2-09 | ☐ |
 | B6 ARIA live sans rafale | nyx-js | S3-09 | ☐ |

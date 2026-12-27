@@ -531,6 +531,8 @@ sass --no-source-map --style=compressed --fatal-deprecation=1.80.0 \
 | surcharge `with ($themes: …)` | les propriétés `--nyx-color-*` émises prennent les nouvelles valeurs |
 | feuille complète | aucun avertissement, aucun `px`, aucun mot interdit |
 
+Ces cas, et vingt autres contrôles, sont livrés en S1-14 : voir le [§ 11](#11-écarts-entre-la-conception-et-le-code-s1-14-35).
+
 **Résumé des contrôles de la CI (S1-16).**
 
 | Contrôle | Commande |
@@ -539,6 +541,7 @@ sass --no-source-map --style=compressed --fatal-deprecation=1.80.0 \
 | Aucun `px` | les deux `grep` du § 5 |
 | Règle d'or | `grep -riE "pawn|board|card|player|game|dice|ludo" frameworks/` |
 | Contrastes | `node scripts/contraste-tokens.mjs` (code de sortie ≠ 0 en cas d'échec) |
+| Tests de compilation | `sh frameworks/nyx-sass/tests/run-tests.sh`, dans le conteneur `sass` |
 
 ## 10. Liens
 
@@ -547,3 +550,67 @@ sass --no-source-map --style=compressed --fatal-deprecation=1.80.0 \
 - ADR « architecture SASS » (ITCSS, tokens en propriétés personnalisées, pas de bibliothèque) : S0-16, `docs/adr/005`
 - [Architecture de nyx-js](nyx-js.md) : bascule du thème, annonces, focus
 - Documentation Sass consultée : modules (`@use`, `@forward`, `with`), dépréciation de `@import` et des fonctions globales (Dart Sass 1.80).
+
+## 11. Écarts entre la conception et le code (S1-14, #35)
+
+Code : [frameworks/nyx-sass/src/](../../frameworks/nyx-sass/src/). Tests : [frameworks/nyx-sass/tests/](../../frameworks/nyx-sass/tests/).
+
+| Conception | Code livré | Raison |
+|---|---|---|
+| Préfixe lu dans `tokens.$prefix` (exemples des § 6.1 et § 7.1) | `config.$prefix`, dans `settings/_config.scss` | Le préfixe et la taille de référence sont des réglages, pas des tokens : c'est le découpage de l'arborescence du § 2 |
+| Mixin `theme()` : couleurs seulement | Couleurs **et ombres** du thème (`$shadows`, une map par thème) | Une ombre noire légère disparaît sur fond sombre : le thème sombre a des ombres plus marquées. Valeurs absentes de la conception, **à valider** |
+| `[data-nyx-theme='dark']` seulement | Aussi `[data-nyx-theme='light']` | Une zone claire dans une page sombre (thème local) ; et le choix « clair » sur `<html>` l'emporte sans dépendre de l'ordre des règles |
+| `prefers-contrast` et `forced-colors` sur `:root` | Liste de sélecteurs reprenant ceux des thèmes (`:root`, `:root:not([data-nyx-theme="light"])`, `[data-nyx-theme]`) | Sur `:root` seul, le thème sombre du système (spécificité plus forte) écrasait la bordure renforcée : la page de test l'a montré (4 combinaisons en échec sans cette liste) |
+| `!important` seulement dans `utilities` | Aussi dans `generic/_motion.scss` (0.01ms) et dans le mixin `visually-hidden` | La préférence « moins d'animations » doit l'emporter sur tout composant ; un élément masqué ne doit jamais réapparaître à cause d'un style de composant. Exceptions documentées dans le code et contrôlées par les tests |
+| `nyx.color()` valide « un rôle de `$themes` » | Rôles du thème **clair** | Les deux thèmes ont les mêmes rôles ; si une application en surcharge un seul, le clair fait foi |
+| Couche `elements` : `button`, `input` compris | `body`, titres, liens, `code`, `:focus-visible`, `::selection` ; les champs héritent seulement de la police (reset) | L'habillage des boutons et des champs relève des composants (S2-10) : les styler ici obligerait à les défaire ensuite |
+| Grille responsive | `.nyx-o-grid` en `auto-fit` (colonnes d'au moins `--nyx-grid-min`, 16rem), plus `--cols-1` à `--cols-6` et `--{sm,md,lg,xl}-cols-N` générées par `@for` | Le critère B5 « grille responsive » est couvert dès S1-14 ; `$grid-columns: 6` est un choix, **à valider** |
+| Utilitaires : familles du § 7.3 | Identiques : `m`, `mt`, `mb`, `p`, `px`, `py`, `gap` × chaque pas de `$space`, couleurs de texte, alignement, affichage, `visually-hidden` (94 classes) | — |
+| Palette brute « privée » | `settings/_index.scss` ne la réexporte pas | Une feuille de l'application ne peut pas écrire `palette.tone(n600)` : seuls les rôles sont publics |
+| Script de contrastes : valeurs recopiées | Palette et thèmes clair et sombre **lus dans les sources SASS** ; thème nuit et sièges restent dans le script (S2-10) | Une couleur changée dans le SASS est revérifiée sans copie à tenir à jour |
+
+**Règles retenues** (déduites, à valider) : valeurs des ombres ; règle `[data-nyx-theme='light']` ; liste de sélecteurs pour le contraste élevé et les couleurs forcées ; `!important` du mouvement réduit ; palette non réexportée ; `color()` validé sur le thème clair ; familles d'utilitaires et colonnes 1 à 6 par point de rupture.
+
+**Tests livrés (S1-14).** Il n'existe pas de bibliothèque de test SASS autorisée : [run-tests.sh](../../frameworks/nyx-sass/tests/run-tests.sh) compile chaque cas de `tests/cases/` dans le conteneur `sass` et lit des directives en commentaire (`// attendu:`, `// absent:`, `// une-fois:`, `// erreur:`). Un cas qui compile ne doit produire **aucun avertissement**.
+
+```bash
+docker compose run --rm --entrypoint sh sass frameworks/nyx-sass/tests/run-tests.sh [filtre]
+```
+
+| Groupe | Ce qui est prouvé |
+|---|---|
+| `rem`, `rem-refuse-px`, `rem-refuse-texte` | `rem(24)` = `1.5rem` ; une unité ou un texte est une erreur de compilation |
+| `fonctions`, `espacement-inconnu`, `couleur-inconnue`, `taille-inconnue` | Les fonctions renvoient `var(--nyx-…)` ; une clé inconnue est refusée avec un message clair |
+| `breakpoint`, `breakpoint-inconnu`, `mixins-accessibilite`, `truncate`, `theme-local`, `theme-inconnu` | Mobile d'abord, borne haute à −0.02rem ; focus au clavier seulement ; masquage accessible ; mouvement réduit ; couleurs forcées ; zone tactile ; thème local |
+| `api-sans-css`, `chargement-unique` | L'API seule ne produit aucun CSS ; charger la feuille et l'API plusieurs fois ne duplique rien |
+| `feuille-themes`, `feuille-grille-utilitaires` | Ordre des thèmes, préférences d'accessibilité, une media query par point de rupture, classes générées par boucles |
+| `surcharge`, `surcharge-themes`, `surcharge-role-inconnu` | `with (…)` se propage au préfixe, aux espacements, aux points de rupture, aux colonnes et aux thèmes |
+| Feuille complète | Aucun avertissement, aucun `px` (CSS produit et sources), aucun mot du jeu, ≥ 3 fonctions et ≥ 5 mixins, `!important` hors des exceptions refusé |
+
+Résultat : **26 contrôles sur 26**. La feuille complète fait 17 594 octets (style étendu) ; celle du jeu, compressée, 15 308 octets.
+
+**Page de test** ([tests/browser/themes.html](../../frameworks/nyx-sass/tests/browser/themes.html)) : six vérifications (SASS-NAV-01 à 06) de la cascade réelle, que la compilation ne voit pas. La page déduit ce qu'elle attend de `matchMedia` ; ouverte sous 9 combinaisons de préférences émulées (sombre, choix clair ou sombre sur `<html>`, contraste élevé, couleurs forcées, mouvement réduit), elle donne **9 sur 9**. En couleurs forcées, le navigateur impose `color-scheme: light dark` : ce point n'est pas exigé dans ce mode.
+
+Contre-épreuve : 35 défauts introduits dans les sources, l'un après l'autre.
+
+| Défaut introduit | Détecté |
+|---|---|
+| Base de `rem()` fausse, unité ou texte acceptés, clé inconnue acceptée | oui |
+| Valeur brute au lieu de `var()`, mauvais groupe pour `z()`, préfixe écrit en dur | oui |
+| Borne haute sans −0.02rem, media query inversée, point de rupture inconnu accepté | oui |
+| `:focus` au lieu de `:focus-visible`, `motion-safe` inversé, `color-scheme` absent | oui |
+| Thème inconnu accepté, `line-clamp` absent, schéma système inversé, choix clair ignoré | oui |
+| `[data-nyx-theme='dark']` absent, contraste élevé sans effet, ombre gardée en couleurs forcées | oui |
+| Mouvement réduit ou utilitaire sans `!important`, propriété physique, famille ou couleur absente | oui |
+| Colonnes 1 à 5 seulement, grille sans `min()`, API non réexportée, mouvement non chargé | oui |
+| Préfixe non configurable, `space-4` faux | oui |
+| Nombre de colonnes écrit en dur dans les points de rupture | **non**, puis oui |
+| Toutes les colonnes dans la même media query | **non**, puis oui |
+| `--nyx-touch-target` non émis | **non**, puis oui |
+| Ombres émises sans `meta.inspect` | non : défaut **équivalent** (l'interpolation d'une liste sans chaîne donne le même texte) |
+
+Trois défauts n'étaient pas détectés : des assertions ont été ajoutées (surcharge de `$grid-columns`, une media query par point de rupture, propriétés `measure`, `touch-target`, `container-max`).
+
+Dans la page de test, deux défauts introduits dans la feuille compilée : retirer `:root:not(…)` de la liste de sélecteurs fait échouer 4 combinaisons. Retirer `:not([data-nyx-theme='light'])` de la règle sombre est équivalent dans l'ordre actuel : `[data-nyx-theme='light']`, de même spécificité et écrite après, l'emporte de toute façon. Le `:not()` est gardé comme garde-fou si l'ordre change.
+
+**Vérifié sur un clone neuf** : le service `sass` compile la feuille du jeu au démarrage ; nginx sert `/assets/css/app.css` en `text/css`, sans `px`, avec la pile des titres de la charte et les règles de thème ; les tests SASS passent par la commande documentée ; script de vérification sans échec ; journal : 0 erreur. Projet supprimé ensuite.

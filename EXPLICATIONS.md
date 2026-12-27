@@ -41,6 +41,7 @@
 | 27/12/2026 | 15 — Routeur de nyx-js (S1-11) | Choix des composants et du store validés ; ajout de §4.18 « Le routeur de nyx-js » ; §9 : questions 59 à 61 |
 | 27/12/2026 | 16 — Client HTTP de nyx-js (S1-12) | Choix du routeur validés ; ajout de §4.19 « Le client HTTP de nyx-js » ; §9 : questions 62 à 64 |
 | 27/12/2026 | 17 — type_checker de nyx-js (S1-13) | Choix du client HTTP validés ; format « v3 » tranché (support indisponible) ; ajout de §4.20 « Le type_checker de nyx-js » ; §5.15 mis à jour ; §9 : questions 65 à 67 |
+| 27/12/2026 | 18 — Framework SASS nyx-sass (S1-14) | Choix du type_checker validés ; ajout de §4.21 « Le framework SASS nyx-sass » ; §5.17 mis à jour ; §9 : questions 68 à 70 |
 
 ## Sommaire
 
@@ -1469,6 +1470,57 @@ Le chemin est complet (`owner.id`, `tags[2]`), et toutes les erreurs arrivent en
 
 **Tests.** 21 nouveaux tests (cas JS-TYPE-01 à 03), donc 156 tests JS au total, et 15 vérifications sur 15 dans Chrome. La contre-épreuve a introduit vingt défauts ; dix-neuf ont été détectés d'emblée, et le vingtième (`'1'` accepté pour `1`) a fait ajouter un test.
 
+### 4.21 Le framework SASS nyx-sass (S1-14)
+
+> Code : [frameworks/nyx-sass/src/](frameworks/nyx-sass/src/). Tests : [frameworks/nyx-sass/tests/](frameworks/nyx-sass/tests/). Document : [nyx-sass.md § 11](docs/architecture/nyx-sass.md#11-écarts-entre-la-conception-et-le-code-s1-14-35).
+
+**Le problème.** Sans système, chaque écran invente ses couleurs, ses marges et ses tailles : le site devient incohérent, et passer en thème sombre oblige à réécrire chaque règle. nyx-sass fixe toutes ces valeurs **une fois**, sous forme de *tokens*, et les rend disponibles partout.
+
+**Les couches (ITCSS).** Les fichiers vont du plus général au plus ciblé :
+- `settings/` : les valeurs (palette, thèmes, espacements…), aucun CSS produit ;
+- `tools/` : les fonctions et les mixins, aucun CSS produit ;
+- `generic/` : les propriétés `--nyx-*`, le reset, le mouvement réduit ;
+- `elements/` : les balises nues (`body`, titres, liens, focus) ;
+- `objects/` : la mise en page sans habillage (pile, grappe, conteneur, grille) ;
+- `utilities/` : les petites classes à usage unique (`.nyx-u-mt-4`).
+
+Une règle plus bas gagne parce qu'elle vient plus tard, pas parce que son sélecteur est plus lourd : moins de conflits.
+
+**Deux points d'entrée.** `src/nyx.scss` produit toute la feuille ; `src/_index.scss` ne donne que les outils (`nyx.space(4)`), sans une ligne de CSS. Une feuille du jeu peut donc charger les outils autant de fois qu'elle veut sans rien dupliquer, et un test le prouve.
+
+**Des tokens aux propriétés CSS.** Les valeurs sont des maps SASS ; une boucle `@each` les écrit en propriétés personnalisées :
+```scss
+$space: (0: 0, 1: 0.25rem, 2: 0.5rem, 4: 1rem, …) !default;
+// produit dans :root
+--nyx-space-4: 1rem;
+```
+Un composant n'écrit jamais `1rem` : il écrit `nyx.space(4)`, qui donne `var(--nyx-space-4)`. Une clé qui n'existe pas (`nyx.space(7)`) arrête la compilation avec la liste des valeurs possibles, au lieu d'un `var()` vide qui échouerait sans bruit dans le navigateur.
+
+**Les thèmes.** Changer de thème, c'est redéfinir les `--nyx-color-*`, sans toucher aux composants. L'ordre de priorité :
+1. le choix de l'utilisateur, posé sur `<html data-nyx-theme="dark">` (ou `light`) ;
+2. sinon le réglage du système (`prefers-color-scheme: dark`) ;
+3. sinon le thème clair.
+
+Le même attribut sur une zone de la page lui donne son propre thème (thème local) : c'est ce que fera le jeu pour la nuit, sans que le framework connaisse ce mot.
+
+**Les préférences d'accessibilité.**
+- *Moins d'animations* : toutes les durées passent à 0.01ms. Pas zéro, pour que les événements de fin de transition se déclenchent encore.
+- *Contraste élevé* : les bordures décoratives prennent la couleur des bordures fortes.
+- *Couleurs forcées* (contraste élevé de Windows) : les ombres disparaissent ; le focus utilise `outline`, que le système garde.
+
+Ces trois règles reprennent la liste des sélecteurs des thèmes : sans elle, le thème sombre du système l'emportait sur le contraste élevé. C'est la page de test du navigateur qui l'a montré.
+
+**Le rem partout.** `nyx.rem(24)` donne `1.5rem` ; `nyx.rem(24px)` est une erreur de compilation. Les tests vérifient qu'aucun `px` n'apparaît, ni dans le CSS produit, ni dans les sources.
+
+**Le jeu configure, le framework reste neutre.** La feuille du jeu charge nyx-sass une seule fois et lui passe la pile de polices des titres de la charte :
+```scss
+@use '../../../../frameworks/nyx-sass/src/nyx' with (
+  $font-family-heading: ('Iowan Old Style', 'Palatino Linotype', …, serif),
+);
+```
+
+**Comment c'est testé.** Il n'existe pas de bibliothèque de test SASS autorisée. Le script `run-tests.sh` compile donc de petits fichiers et lit leur sortie. Chaque cas annonce ce qu'il attend dans un commentaire (`// attendu:`, `// absent:`, `// erreur:`). Résultat : 26 contrôles réussis. Une page de navigateur vérifie la cascade réelle sous 9 combinaisons de préférences : 9 sur 9. Le script de contrastes lit maintenant la palette dans les sources SASS : 110 couples vérifiés, aucun échec. Contre-épreuve : 35 défauts introduits. Trois sont passés au travers au départ et ont fait ajouter des assertions ; un autre ne change rien au CSS produit (défaut « équivalent »).
+
 ---
 
 ## 5. Les techniques expliquées
@@ -1627,6 +1679,7 @@ Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation court
 - **Modules Sass** : `@use` et `@forward` uniquement. `@import` et les fonctions globales (`map-get`) sont dépréciés depuis Dart Sass 1.80 ; la compilation utilise `--fatal-deprecation=1.80.0` pour qu'ils deviennent des erreurs.
 - **`!default` et `with`** : les maps du framework sont des valeurs par défaut ; l'application les remplace au premier `@use 'nyx' with (...)`.
 - **Ta règle perso** : tout en `rem`, jamais de `px`. `nyx.rem(24)` → `1.5rem` ; `nyx.rem(24px)` → erreur de compilation.
+- **Réalisé en S1-14** : 7 fonctions, 9 mixins, thèmes, préférences d'accessibilité, grille, utilitaires ; voir §4.21.
 
 ### 5.18 Accessibilité (RGAA)
 - **Clavier** : tout doit être faisable sans souris. Le plateau est une grille où l'on se déplace avec les flèches, Entrée pour sélectionner.
@@ -1825,3 +1878,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 65. À quoi sert un type_checker dans un langage sans types ? (À arrêter une erreur à l'entrée, là où on comprend sa cause : « `<TaskItem>` prop `owner.id` : nombre attendu, reçu "1" (chaîne) », au lieu d'un affichage faux ou d'un plantage plus loin. Il vérifie les props de chaque composant, au montage et à chaque nouvelle valeur, et les options des constructeurs du framework.)
 66. Est-ce que ces vérifications ralentissent le jeu en production ? (Non : elles n'existent qu'en mode développement. En production, `checkProps` et `checkArgs` s'arrêtent dès leur première ligne. Le test JS-TYPE-02 utilise une règle qui compte ses appels, et vérifie qu'elle n'est jamais appelée.)
 67. Le sujet demande la « version 3 » du type_checker du cours : est-elle respectée ? (Le support de cours n'était pas disponible. L'API a été conçue d'après les besoins du framework (types de base, tableaux, formes, unions, règles personnalisées, chemins d'erreur complets), et la décision de la garder est datée dans decisions.md. C'est un écart assumé et tracé, pas un oubli.)
+68. Comment le thème sombre fonctionne-t-il sans dupliquer les styles ? (Les composants n'utilisent que des propriétés `--nyx-color-*`. Le mixin `theme()` redéfinit ces propriétés : sur `:root` pour le thème clair, sous `prefers-color-scheme: dark`, et sur `[data-nyx-theme]` pour le choix de l'utilisateur ou une zone. Aucun sélecteur de composant ne change, et la page de test le vérifie sous 9 combinaisons de préférences.)
+69. Comment prouvez-vous qu'il n'y a aucun `px` ? (La fonction `rem()` refuse toute valeur avec unité : la compilation s'arrête. Les tests de compilation cherchent `px` dans le CSS produit et dans les sources, et la feuille du jeu compilée a été vérifiée de la même façon sur un clone neuf.)
+70. Comment teste-t-on du SASS sans bibliothèque de test ? (On compile de petits fichiers dans le conteneur `sass` et on lit leur sortie : chaque cas dit en commentaire ce qui doit apparaître, ne pas apparaître, ou quelle erreur doit arrêter la compilation. Une page de navigateur complète ces tests pour la cascade réelle, et une contre-épreuve de 35 défauts a montré que les tests les détectent.)

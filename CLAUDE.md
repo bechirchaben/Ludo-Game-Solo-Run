@@ -100,6 +100,9 @@
 | Tests JS | `node --test "frameworks/nyx-js/tests/**/*.test.js"` (Node 22 ; un dossier seul n'est pas accepté) |
 | Page de test du DOM virtuel | servir le dépôt en HTTP, puis ouvrir `frameworks/nyx-js/tests/browser/vdom.html` |
 | Compiler SASS | `docker compose run --rm sass` (ou `… sass watch` en développement) |
+| Tests SASS (compilation, écrivent `frameworks/nyx-sass/dist/nyx.css`) | `docker compose run --rm --entrypoint sh sass frameworks/nyx-sass/tests/run-tests.sh [filtre]` |
+| Page de test des thèmes SASS | après les tests SASS, servir le dépôt en HTTP, puis ouvrir `frameworks/nyx-sass/tests/browser/themes.html` |
+| Contrastes des tokens | `node scripts/contraste-tokens.mjs` |
 | Vérifier l'environnement | `sh scripts/verifier-docker.sh` |
 
 ## 10. Skills d'assistant à mobiliser

@@ -31,4 +31,11 @@ Tags Git : `js-vX.Y.Z`.
   - page introuvable par défaut, sans changer l'adresse ; `document.title` au format « titre – application » ;
   - `focusHeading(conteneur)` : focus sur le premier `h1` (`tabindex="-1"`), sinon sur le conteneur, après chaque navigation (pas au premier affichage) ;
   - `matchPath` et `parseQuery` exportés.
+- **Client HTTP** (S1-12, #33) :
+  - `HttpClient({ baseUrl, timeout, maxAttempts, baseDelay, maxDelay, getToken, fetch, random })` ; méthodes `get`, `post`, `put`, `patch`, `delete`, `request` ; corps envoyé et lu en JSON, `204` donne `null` ;
+  - délai maximal **par essai** (8 s par défaut, lecture du corps comprise), erreur `TIMEOUT` ;
+  - nouveaux essais (3 au plus) sur coupure réseau, délai dépassé, `429` et `5xx`, jamais sur les autres `4xx` ; seulement `GET`, `HEAD`, `PUT`, `DELETE`, `OPTIONS`, ou une requête qui porte une `Idempotency-Key` (même clé à chaque essai) ; attente croissante avec une part aléatoire, ou `Retry-After` ;
+  - `HttpError` (`status`, `code`, `message`, `details`, `retryAfter`) construite depuis le format d'erreur unique ; codes du client : `NETWORK_ERROR`, `TIMEOUT`, `ABORTED`, `INVALID_RESPONSE`, `HTTP_<statut>` ;
+  - annulation par un `AbortSignal` (celui de `Component.request`) ; jeton ajouté par `getToken()` ; chemins de l'API (`/…`) seulement ; cache `ETag` (`If-None-Match`, `304`) ;
+  - `createIdempotencyKey()` : une clé neuve par intention.
 - Faux DOM de test et page de test navigateur (`tests/browser/vdom.html`).

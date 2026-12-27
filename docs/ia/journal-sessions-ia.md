@@ -395,3 +395,20 @@
 - **Analyse critique** :
   - La fausse fenêtre est écrite par l'IA, comme le routeur qu'elle vérifie. La page de test, avec la vraie History API, sert de garde-fou ; elle n'est pas encore lancée par la CI (S1-16).
   - L'absence de focus au premier affichage, les gardes synchrones et le format du titre sont des choix de l'IA, marqués « à valider ».
+
+**Session 16 — Client HTTP de nyx-js (S1-12)** :
+- **Prompt** : « Fusionne la PR #115 et passe au ticket S1-12. » La réponse a aussi validé les choix du routeur (S1-11).
+- **Résultat** :
+  - `HttpClient` : délai par essai, nouveaux essais limités aux erreurs passagères et aux requêtes idempotentes, `Idempotency-Key`, `HttpError` unique, jeton, `ETag` ;
+  - 32 tests (cas JS-HTTP-01 à 04) **écrits avant le code** ; 3 vérifications avec le vrai `fetch` dans la page de test.
+- **Vérification** :
+  - export absent avant le code, puis 135 tests réussis ;
+  - page de test : 13 sur 13 ; avec `fetch` appelé hors de `window`, 11 sur 13 alors que les tests Node restaient verts ;
+  - contre-épreuve : 20 défauts, 17 détectés d'emblée ;
+  - clone neuf, et comparaison avec une vraie réponse d'erreur de l'API.
+- **Corrections** :
+  - trois défauts non détectés ont montré des tests trop faibles, écrits par l'IA : l'annulation n'était testée que sur un `GET`, le rejet immédiat n'était pas vérifié, et un test restait bloqué sous les faux minuteurs. Le lanceur le classait « annulé », et le script de contre-épreuve de l'IA ne comptait que les échecs : il a été corrigé ;
+  - la vraie API omet `details` : un test a été ajouté pour cette forme.
+- **Analyse critique** :
+  - Le faux `fetch` ne voit pas les défauts liés au vrai navigateur (contexte d'appel de `fetch`) : seule la page de test les attrape, et elle n'est pas encore dans la CI (S1-16).
+  - La clé d'idempotence fournie par l'application (et non créée automatiquement), le délai par essai et le plafond de 30 s sont des choix de l'IA, marqués « à valider ».

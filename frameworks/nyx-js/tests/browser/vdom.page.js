@@ -3,7 +3,7 @@
  * Complète les tests Node (faux DOM) : focus réel, CSP réelle, analyseur HTML réel.
  * Les résultats sont écrits par textContent, sans passer par le code vérifié.
  */
-import { Component, Router, h, render } from '../../src/index.js';
+import { Component, HttpClient, Router, h, render } from '../../src/index.js';
 
 const stage = document.getElementById('stage');
 const results = [];
@@ -179,6 +179,41 @@ for (const [name, descriptor] of trapped) Object.defineProperty(Element.prototyp
   const returned = location.pathname === start && back?.textContent === 'Départ' && document.activeElement === back;
   results.push({ id: 'JS-ROUT-04', label: 'précédent : la vue de départ revient et reçoit le focus', ok: returned, detail: returned ? '' : `${location.pathname}, « ${back?.textContent} », focus sur ${document.activeElement?.localName}` });
   router.stop();
+}
+
+// Client HTTP (S1-12) avec le vrai fetch du navigateur, sous la CSP (connect-src 'self').
+{
+  const base = location.pathname.replace(/\/[^/]*$/, '');
+  const http = new HttpClient({ baseUrl: base, maxAttempts: 1 });
+  let detail = '';
+  try {
+    const data = await http.get('/reponse.json');
+    detail = JSON.stringify(data) === '{"items":[1,2,3]}' ? '' : `reçu ${JSON.stringify(data)}`;
+  } catch (error) {
+    detail = `${error.name} ${error.code ?? ''} ${error.message}`;
+  }
+  results.push({ id: 'JS-HTTP-01', label: 'vrai fetch : réponse JSON lue', ok: detail === '', detail });
+
+  let missing = null;
+  try {
+    await http.get('/absent.json');
+  } catch (error) {
+    missing = error;
+  }
+  const notFound = missing?.name === 'HttpError' && missing.status === 404 && missing.code === 'HTTP_404';
+  results.push({ id: 'JS-HTTP-01', label: 'vrai fetch : 404 transformé en HttpError', ok: notFound, detail: notFound ? '' : `${missing?.name} ${missing?.status} ${missing?.code}` });
+
+  const controller = new AbortController();
+  const pending = http.get('/reponse.json', { signal: controller.signal });
+  controller.abort();
+  let cancelled = null;
+  try {
+    await pending;
+  } catch (error) {
+    cancelled = error;
+  }
+  const abortedOk = cancelled?.code === 'ABORTED';
+  results.push({ id: 'JS-HTTP-02', label: 'vrai AbortController : requête annulée (ABORTED)', ok: abortedOk, detail: abortedOk ? '' : `${cancelled?.name} ${cancelled?.code}` });
 }
 
 // L'onerror d'une image injectée serait asynchrone : on attend un peu avant de conclure.

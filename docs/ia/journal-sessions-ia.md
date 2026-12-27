@@ -452,3 +452,22 @@
 - **Analyse critique** :
   - La règle du contraste élevé sur `:root` seul aurait été écrasée par le thème sombre du système : seule la page de navigateur, et non la compilation, pouvait le voir. Elle n'est pas encore lancée par la CI (S1-16).
   - Les valeurs des ombres, la règle `[data-nyx-theme='light']`, les familles d'utilitaires et les 6 colonnes sont des choix de l'IA, marqués « à valider ».
+
+**Session 19 — maquettes haute fidélité (S1-15)** :
+- **Prompt** : « oui, fusionne la PR #118 et passe au ticket S1-15 ».
+- **Résultat** :
+  - 18 maquettes PNG construites en HTML avec nyx-sass et les tokens du jeu, exportées par un script qui pilote Chrome ;
+  - tokens du jeu (`_tokens.scss`) et sprite d'icônes (Lucide et icônes maison) ;
+  - correction de nyx-sass : une zone `[data-nyx-theme]` redéclare texte et fond.
+- **Vérification** :
+  - audit dans la page : contrastes en clair et en sombre, débordements, erreurs, 0 échec sur 36 passages ;
+  - relecture visuelle de chaque capture par l'IA, qui a conduit à plusieurs corrections de mise en page ;
+  - contre-épreuve de l'audit (2 défauts détectés, 1 équivalent) ; tests SASS, page des préférences, contrastes des tokens, tests JS, clone neuf.
+- **Corrections** :
+  - les premières captures étaient en thème sombre (Chrome suivait le thème de Windows) : le script force le clair pour les images et audite aussi le sombre ;
+  - l'audit a trouvé l'or du jour illisible en thème sombre, et des débordements que le premier contrôle (`scrollWidth`) ne voyait pas en émulation mobile ;
+  - `--ludo-cell` déclaré sur `:root` ne suivait pas la nuit (propriété calculée là où elle est déclarée) ;
+  - un dossier temporaire créé par erreur dans le dépôt (chemin Windows mal converti) a été supprimé avant le commit.
+- **Analyse critique** :
+  - Le choix de maquettes HTML plutôt que Figma, la règle « thème sombre = valeurs de nuit » et les 18 captures sont des choix de l'IA, marqués « à valider ».
+  - La lisibilité des formes de sièges sur les cases n'est pas mesurée par l'audit ; elle repose sur la charte et reste à vérifier à l'audit S4-04.

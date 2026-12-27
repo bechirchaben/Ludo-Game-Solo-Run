@@ -14,3 +14,6 @@ Tags Git : `sass-vX.Y.Z`.
 - Feuille complète (`src/nyx.scss`) en couches ITCSS : propriétés `--nyx-*`, thème par `data-nyx-theme` puis `prefers-color-scheme`, contraste élevé, couleurs forcées, mouvement réduit, reset, éléments, objets (pile, grappe, conteneur, grille responsive) et 94 classes utilitaires générées par boucles.
 - API seule, sans CSS (`src/_index.scss`).
 - Tests de compilation (`tests/run-tests.sh`, 26 contrôles) et page de test des préférences dans le navigateur (`tests/browser/themes.html`).
+
+### Corrigé
+- Thème local (S1-15, #36) : une zone `[data-nyx-theme]` redéclare la couleur du texte et le fond. Avant, le texte gardait la couleur déjà calculée sur `body`. Contrôle SASS-NAV-07 ajouté à la page de test.

@@ -589,7 +589,7 @@ docker compose run --rm --entrypoint sh sass frameworks/nyx-sass/tests/run-tests
 
 Résultat : **26 contrôles sur 26**. La feuille complète fait 17 594 octets (style étendu) ; celle du jeu, compressée, 15 308 octets.
 
-**Page de test** ([tests/browser/themes.html](../../frameworks/nyx-sass/tests/browser/themes.html)) : six vérifications (SASS-NAV-01 à 06) de la cascade réelle, que la compilation ne voit pas. La page déduit ce qu'elle attend de `matchMedia` ; ouverte sous 9 combinaisons de préférences émulées (sombre, choix clair ou sombre sur `<html>`, contraste élevé, couleurs forcées, mouvement réduit), elle donne **9 sur 9**. En couleurs forcées, le navigateur impose `color-scheme: light dark` : ce point n'est pas exigé dans ce mode.
+**Page de test** ([tests/browser/themes.html](../../frameworks/nyx-sass/tests/browser/themes.html)) : sept vérifications (SASS-NAV-01 à 07) de la cascade réelle, que la compilation ne voit pas. La page déduit ce qu'elle attend de `matchMedia` ; ouverte sous 9 combinaisons de préférences émulées (sombre, choix clair ou sombre sur `<html>`, contraste élevé, couleurs forcées, mouvement réduit), elle donne **9 sur 9**. En couleurs forcées, le navigateur impose `color-scheme: light dark` : ce point n'est pas exigé dans ce mode.
 
 Contre-épreuve : 35 défauts introduits dans les sources, l'un après l'autre.
 
@@ -612,5 +612,7 @@ Contre-épreuve : 35 défauts introduits dans les sources, l'un après l'autre.
 Trois défauts n'étaient pas détectés : des assertions ont été ajoutées (surcharge de `$grid-columns`, une media query par point de rupture, propriétés `measure`, `touch-target`, `container-max`).
 
 Dans la page de test, deux défauts introduits dans la feuille compilée : retirer `:root:not(…)` de la liste de sélecteurs fait échouer 4 combinaisons. Retirer `:not([data-nyx-theme='light'])` de la règle sombre est équivalent dans l'ordre actuel : `[data-nyx-theme='light']`, de même spécificité et écrite après, l'emporte de toute façon. Le `:not()` est gardé comme garde-fou si l'ordre change.
+
+**Correction en S1-15 (#36)**. Les maquettes haute fidélité ont révélé qu'une zone `[data-nyx-theme]` redéfinissait les `--nyx-color-*` sans changer la couleur du texte : celle-ci est héritée de `body`, déjà calculée. La couche `elements` redéclare donc `color` et `background-color` sur `[data-nyx-theme]`. SASS-NAV-07 lit la couleur d'un texte simple dans les zones claire et sombre de la page : en échec avant la correction, réussi après. Un cas de compilation essayé pour ce défaut a été retiré, car il réussissait même sans la correction : le sélecteur `[data-nyx-theme]` existait déjà dans une liste de sélecteurs.
 
 **Vérifié sur un clone neuf** : le service `sass` compile la feuille du jeu au démarrage ; nginx sert `/assets/css/app.css` en `text/css`, sans `px`, avec la pile des titres de la charte et les règles de thème ; les tests SASS passent par la commande documentée ; script de vérification sans échec ; journal : 0 erreur. Projet supprimé ensuite.

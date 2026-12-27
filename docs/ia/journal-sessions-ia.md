@@ -490,3 +490,22 @@
 - **Analyse critique** :
   - Le niveau 9 de PHPStan, le navigateur piloté dans la CI (contraire à l'ADR 008 initial), l'avance du Sprint 2 et la CI obligatoire avant fusion sont des propositions de l'IA, marquées « à valider ».
   - Le script Python d'édition a d'abord écrit des fins de ligne Windows (CRLF) ; elles ont été remises en LF avant le commit.
+
+**Session 21 — Schéma SQL et jeu de démonstration (S2-01)** :
+- **Prompt** : « oui, fusionne la PR #120 et passe au ticket S2-01 ».
+- **Résultat** :
+  - 5 migrations PostgreSQL pour les 13 tables du modèle, contraintes nommées et index du modèle § 7 ;
+  - `DemoSeeder` déterministe (`Random\Randomizer` à germe fixe) : 60 comptes dont 4 de test, 1 200 parties terminées avec classement et événements de début et de fin ; docs/comptes-test.md ;
+  - classe de base des tests sur PostgreSQL (base remise à neuf et migrée avant chaque test, câblage réel de l'API) ; 10 cas INT-DATA.
+- **Vérification** :
+  - `migrate` puis `seed` chronométrés (2,7 s), requêtes de comptage, `EXPLAIN` de la requête du salon ;
+  - classements recalculés dans le test indépendamment du seeder ;
+  - contre-épreuves : 11 mutants (seeder et migrations), 10 détectés ; PHPStan niveau 9 ; contrôles statiques.
+- **Corrections** :
+  - la première migration a échoué : le dictionnaire déclarait `cards.target` en `varchar(10)` pour une valeur de 11 caractères ; corrigé dans la migration et le dictionnaire ;
+  - le mutant « départage inversé » a survécu : les données ne contenaient aucune égalité parfaite, donc le 3e critère du classement n'était jamais vérifié ; le seeder en crée maintenant, et le test l'exige ;
+  - un test vérifiait que mains et pioche totalisent 30 cartes, ce qui restait vrai avec des mains de 3 cartes ; la taille de chaque main est maintenant contrôlée ;
+  - PHPStan a signalé deux imprécisions de typage dans le seeder, corrigées en restructurant le calcul des résultats.
+- **Analyse critique** :
+  - Les six contraintes ajoutées, le germe fixe, les mots de passe publiés des comptes de test et l'historique limité au début et à la fin des parties sont des choix de l'IA, marqués « à valider ».
+  - Le mutant de l'index `lower(email)` est équivalent (la contrainte de minuscules rend les deux index identiques) : il est documenté, pas testé.

@@ -119,7 +119,7 @@ Un identifiant n'est **jamais réutilisé** : un cas supprimé garde son numéro
 
 | Élément | Règle |
 |---|---|
-| Base de données | Une base **dédiée** `ludo_test` dans le même conteneur PostgreSQL, recréée par les migrations au début de chaque exécution, et chaque test dans une **transaction annulée** à la fin (sauf les cas de concurrence) |
+| Base de données | Une base **dédiée** `ludo_test` dans le même conteneur PostgreSQL. **Mise à jour du 27/12/2026 (S2-01, à valider)** : avant **chaque** test, la classe [`DatabaseTestCase`](../../apps/ludo/api/tests/Support/DatabaseTestCase.php) recrée le schéma et applique toutes les migrations (environ 0,15 s), au lieu d'une transaction annulée à la fin du test. Le code testé valide donc ses transactions comme en production, et les actions différées après validation (`afterCommit`, webhooks) s'exécutent. Garde-fou : refus si `DB_TEST_NAME` désigne la base de l'application |
 | Intégration sans serveur web | Les tests `INT-` construisent un objet `Request` et appellent le noyau (`Kernel::handle()`) directement : toute la pile s'exécute (middlewares, contrôleur, base), sans Nginx ni réseau. Seuls les cas `CONC-` passent par HTTP, car il faut deux requêtes réellement simultanées |
 | Temps | `ClockInterface` : `FrozenClock` dans les tests (minuteur, expiration des jetons, salle inactive) |
 | Hasard | Générateur injecté : une suite de valeurs fixée par le test (dé, mélange, pièges nocturnes). Jamais de `random_int` réel dans un test |

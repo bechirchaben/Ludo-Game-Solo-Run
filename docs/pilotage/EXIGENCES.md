@@ -51,7 +51,7 @@
 | B1 ≥ 4 patrons documentés dans le code | idem | S1-02…08 | ☐ |
 | B1 CLI ≥ 3 commandes | bin/nyx, 5 commandes ([nyx-php.md § 10.8](../architecture/nyx-php.md#108-console-et-migrations-s1-08-29), cas PHP-CLI-01 à 04) | S1-08 | ☑ |
 | B2 PDO, préparées, query builder, Repository, hydratation | nyx-php/Database ([nyx-php.md § 10.7](../architecture/nyx-php.md#107-accès-aux-données-s1-07-28), cas PHP-DAL-01 à 04) | S1-07 | ☑ |
-| B2 Migrations + seed (≥ 50 joueurs, ≥ 1 000 parties) | apps/ludo/api | S2-01 | ☐ |
+| B2 Migrations + seed (≥ 50 joueurs, ≥ 1 000 parties) | [apps/ludo/api/migrations/](../../apps/ludo/api/migrations/) (13 tables), `Ludo\Seed\DemoSeeder` : 60 comptes, 1 200 parties en 2,7 s ; [comptes-test.md](../comptes-test.md) ; cas INT-DATA-01 à 10 | S2-01 | ☑ |
 | B2 Transactions, aucune action perdue / doublée | idem | S2-08 | ☐ |
 | B2 3 requêtes optimisées (EXPLAIN avant/après) | docs/qualite/optimisation-sql.md | S3-15 | ☐ |
 | B2 Vue SQL + agrégation avancée | migration | S3-06 | ☐ |

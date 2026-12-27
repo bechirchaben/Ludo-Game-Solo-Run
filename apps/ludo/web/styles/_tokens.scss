@@ -1,0 +1,85 @@
+@use 'sass:map';
+@use '../../../../frameworks/nyx-sass/src' as nyx;
+
+// Tokens du jeu (docs/maquettes/charte.md § 3.2 à 3.4), émis en propriétés --ludo-*.
+// Valeurs reprises de la charte et vérifiées par scripts/contraste-tokens.mjs (sièges, nuit).
+// Le framework ne connaît aucun de ces noms : la nuit redéfinit seulement ses --nyx-color-*.
+
+/// Sièges : remplissage et couleur de la lettre posée dessus, le jour et la nuit (§ 3.4).
+$seats: (
+  rouge: (day: #C24E00, day-on: #FFFFFF, night: #FF8A4C, night-on: #0B0D1C),
+  vert: (day: #009E73, day-on: #181B22, night: #3DDBA5, night-on: #0B0D1C),
+  jaune: (day: #F0E442, day-on: #181B22, night: #F2E25C, night-on: #0B0D1C),
+  bleu: (day: #0072B2, day-on: #FFFFFF, night: #5CB3FF, night-on: #0B0D1C),
+) !default;
+
+/// Contour encre des pions le jour : il rend le jaune visible sur une case blanche (§ 3.4).
+$seat-outline: #181B22 !default;
+$gold: (day: #8A5300, night: #F5C542) !default;
+$night-accent: #E879F9 !default;
+
+/// Rôles de nyx-sass redéfinis sur la zone de jeu pendant la nuit (§ 3.3). Les couleurs
+/// d'état restent celles du thème sombre de nyx-sass.
+$night: (
+  bg: #0B0D1C,
+  surface: #141833,
+  surface-raised: #1C2247,
+  surface-sunken: #0B0D1C,
+  text: #EEF0FF,
+  text-muted: #AEB4DA,
+  text-inverse: #0B0D1C,
+  border: #2C335E,
+  border-strong: #7A82B8,
+  primary: #3FD5F0,
+  primary-hover: #8BE9F8,
+  on-primary: #0B0D1C,
+  primary-soft: #0E3A4A,
+  focus: #F0A6FF,
+  disabled-bg: #1C2247,
+  disabled-text: #7A82B8,
+) !default;
+
+/// Sièges et or d'une variante (day ou night) ; la nuit et le thème sombre retirent le contour encre
+/// (valeur invalide : les règles retombent sur la couleur du siège), les néons contrastant seuls.
+@mixin -seats($variant) {
+  @each $seat, $values in $seats {
+    --ludo-seat-#{$seat}: #{map.get($values, $variant)};
+    --ludo-seat-#{$seat}-on: #{map.get($values, #{$variant}-on)};
+  }
+  @if $variant == day { --ludo-seat-outline: #{$seat-outline}; } @else { --ludo-seat-outline: initial; }
+  --ludo-gold: #{map.get($gold, $variant)};
+}
+
+:root {
+  @include -seats(day);
+  --ludo-night-accent: #{$night-accent};
+}
+
+// Thème sombre de nyx-sass (système ou choix) : valeurs de nuit, conçues pour les fonds sombres.
+// Mêmes sélecteurs et même ordre que nyx-sass (generic/_custom-properties.scss).
+@media (prefers-color-scheme: dark) {
+  :root:not([data-nyx-theme='light']) { @include -seats(night); }
+}
+[data-nyx-theme='light'] { @include -seats(day); }
+[data-nyx-theme='dark'] { @include -seats(night); }
+
+// Une propriété qui lit une autre propriété est calculée là où elle est déclarée, puis héritée
+// telle quelle : les cases sont donc redéclarées partout où les --nyx-color-* changent.
+:root, [data-nyx-theme], .ludo-game {
+  --ludo-cell: var(--nyx-color-surface);
+  --ludo-cell-safe: var(--nyx-color-surface-sunken);
+}
+
+// La zone de jeu redéclare texte et fond : ils changent avec la nuit.
+.ludo-game {
+  background-color: nyx.color(bg);
+  color: nyx.color(text);
+}
+
+.ludo-game[data-ludo-cycle='night'] {
+  @include nyx.theme(dark);
+  @each $role, $value in $night {
+    --nyx-color-#{$role}: #{$value};
+  }
+  @include -seats(night);
+}

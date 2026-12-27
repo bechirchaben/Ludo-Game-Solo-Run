@@ -1676,7 +1676,7 @@ usort($active, fn (int $a, int $b): int => [$scores[$b][0], $scores[$b][1], $tur
 
 10 ont été détectés. Le premier survivant était le départage : aucune partie n'avait deux joueurs à égalité parfaite, donc le 3ᵉ critère n'était jamais sollicité. Le seeder crée maintenant une égalité dans une partie sur dix, et le test l'exige. Le second survivant est un **mutant équivalent** : remplacer l'index `lower(email)` par un index sur `email` ne change rien, puisque la contrainte `email = lower(email)` impose déjà les minuscules. Aucun test ne peut distinguer deux codes qui se comportent de la même façon.
 
-**Mesures.** `migrate` puis `seed` en **2,7 s** : 60 comptes, 1 200 parties (224 privées, 128 terminées à la limite des 40 tours), 4 203 participations, 87 départs, 2 487 événements. La requête du salon utilise l'index `games_lobby_idx` (vérifié avec `EXPLAIN`).
+**Mesures.** `migrate` puis `seed` en **2,7 s** : 60 comptes, 1 200 parties (224 privées, 128 terminées à la limite des 40 tours), 4 203 participations, 87 départs, 2 487 événements. La requête du salon utilise l'index `games_lobby_idx` (vérifié avec `EXPLAIN`). La CI rejoue `migrate` puis `seed` dans la pile Docker à chaque PR : le critère « moins d'une minute » est vérifié en continu, pas une seule fois.
 
 ---
 

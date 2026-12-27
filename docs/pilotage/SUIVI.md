@@ -44,8 +44,9 @@
 - **Jeu de démonstration** [DemoSeeder.php](../../apps/ludo/api/src/Seed/DemoSeeder.php), branché sur `bin/nyx seed` : 60 comptes dont 4 de test, 1 200 parties terminées, classements des règles § 9.3, `game_started` et `game_finished` pour chaque partie. Comptes : [comptes-test.md](../comptes-test.md).
 - **Tests** : base de test remise à neuf et migrée avant chaque test ([DatabaseTestCase](../../apps/ludo/api/tests/Support/DatabaseTestCase.php)) ; cas INT-DATA-01 à 10.
 - **Contre-épreuves** : 11 mutants, 10 détectés. Le survivant du départage a fait ajouter des égalités au jeu de données ; le dernier mutant est équivalent.
-- **Vérifications** : `migrate` puis `seed` en 2,7 s ; requêtes de comptage ; `EXPLAIN` de la requête du salon ; 122 tests PHP sur PostgreSQL, 0 ignoré ; PHPStan niveau 9 ; contrôles statiques 6 sur 6.
-- **Documents mis à jour** : comptes-test.md (nouveau), dictionnaire.md, strategie-tests.md (§ 6), EXIGENCES (B2), decisions.md, CLAUDE.md (§ 9).
+- **CI** : nouvelle étape de la tâche Docker, `migrate` puis `seed` sur la base de l'application en moins de 60 s, volumes contrôlés.
+- **Vérifications** : `migrate` puis `seed` en 2,7 s ; requêtes de comptage ; `EXPLAIN` de la requête du salon ; 122 tests PHP sur PostgreSQL, 0 ignoré ; PHPStan niveau 9 ; contrôles statiques 6 sur 6 ; clone neuf avec la pile Docker (recette, 122 tests, `migrate` puis `seed` en 3 s).
+- **Documents mis à jour** : comptes-test.md (nouveau), dictionnaire.md, strategie-tests.md (§ 6), integration-continue.md, EXIGENCES (B2), decisions.md, CLAUDE.md (§ 9).
 
 ### Session 20 — 27/12/2026 — CI, version 0.1.0 et revue du Sprint 1 (S1-16)
 **Fait** :

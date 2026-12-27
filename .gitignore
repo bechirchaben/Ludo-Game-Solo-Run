@@ -11,6 +11,7 @@
 node_modules/
 apps/ludo/web/dist/
 apps/todo-demo/dist/
+frameworks/nyx-sass/dist/
 *.css.map
 # Feuille compilée par le service sass (S1-01)
 apps/ludo/web/assets/css/

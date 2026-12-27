@@ -1,0 +1,8 @@
+/* Sondes de la page de test : une transition à mesurer, des zones visibles. */
+.probe {
+  padding: var(--nyx-space-2);
+  color: var(--nyx-color-text);
+  background-color: var(--nyx-color-surface);
+  border: var(--nyx-border-width-thin) solid var(--nyx-color-border);
+  transition: opacity 0.3s;
+}

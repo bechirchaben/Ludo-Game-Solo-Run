@@ -1,0 +1,3 @@
+// erreur: Thème inconnu : sepia.
+@use '../../src' as nyx;
+.zone { @include nyx.theme(sepia); }

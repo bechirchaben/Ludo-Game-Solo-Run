@@ -1,0 +1,58 @@
+@use 'sass:map';
+@use 'sass:math';
+@use 'sass:meta';
+@use '../settings/config';
+@use '../settings/tokens';
+
+// Fonctions de nyx-sass (nyx-sass.md § 7.1). Elles renvoient var(--nyx-…), jamais la
+// valeur brute : le thème change sans recompiler. Une clé inconnue est une erreur de
+// compilation, plutôt qu'un var() vers une propriété qui n'existe pas.
+
+/// Pixels de maquette (nombre sans unité) → rem. `rem(24)` donne 1.5rem.
+/// Refuser une valeur avec unité est voulu : aucune valeur en pixels n'apparaît dans les sources.
+@function rem($px) {
+  @if meta.type-of($px) != 'number' {
+    @error 'rem() attend un nombre sans unité, reçu #{meta.inspect($px)}.';
+  }
+  @if not math.is-unitless($px) {
+    @error 'rem() attend un nombre sans unité (pixels de la maquette), reçu #{$px}.';
+  }
+  @return math.div($px, config.$base-font-size) * 1rem;
+}
+
+@function -token($group, $map, $key, $label) {
+  @if not map.has-key($map, $key) {
+    @error '#{$label} inconnu : #{$key}. Valeurs possibles : #{map.keys($map)}.';
+  }
+  @return var(--#{config.$prefix}-#{$group}-#{$key});
+}
+
+/// Espacement de l'échelle : `space(4)` → var(--nyx-space-4).
+@function space($step) {
+  @return -token(space, tokens.$space, $step, 'Espacement');
+}
+
+/// Rôle de couleur : `color(text)` → var(--nyx-color-text).
+@function color($role) {
+  @return -token(color, map.get(tokens.$themes, light), $role, 'Rôle de couleur');
+}
+
+/// Taille de police : `font-size(lg)` → var(--nyx-font-size-lg).
+@function font-size($name) {
+  @return -token(font-size, tokens.$font-size, $name, 'Taille de police');
+}
+
+/// Rayon : `radius(md)` → var(--nyx-radius-md).
+@function radius($name) {
+  @return -token(radius, tokens.$radius, $name, 'Rayon');
+}
+
+/// Plan d'empilement : `z(modal)` → var(--nyx-z-modal).
+@function z($layer) {
+  @return -token(z, tokens.$z, $layer, 'Plan');
+}
+
+/// Durée : `duration(base)` → var(--nyx-duration-base).
+@function duration($name) {
+  @return -token(duration, tokens.$duration, $name, 'Durée');
+}

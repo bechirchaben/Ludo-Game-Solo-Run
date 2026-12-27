@@ -1,0 +1,16 @@
+// prefers-reduced-motion (nyx-sass.md § 6.3) : animations et transitions ramenées à une
+// durée quasi nulle. 0.01ms plutôt que 0 : transitionend et animationend se déclenchent
+// encore, et le code qui les attend continue de fonctionner.
+// !important hors de la couche utilities : seule exception admise, la préférence de
+// l'utilisateur doit l'emporter sur tout composant.
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

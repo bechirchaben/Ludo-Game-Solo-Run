@@ -1,5 +1,10 @@
 // Point d'entrée des styles du jeu, compilé en assets/css/app.css par le service
 // « sass » de Docker Compose (docs/architecture/nyx-sass.md § 9).
 //
-// Vide pour l'instant (S1-01, #22) : nyx-sass (S1-14) et les styles du jeu (Sprint 2)
-// y seront branchés avec @use, jamais @import.
+// nyx-sass (S1-14) est chargé une seule fois, ici, avec la configuration du jeu : la pile
+// des titres vient de la charte (docs/maquettes/charte.md § 4), le framework restant
+// neutre. Les styles propres au jeu (préfixe ludo-) arriveront au Sprint 2, avec @use,
+// jamais @import.
+@use '../../../../frameworks/nyx-sass/src/nyx' with (
+  $font-family-heading: ('Iowan Old Style', 'Palatino Linotype', Palatino, 'URW Palladio L', P052, Georgia, serif),
+);

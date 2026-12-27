@@ -1,0 +1,6 @@
+// Après surcharge, un rôle absent du thème fourni est refusé.
+// erreur: Rôle de couleur inconnu : primary.
+@use '../../src' as nyx with (
+  $themes: (light: (text: #111111), dark: (text: #EEEEEE)),
+);
+.a { color: nyx.color(primary); }

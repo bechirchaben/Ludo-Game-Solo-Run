@@ -1,0 +1,9 @@
+// Réglages généraux de nyx-sass (nyx-sass.md § 2). Surchargeables une fois, au premier
+// chargement : @use '…/nyx-sass/src/nyx' with ($prefix: 'nyx').
+
+/// Préfixe des classes (.nyx-button) et des propriétés personnalisées (--nyx-space-4).
+$prefix: 'nyx' !default;
+
+/// Taille de référence de rem() : 16 pixels de maquette = 1rem. On ne change jamais
+/// font-size sur html (pas de 62.5 %) : les points de rupture garderaient sinon une autre base.
+$base-font-size: 16 !default;

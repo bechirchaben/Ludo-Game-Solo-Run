@@ -1,0 +1,140 @@
+@use 'palette';
+
+// Tokens sémantiques (nyx-sass.md § 4). Chaque map est émise en propriétés --nyx-*
+// par generic/_custom-properties.scss, et lue par les fonctions de tools/.
+// Toutes les longueurs sont en rem (§ 5).
+
+/// Rôles de couleur par thème (§ 4.1). Le script de contrastes lit ce bloc :
+/// garder un rôle par ligne, sous la forme « rôle: palette.tone(nom), ».
+$themes: (
+  light: (
+    bg: palette.tone(n50),
+    surface: palette.tone(n0),
+    surface-raised: palette.tone(n0),
+    surface-sunken: palette.tone(n100),
+    text: palette.tone(n900),
+    text-muted: palette.tone(n600),
+    text-inverse: palette.tone(n0),
+    border: palette.tone(n200),
+    border-strong: palette.tone(n500),
+    primary: palette.tone(p600),
+    primary-hover: palette.tone(p700),
+    on-primary: palette.tone(n0),
+    primary-soft: palette.tone(p50),
+    focus: palette.tone(p700),
+    success: palette.tone(s600),
+    success-soft: palette.tone(s100),
+    warning: palette.tone(w700),
+    warning-soft: palette.tone(w100),
+    danger: palette.tone(d600),
+    danger-soft: palette.tone(d100),
+    info: palette.tone(i600),
+    info-soft: palette.tone(i100),
+    disabled-bg: palette.tone(n100),
+    disabled-text: palette.tone(n500),
+  ),
+  dark: (
+    bg: palette.tone(n950),
+    surface: palette.tone(n900),
+    surface-raised: palette.tone(n800),
+    surface-sunken: palette.tone(n950),
+    text: palette.tone(n50),
+    text-muted: palette.tone(n300),
+    text-inverse: palette.tone(n950),
+    border: palette.tone(n700),
+    border-strong: palette.tone(n400),
+    primary: palette.tone(p400),
+    primary-hover: palette.tone(p300),
+    on-primary: palette.tone(n950),
+    primary-soft: palette.tone(p800),
+    focus: palette.tone(p300),
+    success: palette.tone(s400),
+    success-soft: palette.tone(s900),
+    warning: palette.tone(w400),
+    warning-soft: palette.tone(w900),
+    danger: palette.tone(d400),
+    danger-soft: palette.tone(d900),
+    info: palette.tone(i400),
+    info-soft: palette.tone(i900),
+    disabled-bg: palette.tone(n800),
+    disabled-text: palette.tone(n400),
+  ),
+) !default;
+
+/// Ombres par thème (§ 4.4) : couleur tirée de n950, plus marquée en sombre pour rester
+/// visible sur un fond déjà sombre. Retirées en mode contraste élevé (§ 6.3).
+$shadows: (
+  light: (
+    sm: 0 0.0625rem 0.125rem rgb(15 17 22 / 0.08),
+    md: 0 0.25rem 0.75rem rgb(15 17 22 / 0.12),
+    lg: 0 0.75rem 2rem rgb(15 17 22 / 0.18),
+  ),
+  dark: (
+    sm: 0 0.0625rem 0.125rem rgb(0 0 0 / 0.4),
+    md: 0 0.25rem 0.75rem rgb(0 0 0 / 0.5),
+    lg: 0 0.75rem 2rem rgb(0 0 0 / 0.6),
+  ),
+) !default;
+
+// Typographie (§ 4.2) : polices du système, aucune police téléchargée.
+$font-family-base: (system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif) !default;
+$font-family-heading: $font-family-base !default;
+$font-family-mono: (ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace) !default;
+$font-family: (
+  base: $font-family-base,
+  heading: $font-family-heading,
+  mono: $font-family-mono,
+);
+
+/// Échelle des tailles, rapport 1,25 (tierce majeure), base 1rem.
+$font-size: (
+  xs: 0.75rem,
+  sm: 0.875rem,
+  base: 1rem,
+  lg: 1.25rem,
+  xl: 1.5625rem,
+  2xl: 1.953rem,
+  3xl: 2.441rem,
+) !default;
+$font-weight: (regular: 400, medium: 500, bold: 700) !default;
+$line-height: (tight: 1.2, base: 1.5, loose: 1.7) !default;
+$measure: 42rem !default;
+
+/// Espacements (§ 4.3) : le nom vaut le nombre de pas de 0.25rem.
+$space: (
+  0: 0,
+  1: 0.25rem,
+  2: 0.5rem,
+  3: 0.75rem,
+  4: 1rem,
+  5: 1.25rem,
+  6: 1.5rem,
+  8: 2rem,
+  10: 2.5rem,
+  12: 3rem,
+  16: 4rem,
+) !default;
+
+// Formes, profondeur, mouvement (§ 4.4).
+$radius: (none: 0, sm: 0.25rem, md: 0.5rem, lg: 0.75rem, full: 999rem) !default;
+$border-width: (thin: 0.0625rem, thick: 0.125rem, focus: 0.1875rem) !default;
+$duration: (fast: 120ms, base: 200ms, slow: 320ms) !default;
+$easing: (
+  standard: cubic-bezier(0.2, 0, 0, 1),
+  enter: cubic-bezier(0, 0, 0, 1),
+  exit: cubic-bezier(0.3, 0, 1, 1),
+) !default;
+$z: (base: 0, raised: 100, dropdown: 200, sticky: 300, modal: 400, toast: 500) !default;
+
+// Dimensions (§ 4.5).
+$control-height: (sm: 2rem, md: 2.75rem, lg: 3rem) !default;
+$icon-size: (sm: 1rem, md: 1.25rem, lg: 1.5rem) !default;
+$touch-target: 2.75rem !default;
+$container-max: 72rem !default;
+
+/// Points de rupture : variables SASS seulement (une propriété personnalisée ne peut pas
+/// être lue dans une condition @media).
+$breakpoints: (sm: 36rem, md: 48rem, lg: 64rem, xl: 80rem) !default;
+
+/// Nombre de colonnes des classes de grille .nyx-o-grid--cols-N (générées par @for).
+$grid-columns: 6 !default;

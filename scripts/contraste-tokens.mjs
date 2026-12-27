@@ -1,42 +1,61 @@
 // Vérifie les contrastes WCAG 2.2 des tokens de couleur de nyx-sass et de la charte du jeu.
 // Usage : node scripts/contraste-tokens.mjs
-// Code de sortie 1 si au moins un couple est sous le seuil (utilisable en CI).
-// Les valeurs doivent rester identiques à docs/architecture/nyx-sass.md § 4.1 et à
-// docs/maquettes/charte.md (puis aux fichiers SASS quand ils seront écrits, S1-14 et S2-10).
+// Code de sortie 1 si au moins un couple est sous le seuil (utilisable en CI), 2 si les
+// sources SASS ne peuvent pas être lues.
+// La palette et les thèmes clair et sombre sont lus dans les sources de nyx-sass (S1-14) :
+// une couleur changée dans le SASS est revérifiée sans copie à tenir à jour. Le thème nuit
+// et les couleurs des sièges appartiennent au jeu : ils restent ici jusqu'à S2-10.
+
+import { readFileSync } from 'node:fs';
+
+const settings = new URL('../frameworks/nyx-sass/src/settings/', import.meta.url);
+
+function fail(message) {
+  console.error(`Lecture des sources SASS impossible : ${message}`);
+  process.exit(2);
+}
+
+// settings/_palette.scss : une couleur par ligne, « nom: #RRGGBB, ».
+function readPalette() {
+  const source = readFileSync(new URL('_palette.scss', settings), 'utf8');
+  const colors = {};
+  for (const [, name, hex] of source.matchAll(/^\s+([a-z]+\d+): (#[0-9A-Fa-f]{6}),$/gm)) colors[name] = hex.toUpperCase();
+  if (Object.keys(colors).length === 0) fail('aucune couleur trouvée dans _palette.scss');
+  return colors;
+}
+
+// settings/_tokens.scss, map $themes : « light: ( » ou « dark: ( », puis un rôle par ligne,
+// « rôle: palette.tone(nom), ». La lecture s'arrête à la fin de la map.
+function readThemes() {
+  const source = readFileSync(new URL('_tokens.scss', settings), 'utf8');
+  const block = source.slice(source.indexOf('$themes: ('));
+  const result = {};
+  let current = null;
+  for (const line of block.split(/\r?\n/).slice(1)) {
+    if (line.startsWith(')')) break; // « ) !default; » ferme la map
+    const theme = line.match(/^ {2}([a-z]+): \($/);
+    if (theme) { current = result[theme[1]] = {}; continue; }
+    const role = line.match(/^ {4}([a-z-]+): palette\.tone\(([a-z]+\d+)\),$/);
+    if (role && current) current[role[1]] = role[2];
+  }
+  for (const name of ['light', 'dark']) {
+    if (!result[name] || Object.keys(result[name]).length < 24) fail(`thème ${name} incomplet dans _tokens.scss`);
+  }
+  return result;
+}
+
+const sassThemes = readThemes();
 
 const palette = {
-  n0: '#FFFFFF', n50: '#F6F7F9', n100: '#ECEEF2', n200: '#D9DDE4', n300: '#BCC2CD',
-  n400: '#8D95A3', n500: '#687080', n600: '#4E5563', n700: '#3A404B', n800: '#262A33',
-  n900: '#181B22', n950: '#0F1116',
-  p50: '#E8F4F8', p300: '#6FB5CE', p400: '#3F9AB9', p600: '#176A88', p700: '#12556D', p800: '#0D3F51',
-  s100: '#DDF3E4', s400: '#5CC27F', s600: '#1E7B3C', s900: '#12301D',
-  w100: '#FFF1D6', w400: '#F0B44C', w700: '#8A5300', w900: '#3A2A0B',
-  d100: '#FBE3E1', d400: '#F07B70', d600: '#B42318', d900: '#3D1715',
-  i100: '#E1ECFB', i400: '#7AA9EE', i600: '#1F5FB8', i900: '#14284A',
+  ...readPalette(),
   // Thème « nuit » du jeu (charte § 3.3) : encre violette et néons.
   q0: '#0B0D1C', q1: '#141833', q2: '#1C2247', q3: '#2C335E', q4: '#7A82B8', q5: '#AEB4DA', q6: '#EEF0FF',
   c3: '#8BE9F8', c4: '#3FD5F0', c8: '#0E3A4A', m4: '#F0A6FF',
 };
 
 const themes = {
-  light: {
-    bg: 'n50', surface: 'n0', 'surface-raised': 'n0', 'surface-sunken': 'n100',
-    text: 'n900', 'text-muted': 'n600', 'text-inverse': 'n0',
-    border: 'n200', 'border-strong': 'n500',
-    primary: 'p600', 'primary-hover': 'p700', 'on-primary': 'n0', 'primary-soft': 'p50', focus: 'p700',
-    success: 's600', 'success-soft': 's100', warning: 'w700', 'warning-soft': 'w100',
-    danger: 'd600', 'danger-soft': 'd100', info: 'i600', 'info-soft': 'i100',
-    'disabled-bg': 'n100', 'disabled-text': 'n500',
-  },
-  dark: {
-    bg: 'n950', surface: 'n900', 'surface-raised': 'n800', 'surface-sunken': 'n950',
-    text: 'n50', 'text-muted': 'n300', 'text-inverse': 'n950',
-    border: 'n700', 'border-strong': 'n400',
-    primary: 'p400', 'primary-hover': 'p300', 'on-primary': 'n950', 'primary-soft': 'p800', focus: 'p300',
-    success: 's400', 'success-soft': 's900', warning: 'w400', 'warning-soft': 'w900',
-    danger: 'd400', 'danger-soft': 'd900', info: 'i400', 'info-soft': 'i900',
-    'disabled-bg': 'n800', 'disabled-text': 'n400',
-  },
+  light: sassThemes.light,
+  dark: sassThemes.dark,
   // Rôles redéfinis sur la zone de jeu pendant la nuit (.ludo-game[data-ludo-cycle='night']).
   'nuit (jeu)': {
     bg: 'q0', surface: 'q1', 'surface-raised': 'q2', 'surface-sunken': 'q0',
@@ -97,6 +116,7 @@ let lowest = { ratio: Infinity, label: '' };
 for (const [themeName, roles] of Object.entries(themes)) {
   console.log(`\n## Thème ${themeName}`);
   for (const [fg, bg, min] of pairs) {
+    if (!palette[roles[fg]] || !palette[roles[bg]]) fail(`couleur inconnue pour ${themeName} : ${fg} / ${bg}`);
     const ratio = contrastRatio(palette[roles[fg]], palette[roles[bg]]);
     const ok = ratio >= min;
     if (!ok) failures += 1;

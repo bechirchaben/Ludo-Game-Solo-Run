@@ -1,0 +1,3 @@
+// erreur: Espacement inconnu : 7.
+@use '../../src' as nyx;
+.a { margin: nyx.space(7); }

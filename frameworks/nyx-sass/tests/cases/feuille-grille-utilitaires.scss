@@ -1,0 +1,18 @@
+// Grille responsive et utilitaires générés par boucles (@for, @each).
+// attendu: grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--nyx-grid-min, 16rem)), 1fr));
+// attendu: .nyx-o-grid--cols-6 {
+// attendu: .nyx-o-grid--md-cols-3 {
+// Une media query par point de rupture : chaque famille de classes est dans la sienne.
+// une-fois: @media (min-width: 36rem) {
+// une-fois: @media (min-width: 48rem) {
+// une-fois: @media (min-width: 64rem) {
+// une-fois: @media (min-width: 80rem) {
+// attendu: .nyx-o-grid--xl-cols-6 {
+// attendu: .nyx-u-mt-4 {
+// attendu: margin-block-start: var(--nyx-space-4) !important;
+// attendu: .nyx-u-px-16 {
+// attendu: .nyx-u-gap-0 {
+// attendu: .nyx-u-text-danger {
+// attendu: .nyx-u-visually-hidden {
+// absent: .nyx-o-grid--cols-7 {
+@use '../../src/nyx';

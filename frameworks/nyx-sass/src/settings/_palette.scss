@@ -1,0 +1,50 @@
+@use 'sass:map';
+
+// Couleurs brutes (nyx-sass.md § 4.1, valeurs confirmées par la charte S0-17).
+// Privées : settings/_index.scss ne les réexporte pas ; les composants n'utilisent que
+// les rôles de settings/_tokens.scss. Le script scripts/contraste-tokens.mjs lit ce
+// fichier : garder une couleur par ligne, sous la forme « nom: #RRGGBB, ».
+$palette: (
+  n0: #FFFFFF,
+  n50: #F6F7F9,
+  n100: #ECEEF2,
+  n200: #D9DDE4,
+  n300: #BCC2CD,
+  n400: #8D95A3,
+  n500: #687080,
+  n600: #4E5563,
+  n700: #3A404B,
+  n800: #262A33,
+  n900: #181B22,
+  n950: #0F1116,
+  p50: #E8F4F8,
+  p300: #6FB5CE,
+  p400: #3F9AB9,
+  p600: #176A88,
+  p700: #12556D,
+  p800: #0D3F51,
+  s100: #DDF3E4,
+  s400: #5CC27F,
+  s600: #1E7B3C,
+  s900: #12301D,
+  w100: #FFF1D6,
+  w400: #F0B44C,
+  w700: #8A5300,
+  w900: #3A2A0B,
+  d100: #FBE3E1,
+  d400: #F07B70,
+  d600: #B42318,
+  d900: #3D1715,
+  i100: #E1ECFB,
+  i400: #7AA9EE,
+  i600: #1F5FB8,
+  i900: #14284A,
+);
+
+/// Couleur de la palette par son nom ; erreur de compilation si le nom est inconnu.
+@function tone($name) {
+  @if not map.has-key($palette, $name) {
+    @error 'Couleur de palette inconnue : #{$name}.';
+  }
+  @return map.get($palette, $name);
+}

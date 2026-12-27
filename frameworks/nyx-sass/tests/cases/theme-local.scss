@@ -1,0 +1,7 @@
+// Le mixin theme() s'applique aussi à une zone de la page (§ 6.2).
+// attendu: color-scheme: dark;
+// attendu: --nyx-color-bg: #0F1116;
+// attendu: --nyx-color-primary: #3F9AB9;
+// attendu: --nyx-shadow-md: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.5);
+@use '../../src' as nyx;
+.zone { @include nyx.theme(dark); }

@@ -1,0 +1,114 @@
+@use 'sass:map';
+@use 'sass:meta';
+@use '../settings/config';
+@use '../settings/tokens';
+@use 'functions';
+
+// Mixins de nyx-sass (nyx-sass.md § 7.2).
+
+/// Media query « à partir de » (mobile d'abord), avec borne haute facultative.
+/// La borne haute est diminuée de 0.02rem : aucune largeur ne tombe dans deux plages.
+@mixin breakpoint($from, $to: null) {
+  @if not map.has-key(tokens.$breakpoints, $from) {
+    @error 'Point de rupture inconnu : #{$from}. Valeurs possibles : #{map.keys(tokens.$breakpoints)}.';
+  }
+  $min: map.get(tokens.$breakpoints, $from);
+  @if $to {
+    @if not map.has-key(tokens.$breakpoints, $to) {
+      @error 'Point de rupture inconnu : #{$to}. Valeurs possibles : #{map.keys(tokens.$breakpoints)}.';
+    }
+    @media (min-width: $min) and (max-width: map.get(tokens.$breakpoints, $to) - 0.02rem) {
+      @content;
+    }
+  } @else {
+    @media (min-width: $min) {
+      @content;
+    }
+  }
+}
+
+/// Anneau de focus visible au clavier seulement (:focus-visible), épaisseur 0.1875rem.
+@mixin focus-ring($offset: 0.125rem) {
+  &:focus-visible {
+    outline: var(--#{config.$prefix}-border-width-focus) solid functions.color(focus);
+    outline-offset: $offset;
+  }
+}
+
+/// Masqué à l'écran, mais lu par les lecteurs d'écran (libellés, régions aria-live).
+@mixin visually-hidden {
+  position: absolute !important;
+  inline-size: 0.0625rem !important;
+  block-size: 0.0625rem !important;
+  margin: -0.0625rem !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/// Contenu appliqué seulement si l'utilisateur n'a pas demandé moins d'animations.
+@mixin motion-safe {
+  @media (prefers-reduced-motion: no-preference) {
+    @content;
+  }
+}
+
+/// Variante pour qui a demandé moins d'animations (un fondu au lieu d'un déplacement).
+@mixin motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    @content;
+  }
+}
+
+/// Émet les couleurs et les ombres d'un thème en propriétés personnalisées (§ 6).
+/// Utilisable sur :root ou sur une zone de la page (thème local).
+@mixin theme($name) {
+  @if not map.has-key(tokens.$themes, $name) {
+    @error 'Thème inconnu : #{$name}. Valeurs possibles : #{map.keys(tokens.$themes)}.';
+  }
+  color-scheme: $name;
+  @each $role, $value in map.get(tokens.$themes, $name) {
+    --#{config.$prefix}-color-#{$role}: #{$value};
+  }
+  @each $level, $value in map.get(tokens.$shadows, $name) {
+    --#{config.$prefix}-shadow-#{$level}: #{meta.inspect($value)};
+  }
+}
+
+/// Zone cliquable d'au moins --nyx-touch-target (2.75rem) sans grossir le visuel.
+@mixin touch-target {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    inline-size: max(100%, var(--#{config.$prefix}-touch-target));
+    block-size: max(100%, var(--#{config.$prefix}-touch-target));
+    transform: translate(-50%, -50%);
+  }
+}
+
+/// Coupe un texte trop long avec « … », sur une ou plusieurs lignes.
+@mixin truncate($lines: 1) {
+  overflow: hidden;
+  @if $lines == 1 {
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  } @else {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: $lines;
+    line-clamp: $lines;
+  }
+}
+
+/// Contenu appliqué en mode contraste élevé (Windows) : bordure de secours, par exemple.
+@mixin forced-colors {
+  @media (forced-colors: active) {
+    @content;
+  }
+}

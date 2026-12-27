@@ -1,0 +1,14 @@
+// Feuille complète de nyx-sass : produit tout le CSS, dans l'ordre ITCSS (nyx-sass.md § 2).
+// Réexporte aussi l'API (réglages, fonctions, mixins) : une feuille de l'application peut
+// faire @use '…/nyx-sass/src/nyx' with (…) puis appeler nyx.space(4).
+//
+// Le @forward vient en premier : la configuration passée par with (…) atteint ainsi les
+// réglages avant que les couches ci-dessous ne les chargent.
+@forward 'index';
+
+@use 'generic/custom-properties';
+@use 'generic/reset';
+@use 'generic/motion';
+@use 'elements';
+@use 'objects';
+@use 'utilities';

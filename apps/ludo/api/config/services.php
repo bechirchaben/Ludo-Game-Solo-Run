@@ -21,6 +21,7 @@ use Nyx\Container\Container;
 use Nyx\Container\ContainerInterface;
 use Nyx\Database\Connection;
 use Nyx\Database\HydratorInterface;
+use Nyx\Database\Migrator;
 use Nyx\Database\ReflectionHydrator;
 use Nyx\Event\EventDispatcher;
 use Nyx\Event\EventDispatcherInterface;
@@ -50,6 +51,13 @@ return static function (Container $container): void {
     $container->singleton(Connection::class, static fn (ContainerInterface $c): Connection => Connection::fromConfig($c->get(Config::class)));
     // Hydrateur partagé : il garde en mémoire les constructeurs déjà analysés.
     $container->singleton(HydratorInterface::class, ReflectionHydrator::class);
+
+    // Migrations : celles du framework (nyx_rate_limits…), puis celles du jeu, dans l'ordre des noms.
+    $container->singleton(Migrator::class, static fn (ContainerInterface $c): Migrator => new Migrator(
+        $c->get(Connection::class),
+        ['nyx' => dirname(__DIR__, 4) . '/frameworks/nyx-php/migrations', 'app' => dirname(__DIR__) . '/migrations'],
+        $c->get(ClockInterface::class),
+    ));
 
     // Paramètre scalaire ($debug) : l'autowiring ne peut pas le deviner, d'où la fabrique.
     $container->singleton(ExceptionHandlerInterface::class, static fn (ContainerInterface $c): JsonExceptionHandler => new JsonExceptionHandler(

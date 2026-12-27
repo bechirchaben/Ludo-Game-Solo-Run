@@ -1,0 +1,62 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Console de l'API : php bin/nyx <commande> [arguments] [--option[=valeur]]
+ *
+ * Dans Docker : docker compose exec php php bin/nyx migrate (dossier de travail apps/ludo/api).
+ * Sans commande : liste des commandes. Codes de sortie : 0 succès, 1 échec, 2 mauvaise
+ * utilisation. Le planificateur (docker/php/scheduler.sh) lance aussi ses commandes ici.
+ *
+ * Même démarrage que public/index.php (autochargeur, configuration, conteneur câblé par
+ * config/services.php), sans le noyau HTTP : les commandes sont déclarées dans
+ * config/commands.php.
+ */
+
+use Nyx\Config\Config;
+use Nyx\Config\DotEnvLoader;
+use Nyx\Console\ConsoleApplication;
+use Nyx\Container\Container;
+use Nyx\Support\LoggerInterface;
+use Nyx\Support\StreamLogger;
+use Nyx\Support\SystemClock;
+
+$root = dirname(__DIR__, 4);
+
+$autoload = $root . '/vendor/autoload.php';
+if (!is_file($autoload)) {
+    fwrite(STDERR, "vendor/autoload.php absent : lancer « composer install » à la racine du dépôt.\n");
+    exit(2);
+}
+require $autoload;
+
+// Un avertissement PHP arrête la commande au lieu de la laisser continuer sur un état douteux.
+set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
+    if ((error_reporting() & $severity) === 0) {
+        return false;
+    }
+    throw new ErrorException($message, 0, $severity, $file, $line);
+});
+
+// Les variables réelles du processus (env_file de Docker) priment sur le fichier .env.
+$envFile = $root . '/.env';
+
+// Une erreur pendant le démarrage (.env invalide, câblage) donne un message clair, sans trace.
+try {
+    $config = Config::fromEnvironment(getenv() + (is_file($envFile) ? (new DotEnvLoader())->load($envFile) : []));
+
+    $container = new Container();
+    $container->instance(Config::class, $config);
+    $container->instance(LoggerInterface::class, new StreamLogger(new SystemClock()));
+    (require dirname(__DIR__) . '/config/services.php')($container);
+
+    $console = new ConsoleApplication('bin/nyx');
+    (require dirname(__DIR__) . '/config/commands.php')($console, $container);
+} catch (Throwable $error) {
+    fwrite(STDERR, 'Erreur au démarrage de la console : ' . $error->getMessage() . "\n");
+    exit(1);
+}
+
+exit($console->run(array_values($argv)));

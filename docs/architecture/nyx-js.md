@@ -45,7 +45,7 @@ frameworks/nyx-js/
 │   ├── sync/                Poller (interrogation adaptative)                          S2-06
 │   ├── a11y/                Announcer (ARIA live), FocusManager, RovingGrid            S1-11, S3-09
 │   └── ui/                  Modal, Tabs, Toaster, Countdown, Disclosure (génériques)   S2-10
-├── tests/                   tests Node (node --test) des modules purs
+├── tests/                   tests Node (node --test) ; support/ : faux DOM ; browser/ : page de test (S1-09)
 └── docs/                    guide de démarrage et référence (S4-06)
 ```
 
@@ -465,3 +465,79 @@ Cette partie est la seule qui parle du jeu : elle décrit `apps/ludo/web`, et no
 - **« Relu avec l'ADR vDOM »** : l'ADR n'existe pas encore (S0-16). Cette relecture sera faite en écrivant l'ADR, et l'ADR renverra au § 5.
 - **Diagrammes** : les 3 blocs Mermaid sont validés par l'analyseur officiel (`mermaid.parse`).
 - **Règle d'or** : les exemples de **code** des § 4 à § 11 sont génériques (liste de tâches, compte à rebours, `/api/items`), et aucun nom d'API du framework ne parle du jeu. Le jeu n'est cité dans le texte que pour illustrer un besoin (plateau au clavier, état reçu chaque seconde). Son usage réel du framework est décrit au § 12.
+
+## 15. Écarts entre la conception et le code
+
+> Ajoutée en S1-09, sur le modèle de [nyx-php.md § 10](nyx-php.md#10-écarts-entre-la-conception-et-le-code) : chaque ticket du framework y note ce que le code a changé par rapport à ce document.
+
+### 15.1 DOM virtuel (S1-09, #30)
+
+| Conception (§ 4 et § 5) | Code livré | Raison |
+|---|---|---|
+| `h(type, props, ...enfants)` | Identique. Sans props, le deuxième argument peut déjà être un enfant : `h('p', 'Texte')`. Les nœuds portent une marque (symbole) | La marque distingue un enfant d'un objet de props : `h('input', { type: 'checkbox' })` ressemble sinon à un nœud |
+| `{ type: MaClasse, … }` : composant | **Pas encore** : `h()` n'accepte que des noms d'éléments. Les composants arrivent avec S1-10 | Un ticket, une brique |
+| `configure({ dev })` | `configure({ dev, warn })` : `warn` remplace la sortie des avertissements | Les tests capturent les avertissements sans toucher à `console` |
+| `innerHTML` et `outerHTML` refusées | + `onclick` (et toute prop `on` + minuscule), gestionnaire ou `ref` qui n'est pas une fonction, URL `javascript:` dans `href`, `src`, `action`, `formaction`, enfant qui n'est ni texte, ni nœud, ni tableau | Ce sont les autres portes d'entrée d'un script (risque R09). Une URL `java\tscript:` ou `JavaScript:` est reconnue : le navigateur ignore espaces et majuscules dans le schéma |
+| `style` : propriétés personnalisées | Identique, appliqué par `element.style.setProperty`. Toute autre clé est refusée | La CSP (`style-src 'self'`) bloque l'attribut `style` écrit en texte, pas l'objet `element.style` ([docker.md § 4](docker.md)) |
+| Opération `props` : `{ set, remove }` | `{ set, remove, style, ref }`. `value`, `checked`, `selected` et `disabled` sont **toujours** rappelés ; `patch` ne les écrit que s'ils diffèrent du DOM | L'utilisateur a pu modifier le champ depuis le dernier rendu : l'arbre virtuel fait foi |
+| `diff` ne touche pas au DOM | Identique. Il reporte seulement la référence au nœud réel (`el`) sur le nouvel arbre ; l'ancien n'est pas modifié | Les opérations désignent les nœuds par référence (§ 5.1) |
+| Clés en double : avertissement | + le second enfant de même clé est **créé** : un nœud réel n'est jamais partagé | Sans cela, un même élément serait déplacé deux fois |
+| — | `render(nœud, conteneur)` garde l'arbre rendu de chaque conteneur ; `render(null, conteneur)` le retire. `mount` et `patch` sont aussi exportés | Point d'entrée simple, en attendant le montage de l'application (S1-10) |
+| — | Éléments sous `<svg>` créés avec `createElementNS` | Les icônes de nyx-sass sont en SVG ; un `<svg>` créé par `createElement` ne s'affiche pas |
+| Tests : « le DOM n'est pas testé automatiquement » (ADR 008) | **Faux DOM de test** pour `node --test`, et **page de test** dans un vrai navigateur | Les critères du ticket portent sur le DOM réel (MutationObserver, recréation, `innerHTML`). ADR 008 mis à jour |
+
+**Règles de fonctionnement retenues** (déduites, à valider) :
+- **Production indulgente, développement strict** : une prop refusée lève une erreur en développement ; en production, elle est retirée sans bruit et le reste de la vue s'affiche.
+- **Champs contrôlés** : la valeur affichée d'un champ suit toujours l'arbre virtuel. Le composant doit donc remettre la saisie dans son état (S1-10).
+- **Enfants sans clé** comparés par position parmi les enfants affichés. Un élément conditionnel (`cond && h(...)`) décale les suivants : lui donner une clé pour garder leurs nœuds.
+- **`ref`** appelées à la fin de `patch`, une fois le DOM à jour : d'abord l'ancienne avec `null`, puis la nouvelle avec l'élément.
+- **Un nœud virtuel ne sert qu'à un endroit à la fois** : `diff` y range la référence de son nœud réel.
+- **Événements** : `onClick` → `click`, `onKeyDown` → `keydown` (nom en minuscules). `onDoubleClick` ne donne donc pas `dblclick` : utiliser `onDblclick`.
+
+**Commande des tests.** Node 22 refuse un dossier comme argument de `node --test`. La commande devient `node --test "frameworks/nyx-js/tests/**/*.test.js"` (CLAUDE.md § 9, ADR 008).
+
+**Cas de test livrés (S1-09).**
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| JS-VDOM-01 | `h()` : type, props, clé, enfants aplatis, texte ; types invalides refusés ; props dangereuses refusées en développement et retirées en production ; **clés en double et listes sans clé signalées** | `tests/vdom/h.test.js` |
+| JS-VDOM-02 | **Critère « listes avec key réordonnées sans recréation »** : exemples du § 5.4 (insertion, dernier en tête = 1 `move`, suppression), inversion, mélange, nœuds réels conservés, clé en double, plus longue sous-suite croissante | `tests/vdom/diff.test.js` |
+| JS-VDOM-03 | `diff` ne produit une opération que pour ce qui change : arbre identique = 0 opération, texte, attributs, gestionnaire, style, champs, `ref`, racine remplacée ; `diff` s'exécute sans `document` | `tests/vdom/diff.test.js` |
+| JS-VDOM-04 | **Critère « seuls les nœuds modifiés sont touchés »**, mutations consignées par le faux DOM : un texte = 1 mutation ; dernier en tête = mêmes éléments, 1 déplacement ; attributs ; un écouteur par type ; champs ; `ref` ; SVG ; un arbre par conteneur | `tests/vdom/patch.test.js` |
+| JS-VDOM-05 | **Critère « aucun innerHTML avec données »** : texte hostile = nœud texte, en création et en mise à jour ; valeur d'attribut hostile ; props dangereuses ignorées sans toucher `innerHTML` (le faux DOM lève une erreur s'il est écrit) ; style par `element.style`, jamais l'attribut | `tests/vdom/patch.test.js` |
+
+**Page de test** ([tests/browser/vdom.html](../../frameworks/nyx-js/tests/browser/vdom.html)) : 6 vérifications avec un vrai `MutationObserver` :
+- texte modifié = 1 mutation ;
+- dernier passé en tête : **mêmes éléments, focus conservé** ;
+- gestionnaire remplacé sans mutation ;
+- texte hostile (`<img onerror>`, `<script>`) affiché tel quel, sans exécution ;
+- style appliqué malgré la CSP ;
+- présence de la CSP elle-même.
+
+`innerHTML` et `outerHTML` sont piégés pendant les vérifications. Sans script en ligne, la page fonctionne sous la CSP de nginx.
+
+Résultat : **47 tests Node réussis**, et 6 sur 6 dans Chrome sans interface, servi avec l'en-tête CSP de nginx. Les tests ont été écrits avant le code ; ils échouaient d'abord parce que les modules manquaient.
+
+Contre-épreuve : dix défauts introduits l'un après l'autre, puis retirés. Tous sont détectés.
+
+| Défaut introduit | Échecs signalés |
+|---|---|
+| Sans plus longue sous-suite (tout déplacer) | 18 |
+| Clés ignorées (position seule) | 9 |
+| Texte inséré par `innerHTML` | 11 |
+| Attributs réécrits à chaque rendu | 6 |
+| Écouteur retiré et remis à chaque rendu | 1 |
+| Style par l'attribut `style` | 1 |
+| URL `JavaScript:` en majuscules acceptée | 1 |
+| Valeur d'un champ comparée à l'ancien arbre seulement | 2 |
+| `ref` non rappelée au retrait | 1 |
+| Clé en double : nœud réel partagé | 1 |
+
+La sonde CSP de la page a aussi sa contre-épreuve : servie avec `'unsafe-inline'`, la page affiche 5 sur 6 et désigne la CSP absente.
+
+**Vérifié sur un clone neuf** (`APP_DEBUG=0`) :
+- nginx sert les 7 modules de `frameworks/nyx-js/src/` en `application/javascript`, avec l'en-tête CSP, au contenu identique au dépôt ;
+- les fichiers de test ne sont pas servis (`.js` : 404 ; `.html` : repli vers la page de l'application) ;
+- 47 tests Node réussis ; script de vérification : aucun échec ; journal : 0 erreur.
+
+Projet supprimé ensuite.

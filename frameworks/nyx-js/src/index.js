@@ -1,0 +1,8 @@
+/**
+ * nyx-js : API publique.
+ * Les modules s'importent sans outil de build : import { h, render } from '…/nyx-js/src/index.js'.
+ */
+export { configure } from './config.js';
+export { h, isVNode } from './vdom/h.js';
+export { diff } from './vdom/diff.js';
+export { mount, patch, render } from './vdom/dom.js';

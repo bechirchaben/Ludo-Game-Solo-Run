@@ -339,3 +339,23 @@
 - **Analyse critique** :
   - Le refus d'une migration modifiée et l'absence de `down` sont des choix stricts de l'IA, marqués « à valider ».
   - La console n'a été essayée qu'en lançant ses commandes à la main : la CI (S1-15) devra lancer `bin/nyx test` à chaque PR.
+
+**Session 13 — DOM virtuel de nyx-js (S1-09)** :
+- **Prompt** : « Fusionne la PR #112 et passe au ticket S1-09. » La réponse a aussi validé les choix de la console et des migrations (S1-08).
+- **Résultat** :
+  - `h()`, `diff` pur (clés et plus longue sous-suite croissante), `patch`, `mount` et `render` ;
+  - props dangereuses refusées, style par `element.style` à cause de la CSP ;
+  - 47 tests Node (cas JS-VDOM-01 à 05) **écrits avant le code**, un faux DOM de test et une page de test navigateur.
+- **Vérification** :
+  - erreur de module absent avant le code, puis 47 tests réussis ;
+  - page de test : 6 sur 6 dans Chrome sans interface, servie avec l'en-tête CSP de nginx ;
+  - contre-épreuve : 10 défauts introduits, tous détectés ;
+  - clone neuf : modules servis par nginx.
+- **Corrections** :
+  - la commande `node --test <dossier>` de CLAUDE.md ne fonctionnait pas avec Node 22 : remplacée par un motif de fichiers ;
+  - la première contre-épreuve de la sonde CSP était fausse : `default-src *` bloque encore les styles en ligne. Refaite avec `'unsafe-inline'`, elle a bien détecté l'absence de CSP ;
+  - la règle d'or a relevé deux mots écrits par l'IA (`card` dans un test, « joueur » dans un commentaire).
+- **Analyse critique** :
+  - Le faux DOM est écrit par l'IA, comme le code qu'il vérifie : un défaut commun aux deux passerait inaperçu. La page de test, sur un vrai navigateur, sert de garde-fou.
+  - La page de test n'est pas encore lancée par la CI (S1-16) : il faut l'ouvrir à la main.
+  - Le retrait silencieux en production et les champs contrôlés sont des choix de l'IA, marqués « à valider ».

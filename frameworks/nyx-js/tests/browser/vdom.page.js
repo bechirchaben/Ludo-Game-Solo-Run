@@ -1,0 +1,119 @@
+/**
+ * Vérifications du DOM virtuel dans un vrai navigateur, avec un vrai MutationObserver.
+ * Complète les tests Node (faux DOM) : focus réel, CSP réelle, analyseur HTML réel.
+ * Les résultats sont écrits par textContent, sans passer par le code vérifié.
+ */
+import { h, render } from '../../src/index.js';
+
+const stage = document.getElementById('stage');
+const results = [];
+
+/** Mutations observées pendant `work`, lues de façon synchrone (takeRecords). */
+function observe(target, work) {
+  const observer = new MutationObserver(() => {});
+  observer.observe(target, { subtree: true, childList: true, attributes: true, characterData: true });
+  work();
+  const records = observer.takeRecords();
+  observer.disconnect();
+  return records;
+}
+
+function check(id, label, run) {
+  const container = document.createElement('div');
+  stage.appendChild(container);
+  try {
+    const problem = run(container);
+    results.push({ id, label, ok: problem === null, detail: problem ?? '' });
+  } catch (error) {
+    results.push({ id, label, ok: false, detail: `exception : ${error.message}` });
+  }
+}
+
+const list = (keys) => h('ul', null, keys.map((key) => h('li', { key }, h('button', { type: 'button' }, key))));
+
+// innerHTML et outerHTML sont piégés pendant toutes les vérifications : le framework ne doit jamais les écrire.
+const trapped = ['innerHTML', 'outerHTML'].map((name) => [name, Object.getOwnPropertyDescriptor(Element.prototype, name)]);
+for (const [name, descriptor] of trapped) {
+  Object.defineProperty(Element.prototype, name, {
+    configurable: true,
+    get: descriptor.get,
+    set() { throw new Error(`${name} écrit par le framework`); },
+  });
+}
+
+check('JS-VDOM-04', 'un texte modifié : une seule mutation, sur ce nœud texte', (container) => {
+  const view = (title) => h('section', null, h('h2', null, title), h('p', null, 'Fixe'));
+  render(view('Avant'), container);
+  const paragraph = container.querySelector('p');
+  const records = observe(container, () => render(view('Après'), container));
+  if (records.length !== 1 || records[0].type !== 'characterData') return `${records.length} mutation(s) : ${records.map((r) => r.type).join(', ')}`;
+  if (container.querySelector('p') !== paragraph) return 'le paragraphe inchangé a été recréé';
+  return null;
+});
+
+check('JS-VDOM-04', 'liste à clés : le dernier passe en tête sans recréation ni perte du focus', (container) => {
+  render(list(['A', 'B', 'C', 'D']), container);
+  const before = [...container.querySelectorAll('li')];
+  const focused = before[1].querySelector('button');
+  focused.focus();
+  const records = observe(container, () => render(list(['D', 'A', 'B', 'C']), container));
+  const after = [...container.querySelectorAll('li')];
+  if (after.map((li) => li.textContent).join('') !== 'DABC') return `ordre : ${after.map((li) => li.textContent).join('')}`;
+  if (!after.every((li) => before.includes(li))) return 'un élément a été recréé';
+  const touched = new Set(records.flatMap((r) => [...r.addedNodes, ...r.removedNodes]));
+  if (touched.size !== 1 || !touched.has(before[3])) return `nœuds touchés : ${touched.size}`;
+  if (document.activeElement !== focused) return 'le focus a été perdu';
+  return null;
+});
+
+check('JS-VDOM-04', 'gestionnaire remplacé : le courant est appelé, aucune mutation', (container) => {
+  const calls = [];
+  render(h('button', { type: 'button', onClick: () => calls.push(1) }, 'Go'), container);
+  const records = observe(container, () => render(h('button', { type: 'button', onClick: () => calls.push(2) }, 'Go'), container));
+  container.querySelector('button').click();
+  if (records.length !== 0) return `${records.length} mutation(s)`;
+  if (calls.join() !== '2') return `appels : ${calls.join()}`;
+  return null;
+});
+
+check('JS-VDOM-05', 'un texte hostile reste du texte : aucun élément créé, aucun script exécuté', (container) => {
+  window.nyxInjected = false;
+  const hostile = '<img src=x onerror="window.nyxInjected = true"><script>window.nyxInjected = true</script>';
+  render(h('p', null, hostile), container);
+  if (container.querySelector('img, script') !== null) return 'un élément a été interprété';
+  if (container.textContent !== hostile) return 'le texte affiché diffère';
+  return null;
+});
+
+check('JS-VDOM-05', 'style : propriétés personnalisées appliquées par element.style malgré la CSP', (container) => {
+  render(h('div', { style: { '--nyx-col': 3 } }), container);
+  const value = getComputedStyle(container.firstChild).getPropertyValue('--nyx-col').trim();
+  if (value !== '3') return `valeur calculée : « ${value} »`;
+  if (container.firstChild.hasAttribute('style') && container.firstChild.getAttribute('style') !== '--nyx-col: 3;') return 'attribut style inattendu';
+  return null;
+});
+
+check('CSP', 'la page est bien servie avec style-src \'self\' : un attribut style écrit en texte est bloqué', (container) => {
+  const probe = document.createElement('span');
+  container.appendChild(probe);
+  probe.setAttribute('style', 'display: none');
+  return getComputedStyle(probe).display === 'none' ? 'CSP absente : servir la page avec l\'en-tête de nginx' : null;
+});
+
+for (const [name, descriptor] of trapped) Object.defineProperty(Element.prototype, name, descriptor);
+
+// L'onerror d'une image injectée serait asynchrone : on attend un peu avant de conclure.
+setTimeout(() => {
+  if (window.nyxInjected) results.push({ id: 'JS-VDOM-05', label: 'aucun script injecté exécuté', ok: false, detail: 'script exécuté' });
+  const list = document.getElementById('results');
+  for (const result of results) {
+    const item = document.createElement('li');
+    item.textContent = `${result.ok ? 'RÉUSSI' : 'ÉCHEC'} · ${result.id} · ${result.label}${result.detail === '' ? '' : ` (${result.detail})`}`;
+    list.appendChild(item);
+  }
+  const passed = results.filter((result) => result.ok).length;
+  const summary = `${passed}/${results.length} vérifications réussies`;
+  document.getElementById('summary').textContent = summary;
+  document.title = `JS-VDOM : ${summary}`;
+  document.documentElement.dataset.result = passed === results.length ? 'ok' : 'echec';
+}, 300);

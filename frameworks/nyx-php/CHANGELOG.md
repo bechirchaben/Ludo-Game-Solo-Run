@@ -53,7 +53,16 @@ Tags Git : `php-vX.Y.Z`.
   - erreurs traduites : `QueryException` (SQLSTATE, message sans les lignes `DETAIL`), `UniqueViolationException`, `LockTimeoutException` ;
   - `QueryBuilder` immuable : select, where, whereIn, whereNull, join, leftJoin, orderBy, limit, offset, forUpdate, count, insert (une ou plusieurs lignes), insertGetId, update, delete. Valeurs toujours liées, noms et opérateurs en liste blanche, `UPDATE` et `DELETE` sans condition refusés ;
   - `Repository` abstrait (find, findBy, paginate), `ReflectionHydrator` (ligne ↔ objet typé par le constructeur) et `Page` au format de pagination du contrat.
+- **Console et migrations** (S1-08, #29) :
+  - `ConsoleApplication` : commandes enregistrables (`register()`), liste par ordre alphabétique, codes de sortie 0 (succès), 1 (échec) et 2 (mauvaise utilisation), erreurs d'une ligne sans trace ;
+  - `ConsoleInput` (`--nom=valeur`, `--drapeau`, `--`), `ConsoleOutput` (sorties standard et d'erreur, tables alignées), `CommandInterface` ;
+  - cinq commandes : `migrate`, `migrate:status`, `seed`, `routes:list`, `test` ;
+  - `Migrator` : dossiers du framework puis de l'application, ordre des noms (`0001_nom.sql`), une transaction par fichier, table `nyx_migrations` (nom, empreinte SHA-256, date), refus d'une migration modifiée après application ;
+  - `SeederInterface` : jeux de données chargés dans une seule transaction ;
+  - `Connection::executeScript()`, réservée aux scripts SQL versionnés.
 
 ### Modifié
+- `bin/run-tests.php` passe par la commande `test` : un seul lanceur, et code 1 si aucun test ne s'exécute (S1-08).
+- `Connection::fromConfig()` ne lit la configuration qu'à la connexion : sans variables `DB_*`, ce qui ne touche pas la base fonctionne (S1-08).
 - `HttpException::tooManyRequests()` ajoute `details.retryAfter`, comme le contrat (`RateLimited` dans openapi.yaml) (S1-05).
 - `RoutingHandler` accepte une fonction de résolution des middlewares de route (S1-05).

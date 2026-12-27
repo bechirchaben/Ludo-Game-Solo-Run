@@ -321,3 +321,21 @@
 - **Analyse critique** :
   - Le refus de `UPDATE` et `DELETE` sans condition, le constructeur immuable, le message réduit à sa première ligne et l'hydratation stricte sont des choix de l'IA, marqués « à valider ».
   - L'attente de verrou ne se teste que sur PostgreSQL, avec deux connexions. Un défaut qui retirerait le délai ferait **attendre le test indéfiniment** au lieu d'échouer : ce défaut n'a pas été introduit dans la contre-épreuve.
+
+**Session 12 — Console et migrations de nyx-php (S1-08)** :
+- **Prompt** : « Fusionne la PR #111 et passe au ticket S1-08. » La réponse a aussi validé les choix de la couche d'accès aux données (S1-07).
+- **Résultat** :
+  - **Framework** : console à commandes enregistrables (patron Command), cinq commandes, `Migrator` avec empreintes SHA-256, `SeederInterface`.
+  - **Application** : `bin/nyx` et `config/commands.php`.
+  - 10 tests, cas PHP-CLI-01 à 04, **écrits avant le code**.
+- **Vérification** :
+  - erreur fatale avant le code, puis 112 tests réussis contre une base PostgreSQL 16 jetable, et dans le conteneur ;
+  - `migrate` lancé deux fois sur un clone neuf ;
+  - contre-épreuve : 9 défauts introduits, tous détectés.
+- **Corrections** :
+  - deux attentes de test fausses, sur le nom court des classes dans l'affichage et sur le gestionnaire d'erreurs du lanceur ;
+  - deux défauts de la contre-épreuve mal construits : la fonction n'était plus appelée. Ils ont été refaits ;
+  - deux défauts réels, trouvés en **lançant** la console plutôt qu'en lisant les tests : configuration lue trop tôt, et liste complète des commandes dans le journal du planificateur.
+- **Analyse critique** :
+  - Le refus d'une migration modifiée et l'absence de `down` sont des choix stricts de l'IA, marqués « à valider ».
+  - La console n'a été essayée qu'en lançant ses commandes à la main : la CI (S1-15) devra lancer `bin/nyx test` à chaque PR.

@@ -709,7 +709,7 @@ classDiagram
 
 ## 5. Patrons de conception
 
-L'exigence est de 4 patrons au minimum. En voici 11, chacun **nommé et situé**. Dans le code, chaque classe concernée portera l'annotation `/** @pattern Nom */` (CLAUDE.md § 6).
+L'exigence est de 4 patrons au minimum. En voici 12 (Command ajouté en S1-08), chacun **nommé et situé**. Dans le code, chaque classe concernée portera l'annotation `/** @pattern Nom */` (CLAUDE.md § 6).
 
 | Patron | Où | Problème résolu | Alternative écartée |
 |---|---|---|---|
@@ -724,6 +724,7 @@ L'exigence est de 4 patrons au minimum. En voici 11, chacun **nommé et situé**
 | **Builder** | `QueryBuilder` | Construire une requête pas à pas, avec des paramètres **toujours** liés | Concaténation de chaînes SQL (interdite) |
 | **Adapter** | `CurlHttpClient`, `Connection` | Envelopper l'API procédurale de cURL et l'API de PDO derrière une interface simple et testable | Appeler `curl_*` et `PDO` partout |
 | **Dependency Injection** | `Container` (autowiring) | Les classes reçoivent leurs dépendances ; en test, on injecte des doublures (`FrozenClock`) | Instancier ses dépendances soi-même (couplage fort, D de SOLID non respecté) |
+| **Command** | `ConsoleApplication` + `CommandInterface` (S1-08) | Chaque commande est un objet (nom, description, exécution) : la console les liste et les lance sans les connaître ; l'application ajoute les siennes avec `register()` | Un `switch` sur `$argv[1]` dans un seul script |
 
 **SOLID, en une ligne chacun :**
 
@@ -798,7 +799,7 @@ $router->group('/api', [], function (Router $r) use ($config): void {
 | S1-05 | `Middleware`, `Event` | **Livré** : 25 tests, cas PHP-MW-01 à 04 (§ 10.5) ; `ApiKeyMiddleware`, `HmacSigner` et `CurlHttpClient` reportés à S2-12 (#49) |
 | S1-06 | `Validation` | **Livré** : 8 tests, cas PHP-VAL-01 à 04 (§ 10.6) |
 | S1-07 | `Database` | **Livré** : 13 tests, cas PHP-DAL-01 à 04 (§ 10.7) ; `Migrator` avec S1-08 |
-| S1-08 | `Console`, `TestCommand`, `Migrator` | `migrate` rejouable sans effet, code de sortie de `test` |
+| S1-08 | `Console`, `TestCommand`, `Migrator` | **Livré** : 10 tests, cas PHP-CLI-01 à 04 (§ 10.8) |
 
 ## 9. Vérification
 
@@ -1178,5 +1179,76 @@ Contre-épreuve : sept défauts introduits l'un après l'autre, puis retirés. T
 - 102 tests réussis dans le conteneur, PostgreSQL compris ;
 - `GET /api/health` : 200 ; base arrêtée : 503 `SERVICE_UNAVAILABLE`, avec un avertissement au journal ; base relancée : de nouveau 200, sans redémarrer PHP ;
 - script de vérification : aucun échec ; journal : 0 erreur.
+
+Projet supprimé ensuite.
+
+### 10.8 Console et migrations (S1-08, #29)
+
+| Conception (§ 4.6 et § 4.5) | Code livré | Raison |
+|---|---|---|
+| Commandes `migrate`, `seed`, `routes:list`, `test` | + `migrate:status` : cinq commandes (au moins 3 demandées) | Voir l'état sans rien appliquer. Une commande à part se découvre mieux qu'une option |
+| `ConsoleApplication::run(argv)` | `run(argv, ?ConsoleOutput)` ; `names()` ; codes de sortie **0, 1, 2** ; `list` réservé | La sortie injectée rend chaque commande testable |
+| `ConsoleOutput` : `writeln`, `error`, `table` | Identique, sur deux flux passés au constructeur (`standard()` pour le processus). Texte sans couleurs | Lisible tel quel dans le journal du planificateur |
+| `ConsoleInput` : `argument`, `option` | + `arguments()`, fabrique `fromTokens()`, `--` pour la fin des options | — |
+| `Migrator::migrate()`, `status()` | + `migrate(?Closure $onApplied)` ; **empreinte SHA-256** de chaque fichier ; fichiers désignés « étiquette/fichier » ; table de suivi configurable ; verrou de la table sur PostgreSQL | Chaque migration est annoncée dès qu'elle est validée, même si une suivante échoue. Le framework et le jeu peuvent avoir chacun leur `0001` |
+| `Migrator` exécute chaque fichier | `Connection::executeScript(sql)`, **sans paramètres** | Un fichier de migration contient plusieurs requêtes et des commentaires, ce qu'une requête préparée refuse. Seuls des fichiers versionnés y passent |
+| `SeederInterface::run(Connection)` | Identique ; `SeedCommand` charge tous les jeux dans **une seule transaction** | Un chargement à moitié fait laisserait une base incohérente |
+| `TestCommand` → `TestRunner` | `run-tests.php` passe aussi par `TestCommand` | Un seul lanceur, un seul format d'affichage |
+| — | Patron **Command** (`ConsoleApplication`, `CommandInterface`) ajouté au § 5 | Chaque commande est un objet ; la console l'exécute sans la connaître |
+
+**Règles de fonctionnement retenues** (déduites, à valider) :
+- **Migrations vers l'avant seulement** : pas de `down`. On corrige par une nouvelle migration.
+- **Migration modifiée après application** : `migrate` s'arrête **avant** d'appliquer quoi que ce soit et nomme le fichier. Les fins de ligne ne comptent pas : l'empreinte est calculée après passage de CRLF à LF.
+- **Nom de fichier** : `0001_nom.sql` (4 chiffres, minuscules). Un `.sql` mal nommé arrête tout, au lieu d'être ignoré en silence ; les autres fichiers (`.gitkeep`) sont ignorés.
+- **Fichier en échec** : sa transaction est annulée et le fichier nommé. Les migrations précédentes restent appliquées.
+- **Commande inconnue** : une seule ligne sur la sortie d'erreur, code 2. Le planificateur lance déjà `timers:tick`, `rooms:expire` et `purge`, livrées plus tard : la liste complète des commandes remplissait son journal.
+- **Exception dans une commande** : son message seul, code 1, sans trace.
+- **`test` sans aucun test exécuté** (dossier vide, filtre sans correspondance) : code 1.
+- **Avertissement PHP** : pendant `test`, et dans `bin/nyx` en général, il devient une exception. Une commande ne continue jamais sur un état douteux.
+
+**Application.**
+- [bin/nyx](../../apps/ludo/api/bin/nyx) : même démarrage que `index.php`, sans le noyau HTTP. Une erreur au démarrage (`.env` invalide) donne une ligne, code 1.
+- [config/commands.php](../../apps/ludo/api/config/commands.php) : les cinq commandes ; `test` couvre `Nyx\Tests` et `Ludo\Tests`.
+- [config/services.php](../../apps/ludo/api/config/services.php) : `Migrator` partagé, sur `frameworks/nyx-php/migrations` puis `apps/ludo/api/migrations`.
+- `migrate` crée désormais `nyx_rate_limits` (migration `nyx/0001`).
+- `seed` ne charge encore rien : le jeu de démonstration arrive avec S2-01.
+
+**Cas de test livrés (S1-08).**
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| PHP-CLI-01 | **Critère du ticket « au moins 3 commandes »** : les 5 commandes du framework, listées par ordre alphabétique. Une commande de l'application reçoit ses arguments et options. Codes 0, 1, 2 et code propre à la commande. Noms invalides, réservés et doublons refusés | `tests/Console/ConsoleApplicationTest.php` |
+| PHP-CLI-02 | **Critères « migrations idempotentes et ordonnées » et « lancer migrate deux fois sans erreur »**, sur SQLite et sur PostgreSQL : framework puis application, `0010` après `0002` ; second passage sans effet ; fichier en échec annulé en entier, précédents gardés ; migration modifiée refusée (CRLF ignoré) ; les quatre états ; sortie de `migrate` et `migrate:status`. Configuration fausse refusée | `tests/Console/MigratorTest.php` |
+| PHP-CLI-03 | **Critère « bin/nyx test affiche réussis/échoués »** : une ligne par test, détail des échecs, bilan. Code 1 en cas d'échec et 0 si tout réussit. Avertissement PHP compté comme un échec ; gestionnaire d'erreurs rendu ensuite ; filtre ; aucun test exécuté → code 1 | `tests/Console/TestCommandTest.php` |
+| PHP-CLI-04 | `routes:list` (table alignée, ordre de déclaration, noms courts des middlewares, débit) ; `seed` en une transaction (un échec n'en laisse rien) | `tests/Console/ConsoleApplicationTest.php` |
+
+Résultat :
+- hors conteneur : **112 tests (102 + 10), 107 réussis, 5 ignorés** (tests PostgreSQL) ;
+- dans le conteneur `php` : **112 réussis, 0 ignoré**, 1 260 assertions.
+
+Avant le code, les tests s'arrêtaient sur une erreur fatale (classes absentes). En essayant `bin/nyx` sans base configurée, deux défauts sont apparus, puis ont été corrigés :
+- `routes:list` échouait, car `Connection::fromConfig()` lisait les variables `DB_*` tout de suite ;
+- une erreur au démarrage sortait en trace PHP brute.
+
+Contre-épreuve : neuf défauts introduits l'un après l'autre, puis retirés. Tous sont détectés. Deux d'entre eux (« sans transaction ») ont été refaits : la première version n'appelait plus du tout la fonction, et ne testait donc pas le bon défaut.
+
+| Défaut introduit | Échecs signalés |
+|---|---|
+| Migration déjà appliquée rejouée | 1 |
+| Ordre des fichiers inversé | 2 |
+| Migration hors transaction | 2 |
+| Fins de ligne CRLF comptées dans l'empreinte | 2 |
+| Modification après application ignorée | 2 |
+| `test` qui rend toujours 0 | 1 |
+| Avertissement PHP non converti | 1 |
+| Exception d'une commande non rattrapée | 4 |
+| `seed` hors transaction | 1 |
+
+**Vérifié sur un clone neuf** (`APP_DEBUG=0`) :
+- `bin/nyx migrate` crée `nyx_migrations` et `nyx_rate_limits` ; le second `migrate` répond « Base à jour » (code 0) ;
+- `migrate:status` et `routes:list` fonctionnent ;
+- `bin/nyx test` : 112 réussis ;
+- le planificateur écrit une ligne par commande absente, au lieu de la liste complète (corrigé pendant cette vérification) ;
+- santé 200 ; script de vérification : aucun échec ; journal : 0 erreur.
 
 Projet supprimé ensuite.

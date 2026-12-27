@@ -289,3 +289,18 @@
   - Les règles CORS, le compteur séparé par route, le refus non compté, le format de la table et le report de trois classes à S2-12 sont des choix de l'IA, marqués « à valider ».
   - La liste des cas PHP-MW-01 à 04 a été déduite des critères du ticket.
   - Le verrou consultatif n'était pas dans la conception : il a été ajouté parce qu'un comptage sans verrou laisse passer des requêtes simultanées, puis vérifié par un essai de concurrence.
+
+**Session 10 — Validation de nyx-php (S1-06)** :
+- **Prompt** : « Fusionne la PR #109 et passe au ticket S1-06. » La réponse a aussi validé les choix des middlewares (S1-05).
+- **Résultat** :
+  - **Framework** : `Validator`, 9 règles du contrat (patron Strategy), `RuleFactory` (texte → règle, règles personnalisées), `ValidationException` (422 avec `fields` et messages en français).
+  - **Application** : fabrique de règles partagée.
+  - 8 tests, cas PHP-VAL-01 à 04, **écrits avant le code**.
+- **Vérification** :
+  - 8 échecs avant le code, puis 89 tests (88 réussis et 1 ignoré hors conteneur ; 89 réussis dans le conteneur) ;
+  - contre-épreuve : 4 défauts introduits ; 3 détectés tout de suite ;
+  - pile complète sur un clone neuf, avec une route d'essai jamais versionnée ; projet supprimé ensuite.
+- **Corrections** : la contre-épreuve a montré un **test trop faible**, écrit par l'IA. Compter les longueurs en octets au lieu des caractères n'était pas détecté, car `éèà` dépasse 3 dans les deux cas. Le test refuse maintenant `éé`, et le défaut est détecté. C'est exactement ce que la contre-épreuve sert à trouver.
+- **Analyse critique** :
+  - La première erreur seulement par champ, `details.messages` en plus du contrat, la liste blanche du résultat et l'absence de normalisation sont des choix de l'IA, marqués « à valider ».
+  - Le mot de passe a aussi une limite de **72 octets** (registre RGPD § 5) que `max_length` (en caractères) ne couvre pas : l'application l'ajoutera avec une règle personnalisée en #39.

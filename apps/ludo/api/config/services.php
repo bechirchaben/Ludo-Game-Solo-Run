@@ -35,6 +35,7 @@ use Nyx\Routing\RoutingHandler;
 use Nyx\Support\ClockInterface;
 use Nyx\Support\LoggerInterface;
 use Nyx\Support\SystemClock;
+use Nyx\Validation\RuleFactory;
 
 return static function (Container $container): void {
     $container->singleton(ClockInterface::class, SystemClock::class);
@@ -51,6 +52,9 @@ return static function (Container $container): void {
     $container->singleton(CorsMiddleware::class, static fn (ContainerInterface $c): CorsMiddleware => new CorsMiddleware(
         [$c->get(Config::class)->string('APP_URL')],
     ));
+
+    // Règles de validation partagées : celles que l'application enregistre (register()) servent partout.
+    $container->singleton(RuleFactory::class);
 
     // Écouteurs créés par le conteneur au moment de l'envoi (webhooks : S2, #49).
     $container->singleton(EventDispatcherInterface::class, static fn (ContainerInterface $c): EventDispatcher => new EventDispatcher(

@@ -138,6 +138,15 @@ jobs:
           set -euo pipefail
           docker compose exec -T php php bin/nyx test | tee tests.log
           grep -q ', 0 ignoré(s)' tests.log || { echo "::error::des tests ont été ignorés dans la pile Docker"; exit 1; }
+      - name: Schéma et jeu de démonstration en moins d'une minute (S2-01)
+        run: |
+          set -euo pipefail
+          timeout 60 docker compose exec -T php sh -c 'php bin/nyx migrate && php bin/nyx seed'
+          ok=$(docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA' <<'SQL'
+          SELECT (SELECT COUNT(*) FROM users) >= 50 AND (SELECT COUNT(*) FROM games WHERE status = 'finished') >= 1000;
+          SQL
+          )
+          [ "$ok" = t ] || { echo "::error::jeu de démonstration incomplet (≥ 50 joueurs, ≥ 1 000 parties terminées)"; exit 1; }
       - name: Aucune erreur PHP dans les journaux
         run: |
           if docker compose logs php scheduler | grep -iE 'PHP (Fatal|Warning|Parse|Deprecated)'; then exit 1; fi

@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 27/12/2026 (session 12, Sprint 1) |
+| **Date de mise à jour** | 27/12/2026 (session 13, Sprint 1) |
 | **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
 | **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
@@ -14,26 +14,37 @@
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-08** (#29) : valider les règles de la console et des migrations, listées dans [decisions.md](decisions.md) et [nyx-php.md § 10.8](../architecture/nyx-php.md#108-console-et-migrations-s1-08-29) :
-   - migrations vers l'avant seulement ;
-   - refus d'une migration modifiée après application ;
-   - commande inconnue en une ligne ;
-   - `test` sans aucun test exécuté = code 1.
+1. **S1-09** (#30) : valider les règles du DOM virtuel, listées dans [decisions.md](decisions.md) et [nyx-js.md § 15.1](../architecture/nyx-js.md#151-dom-virtuel-s1-09-30) :
+   - erreur en développement, retrait silencieux en production pour une prop dangereuse ;
+   - champs contrôlés ;
+   - second enfant de même clé créé ;
+   - `h()` sans props qui accepte un enfant en deuxième argument.
 
-   Puis fusionner la PR `feat/29-console`. Tests : `docker compose exec php php bin/nyx test PHP-CLI`.
+   Puis fusionner la PR `feat/30-dom-virtuel`. Tests : `node --test "frameworks/nyx-js/tests/**/*.test.js"`.
 2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-09** (#30) : DOM virtuel de nyx-js (`h()`, rendu, comparaison, échappement par `textContent`, styles par `element.style` à cause de la CSP).
+3. **S1-10** (#31) : composants de nyx-js (props, état local, cycle de vie, nettoyage automatique, rendu groupé par microtâche) et store global, au-dessus du DOM virtuel de S1-09 ; les champs contrôlés remettent la saisie dans l'état.
 4. **Points laissés par S1-01 et S1-05** :
    - commandes `timers:tick`, `rooms:expire` et `purge` à livrer : le planificateur les signale absentes, en une ligne chacune ;
    - règle personnalisée « 72 octets au plus » pour le mot de passe (registre RGPD § 5), avec les comptes (#39) ;
    - adapter `SlidingWindowRateLimiter` à `Connection` (il attend encore un objet PDO) au moment de le câbler ;
    - câbler `RateLimitMiddleware` (120 par minute, `RATE_LIMIT_PER_MINUTE`) et `SlidingWindowRateLimiter` après S1-07 et S1-08 ; le vérificateur de jetons avec les comptes (#39) ;
-   - styles du DOM virtuel par `element.style`, à cause de la CSP (S1-09) ;
+   - page de test du DOM virtuel à lancer par la CI (S1-16) ;
    - secret HMAC côté n8n sans `$env` (S2-12) ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04).
 5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
 
 ## Sessions
+
+### Session 13 — 27/12/2026 — DOM virtuel de nyx-js (S1-09)
+**Fait** :
+- **Ouverture.** PR #112 fusionnée (#29 terminé), choix de la console et des migrations validés ; #30 passé en cours.
+- **Code** dans [frameworks/nyx-js/src/](../../frameworks/nyx-js/src/) : `config.js`, `vdom/h.js`, `vdom/props.js`, `vdom/diff.js` (pur), `vdom/lis.js`, `vdom/dom.js` (`patch`, `mount`, `render`), `index.js`.
+- **Tests** : écrits avant le code, puis **47 tests Node** (cas JS-VDOM-01 à 05), sur un faux DOM qui consigne les mutations. Une **page de test** ([vdom.html](../../frameworks/nyx-js/tests/browser/vdom.html)) passe 6 vérifications sur 6 dans Chrome, sous la CSP de nginx. Contre-épreuve : 10 défauts introduits, tous détectés.
+- **Corrigé en chemin** :
+  - la commande des tests JS (`node --test` refuse un dossier avec Node 22) : CLAUDE.md et ADR 008 ;
+  - la règle d'or a relevé « card » dans un test, et « joueur » dans un commentaire du framework : remplacés.
+- **Vérification sur un clone neuf** : nginx sert les 7 modules en `application/javascript` avec la CSP ; les tests ne sont pas servis ; script de vérification sans échec.
+- **Documents mis à jour** : nyx-js.md (nouveau § 15, § 15.1), CHANGELOG et README de nyx-js, ADR 008 (mise à jour), EXIGENCES (B3 « DOM virtuel » ☑), decisions.md.
 
 ### Session 12 — 27/12/2026 — Console et migrations de nyx-php (S1-08)
 **Fait** :

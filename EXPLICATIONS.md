@@ -36,6 +36,7 @@
 | 25/12/2026 | 10 — Validation de nyx-php (S1-06) | Choix des middlewares validés ; ajout de §4.13 « Le composant de validation de nyx-php » ; §9 : questions 44 à 46 |
 | 27/12/2026 | 11 — Accès aux données de nyx-php (S1-07) | Choix du validateur validés ; ajout de §4.14 « La couche d'accès aux données de nyx-php » ; §9 : questions 47 à 49 |
 | 27/12/2026 | 12 — Console et migrations de nyx-php (S1-08) | Choix de l'accès aux données validés ; ajout de §4.15 « La console et les migrations de nyx-php » ; §9 : questions 50 à 52 |
+| 27/12/2026 | 13 — DOM virtuel de nyx-js (S1-09) | Choix de la console validés ; ajout de §4.16 « Le DOM virtuel de nyx-js » ; §9 : questions 53 à 55 |
 
 ## Sommaire
 
@@ -1266,6 +1267,51 @@ Pendant la suite, un avertissement PHP (clé de tableau absente…) devient une 
 
 **Tests.** 10 tests, cas PHP-CLI-01 à 04 ; au total **112 tests**. Les migrations sont testées sur SQLite et sur PostgreSQL, avec une table de suivi propre au test, pour ne jamais toucher une vraie `nyx_migrations`. La contre-épreuve a introduit neuf défauts, et tous ont été détectés.
 
+### 4.16 Le DOM virtuel de nyx-js (S1-09)
+
+> Code : [frameworks/nyx-js/src/vdom/](frameworks/nyx-js/src/vdom/). Tests : [frameworks/nyx-js/tests/](frameworks/nyx-js/tests/). Document : [nyx-js.md § 15.1](docs/architecture/nyx-js.md#151-dom-virtuel-s1-09-30), [ADR 001](docs/adr/001-diff-dom-virtuel.md).
+
+**Le problème qu'il résout.** L'état de la partie arrive du serveur toutes les secondes. La façon naïve de l'afficher est de vider la page et de tout redessiner. Mais un élément recréé **perd le focus** : un joueur qui navigue au clavier, ou avec un lecteur d'écran, repartirait au début à chaque seconde. Le sujet l'interdit (B3 : « pas de reconstruction totale »).
+
+**L'idée.** On décrit l'écran voulu par un arbre d'objets JavaScript légers, le **DOM virtuel** :
+```js
+h('ul', { class: 'nyx-list' },
+  items.map((item) => h('li', { key: item.id }, item.title)))
+```
+À chaque changement, on produit un nouvel arbre et on le compare à l'ancien. On ne modifie dans la vraie page que ce qui diffère.
+
+**Les trois étapes.**
+1. **`h()`** fabrique les nœuds virtuels. Les chaînes deviennent des **nœuds texte** : un pseudonyme `<script>` s'affiche comme du texte et ne s'exécute jamais.
+2. **`diff(ancien, nouveau)`** compare les deux arbres et renvoie une **liste d'opérations** (`text`, `props`, `create`, `remove`, `move`, `replace`). Elle ne touche pas à la page : c'est une fonction **pure**, testable sans navigateur.
+3. **`patch(opérations)`** applique ces opérations à la vraie page, et rien d'autre.
+
+`render(arbre, conteneur)` enchaîne le tout : montage au premier appel, puis diff et patch.
+
+**Les clés et la « plus longue sous-suite croissante ».** Dans une liste, chaque élément porte une **clé** : l'identifiant de la donnée, jamais sa position. Exemple : la liste `A B C D` devient `D A B C`.
+- Sans clé, on comparerait position par position : les quatre éléments changeraient de contenu.
+- Avec les clés, on retrouve chaque élément. Leurs anciennes positions, dans le nouvel ordre, sont `3 0 1 2`.
+- La plus longue suite déjà croissante est `0 1 2` (`A B C`) : ces trois-là restent en place. **Un seul déplacement** suffit (`D` en tête).
+
+C'est la méthode de Vue 3. Le calcul est en O(n log n).
+
+**La sécurité (risque R09, XSS).** Le framework refuse les portes d'entrée d'un script :
+- `innerHTML` ;
+- un `onclick` écrit en texte ;
+- une URL `javascript:`, même déguisée (`JavaScript:`, `java\tscript:`) ;
+- un attribut `style` écrit en texte.
+
+En mode développement, ces erreurs sont signalées tout de suite. En production, la prop est retirée et la page s'affiche quand même.
+
+**La CSP.** nginx envoie `style-src 'self'` : le navigateur bloque tout attribut `style="…"` écrit en texte. Le DOM virtuel passe donc par l'objet `element.style.setProperty('--nyx-col', 3)`, que la CSP autorise. Seules les **propriétés personnalisées** (`--nom`) sont acceptées : toute couleur ou taille vient des tokens de nyx-sass.
+
+**Les écouteurs.** Un gestionnaire `onClick` est souvent une nouvelle fonction à chaque rendu. Plutôt que de retirer et remettre l'écouteur à chaque fois, le framework pose **un seul** écouteur par type d'événement et par élément. Cet écouteur appelle le gestionnaire courant, rangé à part.
+
+**Comment on le prouve.** Les critères du ticket portent sur la vraie page, mais `node --test` n'a pas de navigateur. Deux outils, sans bibliothèque :
+- un **faux DOM de test**, qui consigne chaque mutation comme un `MutationObserver`. Il lève une erreur si quelqu'un écrit `innerHTML` ou l'attribut `style` ;
+- une **page de test** ouverte dans Chrome : vrai `MutationObserver`, vrai focus, vraie CSP.
+
+Résultat : 47 tests, et 6 vérifications sur 6 dans le navigateur. La contre-épreuve a introduit dix défauts, et tous ont été détectés.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -1607,3 +1653,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 50. Que se passe-t-il si on lance `bin/nyx migrate` deux fois ? (Rien la seconde fois : chaque migration appliquée est enregistrée dans `nyx_migrations`, et seules les nouvelles s'exécutent. La commande répond « Base à jour » avec le code 0. C'est l'idempotence demandée par le ticket, vérifiée sur un clone neuf.)
 51. Pourquoi refuser une migration modifiée après son application ? (Parce que la base ne correspond plus aux fichiers : un poste neuf obtiendrait un autre schéma que la base existante. L'empreinte SHA-256 de chaque fichier est gardée ; si elle change, `migrate` s'arrête et nomme le fichier. On écrit une nouvelle migration plutôt que de corriger l'ancienne.)
 52. À quoi servent les codes de sortie d'une commande ? (C'est la seule réponse que lisent la CI et le planificateur : 0 succès, 1 échec, 2 mauvaise utilisation. `bin/nyx test` rend 1 dès qu'un test échoue, et aussi si aucun test ne s'exécute : la CI s'arrête au lieu de croire à un succès.)
+53. Pourquoi un DOM virtuel plutôt que redessiner la page ? (Un élément recréé perd le focus : un joueur au clavier ou avec un lecteur d'écran repartirait au début à chaque mise à jour, toutes les secondes. Le diff ne touche que les nœuds qui changent. La page de test le vérifie avec un vrai `MutationObserver` : un texte modifié = une seule mutation, et le focus reste en place quand une liste est réordonnée.)
+54. À quoi sert la clé d'un élément de liste, et pourquoi pas son index ? (Elle identifie la donnée : quand la liste change d'ordre, on retrouve le même élément réel et on le déplace au lieu d'en changer le contenu. L'index change avec l'ordre, donc il ne permet pas cette correspondance. La plus longue sous-suite croissante garde en place le plus grand groupe déjà bien rangé : `A B C D` → `D A B C` donne un seul déplacement.)
+55. Comment le framework empêche-t-il une injection de script ? (Le texte passe toujours par des nœuds texte, jamais par `innerHTML`, qui est refusé. Sont aussi refusés un `onclick` écrit en texte et une URL `javascript:`, même déguisée. La CSP de nginx bloque en plus tout script en ligne. Les tests vérifient qu'un pseudonyme `<img onerror=…>` s'affiche comme du texte, sans exécution.)

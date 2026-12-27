@@ -7,12 +7,11 @@
 // filtre : un identifiant d'écran (E4, E6b…) ; --sans-sass : réutilise maquettes.css déjà compilée ;
 // --sans-capture : audit seul, aucun PNG écrit. Chrome : variable CHROME, sinon chemin usuel.
 // Sortie 1 si un contraste est insuffisant, une ressource manque ou la page lève une erreur.
-import http from 'node:http';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { serveRepository, launchChrome } from './lib/navigateur.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceDir = 'docs/maquettes/haute-fidelite/source';
@@ -39,52 +38,22 @@ if (!skipSass) {
   console.log(`Feuille compilée : ${sourceDir}/maquettes.css (${run.stdout.length} octets).`);
 }
 
-// 2. Serveur du dépôt avec la politique de sécurité de nginx (aucun style ni script en ligne).
-const csp = fs.readFileSync(path.join(root, 'docker/nginx/default.conf'), 'utf8').match(/Content-Security-Policy "([^"]+)"/)[1];
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
-const missing = [];
-const server = http.createServer((req, res) => {
-  const file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
-  if (!file.startsWith(root) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-    if (!req.url.endsWith('favicon.ico')) missing.push(req.url);
-    res.writeHead(404); res.end(); return;
-  }
-  res.writeHead(200, { 'Content-Type': types[path.extname(file)] ?? 'application/octet-stream', 'Content-Security-Policy': csp });
-  fs.createReadStream(file).pipe(res);
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const base = `http://127.0.0.1:${server.address().port}/${sourceDir}/maquette.html`;
-
-// 3. Chrome sans interface, piloté par le protocole DevTools.
-const defaultChrome = { win32: 'C:/Program Files/Google/Chrome/Application/chrome.exe', darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' }[process.platform] ?? 'google-chrome';
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ludo-hf-'));
-const browser = spawn(process.env.CHROME ?? defaultChrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let port;
-for (let i = 0; i < 100 && !port; i++) {
-  await sleep(100);
-  try { port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { /* Chrome démarre encore */ }
+// 2. Serveur du dépôt avec la politique de sécurité de nginx, puis Chrome sans interface
+// piloté par le protocole DevTools (outils communs : scripts/lib/navigateur.mjs).
+const server = await serveRepository(root);
+const base = `${server.base}/${sourceDir}/maquette.html`;
+let chrome;
+try {
+  chrome = await launchChrome();
+} catch (error) {
+  console.error(error.message);
+  server.close();
+  process.exit(1);
 }
-if (!port) { console.error('Chrome introuvable : définir la variable CHROME.'); browser.kill(); server.close(); process.exit(1); }
-const target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page');
-const ws = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((r) => ws.addEventListener('open', r));
-let nextId = 0;
-const pending = new Map();
-const pageErrors = [];
-ws.addEventListener('message', (e) => {
-  const m = JSON.parse(e.data);
-  if (pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
-  if (m.method === 'Runtime.exceptionThrown') pageErrors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
-  if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !m.params.entry.url?.endsWith('favicon.ico')) pageErrors.push(m.params.entry.text);
-  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') pageErrors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
-});
-const send = (method, params = {}) => new Promise((r) => { const id = ++nextId; pending.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
-const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.result?.value;
-await send('Runtime.enable');
-await send('Log.enable');
+const { send, evaluate, sleep, errors: pageErrors } = chrome;
+const { missing } = server;
 
-// 4. Audit des contrastes, exécuté dans la page : texte ≥ 4,5 (grand texte ≥ 3), icônes ≥ 3,
+// 3. Audit des contrastes, exécuté dans la page : texte ≥ 4,5 (grand texte ≥ 3), icônes ≥ 3,
 // contre le fond effectif (fonds semi-transparents composés jusqu'à la racine).
 // Exemption WCAG 1.4.3 : commandes désactivées.
 const audit = (width) => `(() => {
@@ -145,7 +114,7 @@ const audit = (width) => `(() => {
   return JSON.stringify({ checked, skipped, failures: overflow.concat(failures) });
 })()`;
 
-// 5. Une capture par écran et par appareil.
+// 4. Une capture par écran et par appareil.
 let failed = 0;
 let written = 0;
 for (const [id, slug, cycle] of SCREENS.filter(([id]) => !filter || id === filter)) {
@@ -174,6 +143,7 @@ for (const [id, slug, cycle] of SCREENS.filter(([id]) => !filter || id === filte
     for (const p of problems) console.log('      ' + p);
   }
 }
-ws.close(); browser.kill(); server.close();
+chrome.close();
+server.close();
 console.log(`\n${written} capture(s) écrite(s) ; ${failed ? `${failed} écran(s) en échec` : 'tous les contrôles réussis'}.`);
 process.exit(failed ? 1 : 0);

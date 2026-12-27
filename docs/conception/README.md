@@ -220,5 +220,5 @@ Exemple : un thème saisonnier.
 |---|---|---|
 | Réponse de l'équipe pédagogique (solo, calendrier, choix du jeu) | S0-01 (#1) | Avant le Sprint 2 (31/12), voir la [décision Go / No-Go](../pilotage/revues/sprint-0.md#6-décision-go--no-go) |
 | Maquettes haute fidélité | S1-15 | Sprint 1 |
-| Format exact du `type_checker` version 3 attendu par le cours | S1-13 | Sprint 1 |
+| ~~Format exact du `type_checker` version 3 attendu par le cours~~ Tranché le 27/12/2026 : support indisponible, API proposée gardée, voir [nyx-js.md § 15.5](../architecture/nyx-js.md#155-type_checker-s1-13-34) | S1-13 | Fait |
 | ~~Version de l'image n8n (ruptures de la 2.0) et service `scheduler` dans Docker Compose~~ Réglé le 24/12/2026 : n8n 2.50.20, voir [docker.md](../architecture/docker.md) | S1-01 | Fait |

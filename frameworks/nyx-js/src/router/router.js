@@ -1,12 +1,27 @@
 import { focusHeading } from '../a11y/focus.js';
 import { Component } from '../component/component.js';
 import { isComponentClass } from '../component/hooks.js';
+import { T, checkArgs } from '../types/types.js';
 import { h } from '../vdom/h.js';
 import { render } from '../vdom/dom.js';
 import { linkTarget } from './links.js';
 import { matchPath, parseQuery } from './match.js';
 
 const MAX_REDIRECTS = 10;
+
+/** Options du constructeur (type_checker, vérifiées en mode développement). */
+const OPTIONS = {
+  routes: T.arrayOf(T.shape({
+    path: T.string,
+    view: T.func,
+    title: T.oneOfType([T.string, T.func]).optional,
+    guard: T.func.optional,
+  })),
+  notFound: T.func.optional,
+  notFoundTitle: T.string.optional,
+  appName: T.string.optional,
+  window: T.custom('fenêtre (window)', (value) => value !== null && typeof value === 'object' && typeof value.addEventListener === 'function').optional,
+};
 
 /** Page introuvable par défaut ; l'application peut fournir la sienne (option notFound). */
 class NotFoundPage extends Component {
@@ -39,7 +54,9 @@ export class Router {
   /** Dernière correspondance affichée : { route, path, url, params, query } (route null si introuvable). */
   current = null;
 
-  constructor({ routes, notFound = NotFoundPage, notFoundTitle = 'Page introuvable', appName = '', window: win = globalThis.window }) {
+  constructor(options) {
+    checkArgs('Router', OPTIONS, options);
+    const { routes, notFound = NotFoundPage, notFoundTitle = 'Page introuvable', appName = '', window: win = globalThis.window } = options;
     for (const route of routes) {
       if (typeof route.path !== 'string' || !route.path.startsWith('/')) {
         throw new TypeError(`[nyx] chemin de route invalide : ${String(route.path)}`);

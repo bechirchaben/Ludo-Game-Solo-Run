@@ -430,7 +430,7 @@ static props = {
 - **Composants** : props vérifiées au montage et à chaque nouvelle valeur.
 - **Constructeurs** : `checkArgs(schema, options)` contrôle les options de `HttpClient`, `Poller`, `Router` et `createStore` (exigence « props **et constructeurs** »).
 - **En production**, `T` reste importable, mais les vérifications ne font plus rien : aucun coût.
-- ⚠️ **À confirmer** : le sujet demande la « version 3 » du `type_checker` vue en cours de JavaScript. L'API ci-dessus est une **proposition**, à aligner sur le support de cours avant S1-13. Le point est suivi dans SUIVI.md.
+- **« Version 3 » du cours** : le support de cours n'étant pas disponible, cette API a été gardée par décision du 27/12/2026 ; livrée en S1-13 ([§ 15.5](#155-type_checker-s1-13-34)).
 
 ## 12. Comment le jeu utilise nyx-js
 
@@ -751,4 +751,72 @@ Les trois défauts d'abord manqués révélaient de vrais trous :
 **Vérifié sur un clone neuf** (`APP_DEBUG=0`) :
 - nginx sert les nouveaux modules (`http/`) en `application/javascript` ;
 - la vraie API répond à une adresse inconnue par `{"error":{"code":"ROUTE_NOT_FOUND","message":…}}`, sans `details` : un test reprend cette forme ;
+- script de vérification sans échec (lancé 25 s après le démarrage) ; journal : 0 erreur. Projet supprimé ensuite.
+
+### 15.5 `type_checker` (S1-13, #34)
+
+**Format « version 3 » du cours.** Le support de cours n'est pas disponible. Le 27/12/2026, le titulaire du dépôt a décidé de garder l'API proposée au § 11 ([decisions.md](../pilotage/decisions.md)). La conformité au format exact du cours n'a donc pas pu être vérifiée.
+
+| Conception (§ 6 et § 11) | Code livré | Raison |
+|---|---|---|
+| `T.string`, `T.number.optional`, `T.arrayOf`, `T.shape`, `T.oneOf`, `T.func` | Identique, plus `T.integer`, `T.boolean`, `T.object`, `T.array`, `T.any`, `T.oneOfType`, `T.instanceOf` et `T.custom(nom, test)` | Liste du ticket (`custom`), et besoins des constructeurs : `title` en texte **ou** en fonction, nombre de tentatives entier |
+| Message « `[nyx] <TaskItem> prop "count" : nombre attendu, reçu "3" (chaîne)` » | Identique. Chemin complet pour les valeurs imbriquées (`owner.id`, `rows[1].cells[0]`) ; toutes les erreurs dans **une seule** `TypeError`, cinq lignes au plus (« … et N autre(s) ») ; chaîne reçue tronquée à 30 caractères | Corriger toutes les props d'un coup, sans noyer la console pour un tableau entier faux |
+| Props vérifiées au montage et à chaque nouvelle valeur | Identique : avant la création de l'instance, et quand le parent redessine. Les props **non déclarées** sont admises (`children`, attributs transmis) | Un composant n'a pas à déclarer `children` |
+| `checkArgs(schema, options)` | `checkArgs(nom, schéma, options)`, appelé par `HttpClient`, `Router` (routes vérifiées en profondeur) et `createStore` (`reducer`, contexte). Une option **inconnue** est signalée | `new HttpClient({ timout: 500 })` serait sinon ignoré sans bruit. Le `Poller` (S2-06) l'utilisera aussi |
+| En production, aucun coût | Identique : `checkProps` et `checkArgs` s'arrêtent à la première ligne ; une règle `T.custom` n'est même pas appelée | `configure({ dev: false })` est le réglage par défaut |
+| — | Erreur levée (`TypeError`), pas un simple avertissement | Critère « erreur claire » : une prop fausse doit arrêter le développeur, pas défiler dans la console |
+
+**Règles de fonctionnement retenues** (déduites, à valider) :
+- **`.optional`** admet `undefined` **et** `null` ;
+- **props non déclarées admises**, mais **options inconnues signalées** ;
+- **`T.shape`** admet des clés en plus de celles listées ;
+- **`T.object`** : tout objet non nul qui n'est pas un tableau, instances comprises (`window`, `Date`) ;
+- **`T.number`** refuse `NaN` et `Infinity` ; **`T.oneOf`** compare strictement (`'1'` n'est pas `1`) ;
+- **erreur levée** en développement, cinq lignes au plus par message.
+
+**Cas de test livrés (S1-13).**
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| JS-TYPE-01 | Types de base, `NaN` et `Infinity`, valeur requise et `.optional`, `arrayOf` et `shape` avec chemin complet, imbrication, `oneOf` strict, `oneOfType`, `instanceOf`, `custom`, plusieurs erreurs (cinq au plus), description de la valeur reçue, schémas invalides refusés | `tests/types/types.test.js` |
+| JS-TYPE-02 | **Critère « erreur claire indiquant le composant et la prop »** : au montage et à la mise à jour par le parent ; `children` non déclaré admis ; composant sans schéma ; **critère « désactivable en production »** (règle jamais appelée) | `tests/types/types.test.js` |
+| JS-TYPE-03 | `checkArgs` (option fautive, absente, inconnue, options qui ne sont pas un objet) ; `HttpClient`, `Router` (routes en profondeur), `createStore` ; rien en production | `tests/types/types.test.js` |
+
+**Page de test** : deux vérifications ajoutées dans Chrome, en mode développement :
+- le `Router` accepte la vraie `window`, et `HttpClient` le vrai `fetch` ;
+- des props fautives sont refusées avec le nom du composant et de la prop.
+
+Avec un défaut introduit (option `window` qui exige un objet littéral), la page affiche 14 sur 15, « reçu une instance de Window », alors que les tests Node restent verts : la fausse fenêtre des tests est un objet littéral. Un premier essai avec `T.object` n'a rien détecté, et c'était normal : `T.object` admet les instances.
+
+Résultat : **156 tests Node réussis** (135 + 21), et **15 vérifications sur 15** dans Chrome. Les tests ont été écrits avant le code ; ils échouaient d'abord parce que `T` manquait.
+
+Contre-épreuve : vingt défauts introduits l'un après l'autre, puis retirés.
+
+| Défaut introduit | Échecs signalés |
+|---|---|
+| Vérification aussi en production | 1 |
+| Props non vérifiées au montage | 1 |
+| Props non vérifiées à la mise à jour | 1 |
+| `NaN` accepté comme nombre | 1 |
+| `null` accepté comme objet | 1 |
+| `.optional` sans effet | 8 |
+| Valeur requise absente acceptée | 5 |
+| Éléments d'un tableau non vérifiés | 4 |
+| Chemin des clés d'une forme perdu | 3 |
+| `oneOf` comparé avec `==` | **0**, puis 1 |
+| `oneOfType` qui exige tous les types | 2 |
+| Options inconnues acceptées | 2 |
+| Seule la première erreur signalée | 2 |
+| Pas de limite au nombre d'erreurs | 1 |
+| Chaîne longue non tronquée | 1 |
+| Nom du composant absent du message | 13 |
+| Schéma invalide ignoré | 1 |
+| `HttpClient` non vérifié | 1 |
+| `Router` non vérifié | 1 |
+| `createStore` non vérifié | 1 |
+
+Le défaut `==` n'était pas détecté : aucun test ne comparait `'1'` à `1`. Ce cas a été ajouté.
+
+**Vérifié sur un clone neuf** (`APP_DEBUG=0`) :
+- nginx sert le nouveau module (`types/`) en `application/javascript`, au contenu identique au dépôt ;
 - script de vérification sans échec (lancé 25 s après le démarrage) ; journal : 0 erreur. Projet supprimé ensuite.

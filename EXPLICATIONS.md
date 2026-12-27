@@ -40,6 +40,7 @@
 | 27/12/2026 | 14 — Composants et store de nyx-js (S1-10) | Choix du DOM virtuel validés ; ajout de §4.17 « Les composants et le store de nyx-js » ; §9 : questions 56 à 58 |
 | 27/12/2026 | 15 — Routeur de nyx-js (S1-11) | Choix des composants et du store validés ; ajout de §4.18 « Le routeur de nyx-js » ; §9 : questions 59 à 61 |
 | 27/12/2026 | 16 — Client HTTP de nyx-js (S1-12) | Choix du routeur validés ; ajout de §4.19 « Le client HTTP de nyx-js » ; §9 : questions 62 à 64 |
+| 27/12/2026 | 17 — type_checker de nyx-js (S1-13) | Choix du client HTTP validés ; format « v3 » tranché (support indisponible) ; ajout de §4.20 « Le type_checker de nyx-js » ; §5.15 mis à jour ; §9 : questions 65 à 67 |
 
 ## Sommaire
 
@@ -788,7 +789,7 @@ Tout le reste (aperçu des coups, « est-ce mon tour ? ») est **dérivé** par 
 - les fenêtres modales piègent le focus, puis le rendent au bouton d'ouverture ;
 - dans le plateau, c'est le *roving tabindex* : une seule case est atteignable avec `Tab`, les flèches font le reste.
 
-**Point encore ouvert** : le format du `type_checker` « version 3 » du cours de JS. L'API proposée (`T.string`, `T.shape({...})`…) est à confirmer avec le support de cours.
+**Point tranché le 27/12/2026** : le support du `type_checker` « version 3 » du cours n'est pas disponible ; l'API proposée (`T.string`, `T.shape({...})`…) a été gardée et livrée en S1-13 (§ 4.20).
 
 ### 4.6 L'architecture de nyx-sass
 
@@ -1433,6 +1434,43 @@ La clé est créée **par l'application**, pas par le client : si tous les essai
 
 ---
 
+### 4.20 Le type_checker de nyx-js (S1-13)
+
+> Code : [frameworks/nyx-js/src/types/types.js](frameworks/nyx-js/src/types/types.js). Tests : [frameworks/nyx-js/tests/types/](frameworks/nyx-js/tests/types/). Document : [nyx-js.md § 15.5](docs/architecture/nyx-js.md#155-type_checker-s1-13-34).
+
+**Le problème.** JavaScript ne vérifie pas les types : un composant qui attend un nombre et reçoit `"3"` affiche n'importe quoi, ou plante bien plus loin, là où l'erreur est difficile à relier à sa cause. Le `type_checker` vérifie les données **à l'entrée** d'un composant ou d'un constructeur, et dit exactement ce qui ne va pas.
+
+**Déclarer un schéma.** Un composant décrit ses props avec `T` :
+```js
+class TaskItem extends Component {
+  static props = {
+    title: T.string,
+    count: T.number.optional,                       // peut manquer
+    tags: T.arrayOf(T.string),
+    owner: T.shape({ id: T.number, name: T.string }),
+    mode: T.oneOf(['view', 'edit']),
+    onSave: T.func,
+  };
+}
+```
+Chaque prop est **requise**, sauf avec `.optional`. `T.custom('nombre positif', (v) => v > 0)` ajoute une règle propre à l'application.
+
+**Le message d'erreur.** Il dit qui, quoi, ce qui était attendu et ce qui a été reçu :
+```
+[nyx] <TaskItem> prop "owner.id" : nombre attendu, reçu "1" (chaîne)
+```
+Le chemin est complet (`owner.id`, `tags[2]`), et toutes les erreurs arrivent ensemble (cinq au plus), pour tout corriger d'un coup.
+
+**Quand la vérification a lieu.** Au montage du composant, puis à chaque fois que son parent lui passe de nouvelles props. Les constructeurs du framework (`HttpClient`, `Router`, `createStore`) vérifient aussi leurs options avec `checkArgs`, et signalent une option inconnue : `timout` au lieu de `timeout` serait sinon ignoré sans bruit.
+
+**En production.** La vérification ne sert qu'au développeur. Avec `configure({ dev: false })` (le réglage par défaut), `checkProps` et `checkArgs` s'arrêtent dès leur première ligne : aucun coût. Un test le prouve avec une règle qui compte ses appels : zéro.
+
+**La « version 3 » du cours.** Le sujet demande la version 3 du `type_checker` vue en cours de JavaScript. Le support n'étant pas disponible, l'API proposée à la conception a été gardée (décision du 27/12/2026). Au jury, il faut le dire franchement : le format a été conçu à partir des besoins du framework, pas recopié du cours.
+
+**Tests.** 21 nouveaux tests (cas JS-TYPE-01 à 03), donc 156 tests JS au total, et 15 vérifications sur 15 dans Chrome. La contre-épreuve a introduit vingt défauts ; dix-neuf ont été détectés d'emblée, et le vingtième (`'1'` accepté pour `1`) a fait ajouter un test.
+
+---
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -1562,7 +1600,7 @@ Un objet central (utilisateur connecté, partie en cours) avec `getState()`, `di
 Surcouche de `fetch` : **délai maximal** (`AbortController`), **nouvelles tentatives** avec attente croissante (seulement sur erreur réseau ou 5xx, jamais sur 4xx), erreurs normalisées, jeton ajouté automatiquement, états de chargement exposés.
 
 ### 5.15 type_checker
-Vérifie au lancement que les props d'un composant ont le bon type : `{ name: T.string, score: T.number.optional, players: T.arrayOf(T.shape({...})) }`. En cas d'erreur, un message clair en mode développement. ⚠️ Le sujet parle d'une « version 3 minimum » qui vient du cours de JS : **retrouve le support de cours** pour respecter le format attendu.
+Vérifie au lancement que les props d'un composant ont le bon type : `{ name: T.string, score: T.number.optional, players: T.arrayOf(T.shape({...})) }`. En cas d'erreur, un message clair en mode développement. Le sujet parle d'une « version 3 minimum » qui vient du cours de JS ; faute de support, l'API proposée a été gardée (décision du 27/12/2026, voir § 4.20).
 
 ### 5.16 Synchronisation : interrogation courte adaptative + version
 Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation courte, longue, ou SSE.
@@ -1784,3 +1822,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 62. Pourquoi ne pas réessayer toutes les requêtes qui échouent ? (Une erreur `4xx` est une réponse définitive : la même requête recevra la même. Et un `POST` peut agir deux fois : s'il a été traité mais que la réponse s'est perdue, le renvoyer créerait un doublon. Le client ne réessaie que les erreurs passagères (réseau, délai, `429`, `5xx`), et seulement pour les requêtes idempotentes ou munies d'une `Idempotency-Key`. Les tests comptent les essais et mesurent les attentes.)
 63. À quoi sert la clé d'idempotence, et qui la crée ? (Le serveur la mémorise avec le résultat : la même clé reçue deux fois renvoie le résultat déjà calculé, sans rejouer l'action. L'application la crée une fois par intention et la réutilise à chaque essai, y compris quand l'utilisateur clique « Réessayer » : une clé neuve pourrait faire jouer le coup deux fois. Le test vérifie que les trois essais portent la même clé.)
 64. Comment le client évite-t-il qu'un écran attende indéfiniment ? (Chaque essai a un délai de 8 s, contrôlé par un `AbortController`, lecture du corps comprise. Au-delà : erreur `TIMEOUT`. Un composant démonté annule aussi sa requête et l'attente entre deux essais : aucun minuteur ne reste actif. Les faux minuteurs prouvent que le rejet tombe à 8 000 ms pile.)
+65. À quoi sert un type_checker dans un langage sans types ? (À arrêter une erreur à l'entrée, là où on comprend sa cause : « `<TaskItem>` prop `owner.id` : nombre attendu, reçu "1" (chaîne) », au lieu d'un affichage faux ou d'un plantage plus loin. Il vérifie les props de chaque composant, au montage et à chaque nouvelle valeur, et les options des constructeurs du framework.)
+66. Est-ce que ces vérifications ralentissent le jeu en production ? (Non : elles n'existent qu'en mode développement. En production, `checkProps` et `checkArgs` s'arrêtent dès leur première ligne. Le test JS-TYPE-02 utilise une règle qui compte ses appels, et vérifie qu'elle n'est jamais appelée.)
+67. Le sujet demande la « version 3 » du type_checker du cours : est-elle respectée ? (Le support de cours n'était pas disponible. L'API a été conçue d'après les besoins du framework (types de base, tableaux, formes, unions, règles personnalisées, chemins d'erreur complets), et la décision de la garder est datée dans decisions.md. C'est un écart assumé et tracé, pas un oubli.)

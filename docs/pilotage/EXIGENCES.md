@@ -55,13 +55,13 @@
 | B2 Transactions, aucune action perdue / doublée | idem | S2-08 | ☐ |
 | B2 3 requêtes optimisées (EXPLAIN avant/après) | docs/qualite/optimisation-sql.md | S3-15 | ☐ |
 | B2 Vue SQL + agrégation avancée | migration | S3-06 | ☐ |
-| B3 JS natif ES6 modules, aucune lib | frameworks/nyx-js | S1-09…13 | ☐ |
+| B3 JS natif ES6 modules, aucune lib | frameworks/nyx-js (modules ES chargés sans outil de build, aucune dépendance) | S1-09…13 | ☑ |
 | B3 Composants : props, état, cycle de vie, nettoyage | idem ([nyx-js.md § 15.2](../architecture/nyx-js.md#152-composants-et-store-s1-10-31), cas JS-COMP-01 à 03) | S1-10 | ☑ |
 | B3 DOM virtuel (pas de reconstruction totale) | idem ([nyx-js.md § 15.1](../architecture/nyx-js.md#151-dom-virtuel-s1-09-30), cas JS-VDOM-01 à 05) | S1-09 | ☑ |
 | B3 Actions async + échappement XSS | idem (échappement : cas JS-VDOM-05 ; actions asynchrones : cas JS-COMP-04, [nyx-js.md § 15.2](../architecture/nyx-js.md#152-composants-et-store-s1-10-31)) | S1-09, S1-10 | ☑ |
 | B3 Routeur History (params, gardes, 404) | idem ([nyx-js.md § 15.3](../architecture/nyx-js.md#153-routeur-s1-11-32), cas JS-ROUT-01 à 03) | S1-11 | ☑ |
 | B3 Client HTTP Promises (délai, retries, erreurs, chargement) | idem ([nyx-js.md § 15.4](../architecture/nyx-js.md#154-client-http-s1-12-33), cas JS-HTTP-01 à 04) | S1-12 | ☑ |
-| B3 type_checker v3 (props + constructeurs) | idem | S1-13 | ☐ |
+| B3 type_checker v3 (props + constructeurs) | idem ([nyx-js.md § 15.5](../architecture/nyx-js.md#155-type_checker-s1-13-34), cas JS-TYPE-01 à 03) | S1-13 | ☑ (format « v3 » du cours non vérifiable : support indisponible, API proposée gardée le 27/12) |
 | B3 Mini-app < 300 lignes | apps/todo-demo | S2-11 | ☐ |
 | B4 Comptes, profil, hash, jetons à durée limitée | jeu | S2-02, S2-03 | ☐ |
 | B4 Salon continu, filtres, public/privé, en ligne | jeu | S2-04 | ☐ |

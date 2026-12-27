@@ -1,4 +1,5 @@
 import { isDev, report } from '../config.js';
+import { T, checkArgs } from '../types/types.js';
 
 function isPlainObject(value) {
   if (typeof value !== 'object' || value === null) return false;
@@ -29,6 +30,7 @@ function deepFreeze(value) {
  * @pattern Observer — les abonnés sont prévenus à chaque nouvel état
  */
 export function createStore(reducer, initialState, context = {}) {
+  checkArgs('createStore', { reducer: T.func, context: T.object }, { reducer, context });
   let state = isDev() ? deepFreeze(initialState) : initialState;
   let reducing = false;
   const listeners = new Set();

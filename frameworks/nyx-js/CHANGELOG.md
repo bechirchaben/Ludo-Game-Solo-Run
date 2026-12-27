@@ -38,4 +38,10 @@ Tags Git : `js-vX.Y.Z`.
   - `HttpError` (`status`, `code`, `message`, `details`, `retryAfter`) construite depuis le format d'erreur unique ; codes du client : `NETWORK_ERROR`, `TIMEOUT`, `ABORTED`, `INVALID_RESPONSE`, `HTTP_<statut>` ;
   - annulation par un `AbortSignal` (celui de `Component.request`) ; jeton ajouté par `getToken()` ; chemins de l'API (`/…`) seulement ; cache `ETag` (`If-None-Match`, `304`) ;
   - `createIdempotencyKey()` : une clé neuve par intention.
+- **type_checker** (S1-13, #34) :
+  - `T.string`, `T.number` (fini), `T.integer`, `T.boolean`, `T.func`, `T.object`, `T.array`, `T.any`, `T.arrayOf(t)`, `T.shape({ … })`, `T.oneOf([…])`, `T.oneOfType([…])`, `T.instanceOf(Classe)`, `T.custom(nom, test)` ; toute valeur requise, sauf avec `.optional` (`undefined` et `null` admis) ;
+  - message : composant, prop (chemin complet, `owner.id`, `tags[2]`), type attendu et valeur reçue décrite ; toutes les erreurs en une seule `TypeError`, cinq lignes au plus ;
+  - `static props` vérifiées au montage et à chaque nouvelle valeur ; props non déclarées admises (`children`) ;
+  - `checkProps(nom, schéma, props)` et `checkArgs(nom, schéma, options)` ; `HttpClient`, `Router` et `createStore` vérifient leurs options, et signalent une option inconnue ;
+  - aucune vérification en production (`configure({ dev: false })`, réglage par défaut).
 - Faux DOM de test et page de test navigateur (`tests/browser/vdom.html`).

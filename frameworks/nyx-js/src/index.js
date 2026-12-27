@@ -9,3 +9,6 @@ export { mount, patch, render } from './vdom/dom.js';
 export { Component } from './component/component.js';
 export { createStore, combineReducers } from './store/store.js';
 export { asyncAction, asyncReducer, idle } from './store/async.js';
+export { Router } from './router/router.js';
+export { matchPath, parseQuery } from './router/match.js';
+export { focusHeading } from './a11y/focus.js';

@@ -199,6 +199,10 @@ class FakeElement extends FakeNode {
   insertAdjacentHTML() {
     throw new Error('insertAdjacentHTML est interdit au framework');
   }
+
+  focus() {
+    this.ownerDocument.activeElement = this;
+  }
 }
 
 export class FakeDocument {
@@ -206,6 +210,32 @@ export class FakeDocument {
     this.mutations = [];
     this.listenerCalls = [];
     this.observed = null;
+    this.activeElement = null;
+    this.title = '';
+    this.documentListeners = new Map();
+  }
+
+  addEventListener(type, listener) {
+    if (!this.documentListeners.has(type)) this.documentListeners.set(type, new Set());
+    this.documentListeners.get(type).add(listener);
+  }
+
+  removeEventListener(type, listener) {
+    this.documentListeners.get(type)?.delete(listener);
+  }
+
+  /** Aide de test : un clic sur `target`, remonté jusqu'au document. */
+  click(target, modifiers = {}) {
+    const event = {
+      type: 'click', target, button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false,
+      defaultPrevented: false,
+      ...modifiers,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+    };
+    for (const listener of this.documentListeners.get('click') ?? []) listener(event);
+    return event;
   }
 
   /** Comme un MutationObserver (subtree) : seules les mutations sous ce nœud sont consignées. */

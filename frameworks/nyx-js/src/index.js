@@ -14,3 +14,4 @@ export { matchPath, parseQuery } from './router/match.js';
 export { focusHeading } from './a11y/focus.js';
 export { HttpClient, createIdempotencyKey } from './http/http-client.js';
 export { HttpError } from './http/http-error.js';
+export { T, checkArgs, checkProps } from './types/types.js';

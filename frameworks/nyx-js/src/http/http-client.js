@@ -1,3 +1,4 @@
+import { T, checkArgs } from '../types/types.js';
 import { HttpError } from './http-error.js';
 
 /** Méthodes sans effet supplémentaire si on les répète : elles peuvent être réessayées. */
@@ -36,6 +37,20 @@ function toHttpError(status, headers, text) {
   return new HttpError({ status, code: `HTTP_${status}`, message: `Erreur HTTP ${status}.`, retryAfter });
 }
 
+const positive = T.custom('nombre positif', (value) => typeof value === 'number' && value > 0);
+
+/** Options du constructeur (type_checker, vérifiées en mode développement). */
+const OPTIONS = {
+  baseUrl: T.string.optional,
+  timeout: positive.optional,
+  maxAttempts: T.integer.optional,
+  baseDelay: positive.optional,
+  maxDelay: positive.optional,
+  getToken: T.func.optional,
+  fetch: T.func.optional,
+  random: T.func.optional,
+};
+
 const aborted = () => new HttpError({ code: 'ABORTED', message: 'Requête annulée.' });
 
 /** Clé d'idempotence : à créer une fois par intention, puis à réutiliser telle quelle à chaque nouvel envoi. */
@@ -70,16 +85,18 @@ export class HttpClient {
   /** Réponses mémorisées par adresse pour cache: 'etag' : { etag, data }. */
   #etags = new Map();
 
-  constructor({
-    baseUrl = '',
-    timeout = 8000,
-    maxAttempts = 3,
-    baseDelay = 500,
-    maxDelay = 30000,
-    getToken = () => null,
-    fetch: fetchImpl = (...args) => globalThis.fetch(...args),
-    random = Math.random,
-  } = {}) {
+  constructor(options = {}) {
+    checkArgs('HttpClient', OPTIONS, options);
+    const {
+      baseUrl = '',
+      timeout = 8000,
+      maxAttempts = 3,
+      baseDelay = 500,
+      maxDelay = 30000,
+      getToken = () => null,
+      fetch: fetchImpl = (...args) => globalThis.fetch(...args),
+      random = Math.random,
+    } = options;
     if (!Number.isInteger(maxAttempts) || maxAttempts < 1) throw new TypeError('[nyx] maxAttempts doit être un entier ≥ 1');
     this.#baseUrl = baseUrl.replace(/\/$/, '');
     this.#timeout = timeout;

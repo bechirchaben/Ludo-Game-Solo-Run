@@ -3,7 +3,7 @@
  * Complète les tests Node (faux DOM) : focus réel, CSP réelle, analyseur HTML réel.
  * Les résultats sont écrits par textContent, sans passer par le code vérifié.
  */
-import { Component, HttpClient, Router, h, render } from '../../src/index.js';
+import { Component, HttpClient, Router, T, configure, h, render } from '../../src/index.js';
 
 const stage = document.getElementById('stage');
 const results = [];
@@ -214,6 +214,43 @@ for (const [name, descriptor] of trapped) Object.defineProperty(Element.prototyp
   }
   const abortedOk = cancelled?.code === 'ABORTED';
   results.push({ id: 'JS-HTTP-02', label: 'vrai AbortController : requête annulée (ABORTED)', ok: abortedOk, detail: abortedOk ? '' : `${cancelled?.name} ${cancelled?.code}` });
+}
+
+// type_checker (S1-13) en mode développement, avec les vrais objets du navigateur.
+{
+  configure({ dev: true, warn: () => {} });
+  class Plain extends Component {
+    render() {
+      return h('p', null, 'ok');
+    }
+  }
+  let detail = '';
+  try {
+    new Router({ window, routes: [{ path: '/', view: Plain, title: 'Accueil' }] });
+    new HttpClient({ baseUrl: '/api' });
+  } catch (error) {
+    detail = error.message;
+  }
+  results.push({ id: 'JS-TYPE-03', label: 'vraie fenêtre et fetch du navigateur acceptés par les options vérifiées', ok: detail === '', detail });
+
+  class Gauge extends Component {
+    static props = { value: T.number };
+
+    render() {
+      return h('meter', { value: this.props.value });
+    }
+  }
+  const container = document.createElement('div');
+  stage.appendChild(container);
+  let message = '';
+  try {
+    render(h(Gauge, { value: '3' }), container);
+  } catch (error) {
+    message = error.message;
+  }
+  const expected = '[nyx] <Gauge> prop "value" : nombre attendu, reçu "3" (chaîne)';
+  results.push({ id: 'JS-TYPE-02', label: 'props fautives refusées, avec le composant et la prop', ok: message === expected, detail: message === expected ? '' : `« ${message} »` });
+  configure({ dev: false, warn: null });
 }
 
 // L'onerror d'une image injectée serait asynchrone : on attend un peu avant de conclure.

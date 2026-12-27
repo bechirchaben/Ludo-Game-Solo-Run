@@ -4,6 +4,7 @@ import {
 import { diff } from './diff.js';
 import { TEXT } from './h.js';
 import { PROPERTY_PROPS, eventType, isEventProp } from './props.js';
+import { checkComponentProps } from '../types/types.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -77,6 +78,7 @@ function childNamespace(parentEl) {
  */
 function createNode(vnode, doc, namespace, effects, owner) {
   if (isComponentClass(vnode.type)) {
+    checkComponentProps(vnode.type, vnode.props);
     const instance = new vnode.type(vnode.props);
     instance[DEPTH] = owner === null ? 0 : owner[DEPTH] + 1;
     vnode.instance = instance;

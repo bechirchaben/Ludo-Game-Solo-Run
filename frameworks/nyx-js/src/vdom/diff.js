@@ -2,6 +2,7 @@ import { RENDER, RENDERED, RENDERED_STATE, isComponentClass } from '../component
 import { TEXT } from './h.js';
 import { longestIncreasingSubsequence } from './lis.js';
 import { PROPERTY_PROPS } from './props.js';
+import { checkComponentProps } from '../types/types.js';
 
 /**
  * Compare deux arbres virtuels et renvoie la liste des opérations à appliquer au DOM.
@@ -55,6 +56,7 @@ function diffNode(oldNode, newNode, ops, owner) {
  */
 function updateComponent(oldNode, newNode, ops) {
   const instance = oldNode.instance;
+  checkComponentProps(newNode.type, newNode.props);
   newNode.instance = instance;
   if (!instance.shouldUpdate(newNode.props, instance.state)) {
     instance.props = newNode.props;

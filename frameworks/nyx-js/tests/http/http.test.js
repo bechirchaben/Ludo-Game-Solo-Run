@@ -117,6 +117,14 @@ describe('JS-HTTP-01 : requêtes, en-têtes et erreurs au format unique', () => 
     assert.equal(error.retryAfter, null);
   });
 
+  test('erreur de l\'API sans details (réponse réelle de nyx-php) : details vaut {}', async () => {
+    const http = client([reply(404, { error: { code: 'ROUTE_NOT_FOUND', message: 'Cette adresse n\'existe pas.' } })]);
+    const { error } = await finish(http.get('/inexistant'));
+
+    assert.equal(error.code, 'ROUTE_NOT_FOUND');
+    assert.deepEqual(error.details, {});
+  });
+
   test('erreur sans corps au format unique : code HTTP_<statut>', async () => {
     const http = client([reply(404, '<h1>Not found</h1>', { 'Content-Type': 'text/html' })]);
     const { error } = await finish(http.get('/rien'));

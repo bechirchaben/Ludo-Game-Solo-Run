@@ -6,3 +6,6 @@ export { configure } from './config.js';
 export { h, isVNode } from './vdom/h.js';
 export { diff } from './vdom/diff.js';
 export { mount, patch, render } from './vdom/dom.js';
+export { Component } from './component/component.js';
+export { createStore, combineReducers } from './store/store.js';
+export { asyncAction, asyncReducer, idle } from './store/async.js';

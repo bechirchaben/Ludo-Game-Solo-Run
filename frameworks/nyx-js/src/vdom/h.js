@@ -1,4 +1,5 @@
 import { refuse, warn, isDev } from '../config.js';
+import { isComponentClass } from '../component/hooks.js';
 import { isCustomProperty, propProblem } from './props.js';
 
 /** Marque des nœuds virtuels : distingue un enfant h() d'un objet de props comme { type: 'checkbox' }. */
@@ -23,16 +24,18 @@ export function text(value) {
 }
 
 /**
- * Décrit un élément : h('li', { key: 7, class: 'nyx-list__item' }, 'Sept').
+ * Décrit un élément : h('li', { key: 7, class: 'nyx-list__item' }, 'Sept'),
+ * ou un composant : h(Countdown, { deadline }) (ses enfants arrivent dans props.children).
  * Sans props, le deuxième argument peut déjà être un enfant : h('p', 'Texte').
  *
- * @param {string} type nom de l'élément HTML ou SVG
+ * @param {string | Function} type nom de l'élément HTML ou SVG, ou classe qui hérite de Component
  * @param {object | null} [props] attributs, propriétés, écouteurs (onClick…), style, ref, key
  * @param {...unknown} children chaînes, nombres, nœuds h(), tableaux ; null, false, true et undefined ne rendent rien
  */
 export function h(type, props, ...children) {
-  if (typeof type !== 'string' || !TAG.test(type)) {
-    throw new TypeError(`[nyx] type d'élément invalide : ${String(type)}`);
+  const component = isComponentClass(type);
+  if (!component && (typeof type !== 'string' || !TAG.test(type))) {
+    throw new TypeError(`[nyx] type d'élément invalide : ${typeof type === 'function' ? 'fonction ou classe qui n\'hérite pas de Component' : String(type)}`);
   }
   let given = props;
   if (given === null || given === undefined) {
@@ -42,10 +45,16 @@ export function h(type, props, ...children) {
     given = {};
   }
 
-  const { key, cleaned } = cleanProps(given);
   const normalized = [];
   const unkeyedList = normalizeChildren(children, normalized, false);
-  if (isDev()) checkKeys(type, normalized, unkeyedList);
+  if (isDev()) checkKeys(component ? type.name : type, normalized, unkeyedList);
+
+  if (component) {
+    // Les props d'un composant lui appartiennent : elles seront contrôlées sur les éléments qu'il rend.
+    const { key = null, ...rest } = given;
+    return { [VNODE]: true, type, props: { ...rest, children: normalized }, key, children: [], el: null, instance: null };
+  }
+  const { key, cleaned } = cleanProps(given);
 
   return { [VNODE]: true, type, props: cleaned, key, children: normalized, el: null };
 }

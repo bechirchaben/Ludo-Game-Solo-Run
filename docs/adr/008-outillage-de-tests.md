@@ -57,7 +57,7 @@ Un navigateur piloté (Playwright, Selenium) automatiserait les parcours, mais i
 |---|---|---|
 | nyx-php et API | Lanceur maison | `docker compose exec php php bin/nyx test` |
 | Analyse statique PHP | PHPStan (outil de développement autorisé) | dans la CI |
-| nyx-js et modules purs du jeu (store, diff, règles, `Poller` avec horloge injectée) | `node:test` | `node --test frameworks/nyx-js/tests/` (et le dossier de tests du jeu) |
+| nyx-js et modules purs du jeu (store, diff, règles, `Poller` avec horloge injectée) | `node:test` | `node --test "frameworks/nyx-js/tests/**/*.test.js"` (et le dossier de tests du jeu) |
 | Règles du jeu, PHP **et** JS | Fichier partagé `apps/ludo/shared/rule-cases.json` : état de départ, action, résultat attendu (coups légaux, nouvel état ou code d'erreur) | exécuté par les deux suites |
 | SASS | Compilation de fichiers de test + `grep` (nyx-sass.md § 9) | dans la CI |
 | Contrastes | `node scripts/contraste-tokens.mjs` | dans la CI |
@@ -75,3 +75,12 @@ Un navigateur piloté (Playwright, Selenium) automatiserait les parcours, mais i
 - ⚠️ Pas de mesure de couverture de code. La couverture est suivie **par exigence** : chaque cas du cahier renvoie à une user story ou à un risque.
 - ⚠️ Pas de simulacres (*mocks*) automatiques : on écrit de petites classes de remplacement (`FrozenClock`, `InMemory…Repository`), ce que facilitent les interfaces imposées par l'ADR 004.
 - ⚠️ Le DOM n'est pas testé automatiquement. `patch`, `mount` et les écouteurs sont vérifiés par l'application de démonstration (S2-11) et par les cahiers manuels.
+
+## Mise à jour du 27/12/2026 (S1-09)
+
+- **Commande JS** : Node 22 refuse un dossier comme argument de `node --test`. La commande devient `node --test "frameworks/nyx-js/tests/**/*.test.js"` (motif de fichiers).
+- **DOM testé en partie automatiquement**, contrairement à la dernière conséquence ci-dessus :
+  - un **faux DOM de test** (`frameworks/nyx-js/tests/support/fake-dom.js`, réservé aux tests) consigne chaque mutation. `mount`, `patch` et les écouteurs passent donc par `node --test` ;
+  - une **page de test** (`frameworks/nyx-js/tests/browser/vdom.html`) refait les vérifications clés avec un vrai `MutationObserver`, le vrai focus et la CSP de nginx.
+
+  La décision ne change pas : aucune bibliothèque, aucun navigateur piloté dans la CI. Les cahiers manuels restent nécessaires pour l'accessibilité réelle.

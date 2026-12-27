@@ -3,7 +3,7 @@
  * Complète les tests Node (faux DOM) : focus réel, CSP réelle, analyseur HTML réel.
  * Les résultats sont écrits par textContent, sans passer par le code vérifié.
  */
-import { Component, h, render } from '../../src/index.js';
+import { Component, Router, h, render } from '../../src/index.js';
 
 const stage = document.getElementById('stage');
 const results = [];
@@ -137,6 +137,48 @@ for (const [name, descriptor] of trapped) Object.defineProperty(Element.prototyp
   await new Promise((resolve) => setTimeout(resolve, 60));
   const stopped = ticksAtUnmount > 0 && ticks === ticksAtUnmount;
   results.push({ id: 'JS-COMP-03', label: 'setInterval réel arrêté au démontage', ok: stopped, detail: stopped ? '' : `${ticksAtUnmount} puis ${ticks} tic(s)` });
+}
+
+// Routeur (S1-11) avec la vraie History API : clic sur un lien, focus, titre, précédent.
+{
+  const container = document.createElement('div');
+  stage.appendChild(container);
+  const start = location.pathname;
+  const zone = start.replace(/[^/]*$/, 'zone/:id');
+  class Home extends Component {
+    render() {
+      return h('section', null, h('h1', null, 'Départ'), h('a', { href: zone.replace(':id', '7') }, 'Aller en zone 7'));
+    }
+  }
+  class Zone extends Component {
+    render() {
+      return h('section', null, h('h1', null, `Zone ${this.props.params.id}`));
+    }
+  }
+  const router = new Router({
+    appName: 'Démo',
+    routes: [
+      { path: start, view: Home, title: 'Départ' },
+      { path: zone, view: Zone, title: (match) => `Zone ${match.params.id}` },
+    ],
+  });
+  router.start(container);
+  const entries = history.length;
+  container.querySelector('a').click();
+  const h1 = container.querySelector('h1');
+  const forward = location.pathname.endsWith('/zone/7') && history.length === entries + 1
+    && h1?.textContent === 'Zone 7' && document.activeElement === h1 && h1.getAttribute('tabindex') === '-1'
+    && document.title === 'Zone 7 – Démo';
+  results.push({ id: 'JS-ROUT-02', label: 'clic sur un lien : nouvelle entrée sans rechargement, focus sur le h1, titre mis à jour', ok: forward, detail: forward ? '' : `${location.pathname}, ${history.length - entries} entrée(s), focus sur ${document.activeElement?.localName}, titre « ${document.title} »` });
+
+  await new Promise((resolve) => {
+    window.addEventListener('popstate', () => setTimeout(resolve, 0), { once: true });
+    history.back();
+  });
+  const back = container.querySelector('h1');
+  const returned = location.pathname === start && back?.textContent === 'Départ' && document.activeElement === back;
+  results.push({ id: 'JS-ROUT-04', label: 'précédent : la vue de départ revient et reçoit le focus', ok: returned, detail: returned ? '' : `${location.pathname}, « ${back?.textContent} », focus sur ${document.activeElement?.localName}` });
+  router.stop();
 }
 
 // L'onerror d'une image injectée serait asynchrone : on attend un peu avant de conclure.

@@ -38,6 +38,7 @@
 | 27/12/2026 | 12 — Console et migrations de nyx-php (S1-08) | Choix de l'accès aux données validés ; ajout de §4.15 « La console et les migrations de nyx-php » ; §9 : questions 50 à 52 |
 | 27/12/2026 | 13 — DOM virtuel de nyx-js (S1-09) | Choix de la console validés ; ajout de §4.16 « Le DOM virtuel de nyx-js » ; §9 : questions 53 à 55 |
 | 27/12/2026 | 14 — Composants et store de nyx-js (S1-10) | Choix du DOM virtuel validés ; ajout de §4.17 « Les composants et le store de nyx-js » ; §9 : questions 56 à 58 |
+| 27/12/2026 | 15 — Routeur de nyx-js (S1-11) | Choix des composants et du store validés ; ajout de §4.18 « Le routeur de nyx-js » ; §9 : questions 59 à 61 |
 
 ## Sommaire
 
@@ -1358,6 +1359,47 @@ Chaque requête porte un **numéro**. Si une réponse lente arrive après une pl
 
 ---
 
+### 4.18 Le routeur de nyx-js (S1-11)
+
+> Code : [frameworks/nyx-js/src/router/](frameworks/nyx-js/src/router/), [frameworks/nyx-js/src/a11y/focus.js](frameworks/nyx-js/src/a11y/focus.js). Tests : [frameworks/nyx-js/tests/router/](frameworks/nyx-js/tests/router/). Document : [nyx-js.md § 15.3](docs/architecture/nyx-js.md#153-routeur-s1-11-32).
+
+**Le problème.** L'application est une seule page HTML (SPA). Sans routeur, l'adresse ne change jamais : impossible de partager le lien d'un salon, et le bouton « Précédent » quitte l'application. Le routeur associe chaque adresse à une vue, et change l'adresse **sans recharger** la page.
+
+**La History API.** Le navigateur fournit trois outils :
+- `history.pushState(état, '', '/salon/42')` : ajoute une entrée à l'historique et change l'adresse affichée, sans charger de page ;
+- `history.replaceState(…)` : remplace l'entrée courante (utile pour une redirection) ;
+- l'événement `popstate` : déclenché par « Précédent » et « Suivant ». Le routeur relit alors l'adresse et affiche la bonne vue.
+
+Côté serveur, nginx renvoie `index.html` pour toute adresse inconnue : un lien partagé `/salon/42` ou un rechargement retombe donc sur l'application, qui affiche la bonne vue.
+
+**Déclarer les routes.**
+```js
+const router = new Router({
+  appName: 'Ludo',
+  routes: [
+    { path: '/', view: HomePage, title: 'Accueil' },
+    { path: '/items/:id', view: ItemPage, title: (m) => `Élément ${m.params.id}` },
+    { path: '/prive', view: PrivatePage, title: 'Espace privé', guard: requireSession },
+  ],
+});
+router.start(document.getElementById('app'));
+```
+`:id` est un **paramètre** : `/items/42` donne `params.id === '42'`. La vue reçoit `params`, `query` (la chaîne `?tri=nom` lue en objet) et le routeur lui-même.
+
+**Les liens.** On écrit de vrais liens `<a href="/items/42">`, qui marchent même sans JavaScript et que le clavier atteint avec `Tab`. Le routeur écoute les clics sur tout le document et intercepte ceux qui visent une page interne. Il laisse faire le navigateur quand l'utilisateur veut autre chose : `Ctrl+clic` (nouvel onglet), lien externe, téléchargement, ou ancre de la même page (le lien d'évitement « Aller au contenu »).
+
+**Les gardes.** Une garde est une fonction appelée avant d'afficher une page. Elle renvoie `true` pour laisser passer, ou une adresse de redirection. Sans session, `/prive` renvoie vers `/connexion?retour=%2Fprive`. La redirection **remplace** l'entrée : après connexion, « Précédent » ne ramène pas vers une page qui renverrait aussitôt à la connexion. Si deux gardes se renvoient l'une à l'autre, le routeur s'arrête après 10 redirections avec une erreur explicite, au lieu de bloquer l'onglet.
+
+**L'accessibilité.** Quand une SPA change de vue, un lecteur d'écran ne s'en aperçoit pas : aucune page ne se charge. Le routeur envoie donc deux signaux :
+1. `document.title` change (« Élément 42 – Ludo ») ;
+2. le focus va au `h1` de la nouvelle vue. Le `h1` reçoit `tabindex="-1"` : il peut recevoir le focus par script, sans s'ajouter à l'ordre de tabulation.
+
+Au **premier** affichage, le focus ne bouge pas : le lecteur d'écran lit déjà la page depuis le début.
+
+**Tests.** 28 nouveaux tests (cas JS-ROUT-01 à 04), donc 103 tests JS au total, avec une fausse fenêtre (adresse, historique, `popstate`). La page de test vérifie le clic, le focus, le titre et « Précédent » dans un vrai Chrome : 10 vérifications sur 10. La contre-épreuve a introduit dix-sept défauts. Seize ont été détectés d'emblée ; le dix-septième (deux routes qui partagent une vue) a révélé un test manquant, ajouté depuis.
+
+---
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -1703,3 +1745,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 56. Pourquoi regrouper les rendus dans une microtâche ? (Un clic peut déclencher plusieurs `setState`. Redessiner à chaque fois ferait plusieurs comparaisons d'arbres pour un seul affichage. La microtâche s'exécute juste après le code en cours, avant que le navigateur affiche quoi que ce soit : on ne dessine qu'une fois, sans retard visible. Le test JS-COMP-02 compte les rendus.)
 57. Comment être sûr qu'aucun minuteur ne tourne après la fermeture d'un écran ? (Le composant ne lance pas ses minuteurs lui-même : il passe par `this.every` ou `this.after`, qui les inscrivent dans une liste. Au démontage, le framework vide cette liste, même si `onUnmount` échoue. Le test remplace les minuteurs par des faux qui comptent ceux encore actifs : zéro après le démontage. Dans Chrome, un vrai `setInterval` s'arrête aussi.)
 58. Que se passe-t-il si deux chargements se croisent ? (Chaque requête porte un numéro. Seule la réponse de la dernière requête lancée est gardée : une réponse lente arrivée après une plus récente est ignorée, et l'écran ne revient jamais en arrière. C'est la même idée que le numéro de version de l'état de partie.)
+59. Comment une application d'une seule page change-t-elle d'adresse sans se recharger ? (Avec la History API : `pushState` ajoute une entrée et change l'adresse, l'événement `popstate` signale « Précédent » et « Suivant ». nginx renvoie `index.html` pour toute adresse inconnue, donc un lien partagé ou un rechargement affiche la bonne vue. Le test vérifie l'historique entrée par entrée, et la page de test le refait dans Chrome.)
+60. Comment un utilisateur de lecteur d'écran sait-il que la page a changé ? (Rien ne se charge, donc le routeur envoie deux signaux : le titre du document change, et le focus va au `h1` de la nouvelle vue, rendu focalisable par `tabindex="-1"`. Au premier affichage, le focus ne bouge pas : le lecteur lit déjà la page depuis le début. Un défaut introduit dans le focus fait échouer les tests et la page navigateur.)
+61. Pourquoi une garde redirige-t-elle en remplaçant l'entrée d'historique ? (Sinon, après la redirection vers `/connexion`, « Précédent » ramènerait à la page gardée, qui renverrait aussitôt à la connexion : l'utilisateur serait coincé. Avec `replaceState`, la page gardée ne laisse aucune trace. Et deux gardes qui se renvoient l'une à l'autre sont arrêtées après 10 redirections, avec une erreur claire.)

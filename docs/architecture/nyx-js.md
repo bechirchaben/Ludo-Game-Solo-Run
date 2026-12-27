@@ -607,3 +607,71 @@ Le dernier défaut est **équivalent** : le composant ignoré reste marqué, et 
 - 75 tests Node réussis ; journal : 0 erreur.
 
 Le script de vérification a d'abord signalé un échec, parce qu'il avait été lancé 5 s après le démarrage : n8n était encore « starting ». Relancé après 20 s : aucun échec. Projet supprimé ensuite.
+
+### 15.3 Routeur (S1-11, #32)
+
+| Conception (§ 8.2 et § 9) | Code livré | Raison |
+|---|---|---|
+| `new Router({ routes, notFound })` | En plus : `appName`, `notFoundTitle` et `window` (injectable). `start(conteneur)` affiche la page de l'adresse courante et branche les écouteurs ; `stop()` les retire et vide le conteneur | Les tests Node passent une fausse fenêtre (`tests/support/fake-browser.js`) : aucun navigateur n'est nécessaire |
+| Route `{ path, view, guard }` | En plus : `title`, en texte ou en fonction de la correspondance (`(m) => \`Élément ${m.params.id}\``) | Le titre du document est l'un des deux signaux de changement de page (§ 8.2) |
+| Paramètres `:id` | Décodés (`%20` → espace) ; segment vide refusé ; encodage invalide = pas de correspondance, donc page introuvable ; barre finale ignorée. La chaîne de requête est lue par `parseQuery` (une clé répétée garde sa dernière valeur) | Une adresse mal formée ne doit pas faire planter l'application |
+| Liens interceptés sauf `Ctrl+clic` et `target="_blank"` | Laissés aussi au navigateur : autre bouton que le principal, `download`, `rel="external"`, autre origine (`mailto:` compris), clic déjà annulé, et **ancre de la page courante** (`#contenu`) | Le lien d'évitement « Aller au contenu » doit continuer de fonctionner |
+| Garde : `true` ou adresse | Gardes **synchrones**. La redirection **remplace** l'entrée (`replaceState`) : la page gardée ne laisse aucune trace dans l'historique. Au-delà de 10 redirections enchaînées : erreur « redirections en boucle » | « Précédent » ne doit pas ramener vers une page qui renvoie aussitôt ailleurs. La session est déjà dans le store au moment de la garde |
+| Page introuvable, adresse inchangée | Vue par défaut (`main`, `h1` « Page introuvable », un paragraphe), remplaçable par `notFound` ; titre « Page introuvable – application » ; `router.current.route` vaut `null` | L'utilisateur voit l'adresse qu'il a saisie et peut la corriger |
+| Focus sur le `h1` après navigation | `focusHeading(conteneur)` : premier `h1`, rendu focalisable par `tabindex="-1"` (hors de l'ordre de tabulation) ; sans `h1`, le conteneur. **Pas de déplacement au premier affichage** | Au chargement, le lecteur d'écran lit déjà la page depuis le début |
+| — | Vue identifiée par le **chemin de la route** : même route avec un autre paramètre = instance conservée (`onUpdate`) ; autre route, même avec la même vue = vue recréée | `/items/1` → `/items/2` garde l'état d'affichage ; deux routes distinctes repartent d'un état neuf |
+| — | Défilement remis en haut à chaque `navigate()`, pas sur précédent et suivant | Au retour, le navigateur restaure lui-même la position |
+
+**Règles de fonctionnement retenues** (déduites, à valider) :
+- **pas de focus au premier affichage**, seulement après une navigation (lien, `navigate()`, précédent, suivant) ;
+- **gardes synchrones**, redirection par **remplacement** de l'entrée d'historique ;
+- **page introuvable sans changer l'adresse** ;
+- **ancres de la page courante laissées au navigateur** ;
+- **défilement en haut** à chaque `navigate()`, pas sur précédent ;
+- **titre** « titre de la route – nom de l'application », ou le titre seul sans nom d'application.
+
+**Cas de test livrés (S1-11).**
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| JS-ROUT-01 | `matchPath` (paramètres décodés, barre finale, encodage invalide, racine), `parseQuery`, `linkTarget` (ancêtre `<a>` le plus proche, touches de modification, bouton, `target`, `download`, `rel="external"`, autre origine, ancre de la page, adresse relative) | `tests/router/match.test.js` |
+| JS-ROUT-02 | Affichage au démarrage, `navigate`, précédent et suivant, `replace`, même adresse sans nouvelle entrée, clic intercepté, `Ctrl+clic` laissé au navigateur, page introuvable (par défaut et fournie), instance conservée ou recréée, `stop()` | `tests/router/router.test.js` |
+| JS-ROUT-03 | Garde sans session : redirection vers `/connexion?retour=…` par remplacement ; garde au démarrage ; garde qui reçoit la correspondance ; précédent vers une page gardée après déconnexion ; boucle de redirections | `tests/router/router.test.js` |
+| JS-ROUT-04 | Focus sur le `h1` (`tabindex="-1"`) et nouveau titre après navigation, précédent et suivant ; pas de focus au premier affichage ; vue sans `h1` ; titre sans nom d'application | `tests/router/router.test.js` |
+
+**Page de test** : deux vérifications ajoutées dans Chrome, avec la vraie History API :
+- un clic sur un lien ajoute une entrée sans recharger la page, donne le focus au `h1` et change le titre ;
+- précédent réaffiche la vue de départ et lui donne le focus.
+
+Avec un défaut introduit (focus jamais déplacé), la page affiche 8 sur 10, focus resté « sur button ».
+
+Résultat : **103 tests Node réussis** (75 + 28), et **10 vérifications sur 10** dans Chrome, servi avec l'en-tête CSP de nginx. Les tests ont été écrits avant le code ; ils échouaient d'abord parce que `links.js` et `Router` manquaient.
+
+Contre-épreuve : dix-sept défauts introduits l'un après l'autre, puis retirés.
+
+| Défaut introduit | Échecs signalés |
+|---|---|
+| Barre finale non ignorée | 1 |
+| Encodage invalide accepté | 1 |
+| Clic avec `Ctrl` intercepté | 2 |
+| Lien vers une autre origine intercepté | 1 |
+| Ancre de la page courante interceptée | 1 |
+| `target="_blank"` intercepté | 1 |
+| Redirection de garde par `pushState` | 1 |
+| Pas de limite aux redirections | test arrêté (boucle infinie) |
+| Focus déplacé au premier affichage | 1 |
+| Pas de focus après précédent | 1 |
+| Vue non identifiée par sa route | **0**, puis 1 |
+| Même adresse empilée deux fois | 1 |
+| Défilement non remis en haut | 1 |
+| `stop()` qui laisse l'écouteur de clic | 1 |
+| Titre sans nom d'application | 4 |
+| `h1` sans `tabindex` | 2 |
+| Focus toujours sur le conteneur | 2 |
+
+Le défaut « vue non identifiée par sa route » n'était pas détecté : aucun test n'avait deux routes avec la même vue. Ce test a été ajouté (deux routes, même vue : la vue est recréée).
+
+**Vérifié sur un clone neuf** (`APP_DEBUG=0`) :
+- nginx sert les nouveaux modules (`router/`, `a11y/`) en `application/javascript` ;
+- une adresse profonde (`/salon/abc?x=1`) renvoie la page de l'application (200, `text/html`) : indispensable pour qu'un lien partagé ou un rechargement fonctionne avec la History API ;
+- script de vérification sans échec (lancé 25 s après le démarrage) ; journal : 0 erreur. Projet supprimé ensuite.

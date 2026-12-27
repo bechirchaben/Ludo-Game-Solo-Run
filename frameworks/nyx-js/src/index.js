@@ -12,3 +12,5 @@ export { asyncAction, asyncReducer, idle } from './store/async.js';
 export { Router } from './router/router.js';
 export { matchPath, parseQuery } from './router/match.js';
 export { focusHeading } from './a11y/focus.js';
+export { HttpClient, createIdempotencyKey } from './http/http-client.js';
+export { HttpError } from './http/http-error.js';

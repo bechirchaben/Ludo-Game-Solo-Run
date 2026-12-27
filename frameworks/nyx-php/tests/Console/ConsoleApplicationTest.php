@@ -91,7 +91,7 @@ final class ConsoleApplicationTest extends TestCase
     /**
      * @case PHP-CLI-01
      * Codes de sortie : 0 succès, 1 échec, 2 mauvaise utilisation. Une exception donne son
-     * message sur la sortie d'erreur, sans trace ; une commande inconnue rappelle la liste.
+     * message sur la sortie d'erreur, sans trace ; une commande inconnue, une seule ligne.
      */
     public function testExitCodesAndErrors(): void
     {
@@ -108,8 +108,8 @@ final class ConsoleApplicationTest extends TestCase
 
         $captured = new CapturedOutput();
         $this->assertSame(2, $app->run(['bin/nyx', 'inconnue'], $captured->output));
-        $this->assertStringContainsString('Commande inconnue : « inconnue ».', $captured->err());
-        $this->assertStringContainsString('items:fail', $captured->out(), 'la liste est rappelée');
+        $this->assertSame("Commande inconnue : « inconnue ». « nyx list » affiche les commandes.\n", $captured->err());
+        $this->assertSame('', $captured->out(), 'une seule ligne : le journal du planificateur reste lisible');
 
         $refused = [
             'nom vide' => '',

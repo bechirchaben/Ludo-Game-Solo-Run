@@ -9,7 +9,8 @@ namespace Nyx\Console;
  * code de sortie.
  *
  * - Sans commande, ou avec `list` : liste des commandes, par ordre alphabétique.
- * - Commande inconnue : message, rappel de la liste, code 2.
+ * - Commande inconnue : une ligne sur la sortie d'erreur (comment voir la liste), code 2.
+ *   Pas de liste complète : le planificateur garde la sortie dans son journal.
  * - Exception dans une commande : son message sur la sortie d'erreur, sans trace, code 1.
  *
  * @pattern Command
@@ -61,8 +62,7 @@ final class ConsoleApplication
         }
         $command = $this->commands[$name] ?? null;
         if ($command === null) {
-            $output->error(sprintf('Commande inconnue : « %s ».', $name));
-            $this->list($output);
+            $output->error(sprintf('Commande inconnue : « %s ». « %s list » affiche les commandes.', $name, $this->name));
 
             return 2;
         }

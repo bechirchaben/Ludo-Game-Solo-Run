@@ -43,6 +43,7 @@
 | 27/12/2026 | 17 — type_checker de nyx-js (S1-13) | Choix du client HTTP validés ; format « v3 » tranché (support indisponible) ; ajout de §4.20 « Le type_checker de nyx-js » ; §5.15 mis à jour ; §9 : questions 65 à 67 |
 | 27/12/2026 | 18 — Framework SASS nyx-sass (S1-14) | Choix du type_checker validés ; ajout de §4.21 « Le framework SASS nyx-sass » ; §5.17 mis à jour ; §9 : questions 68 à 70 |
 | 27/12/2026 | 19 — Maquettes haute fidélité (S1-15) | Choix de nyx-sass validés ; ajout de §4.22 « Les maquettes haute fidélité » ; §9 : questions 71 à 73 |
+| 27/12/2026 | 20 — CI, version 0.1.0 et revue du Sprint 1 (S1-16) | Choix des maquettes validés ; ajout de §4.23 « L'intégration continue et la version 0.1.0 » ; §9 : questions 74 à 76 |
 
 ## Sommaire
 
@@ -1557,6 +1558,56 @@ Ces trois règles reprennent la liste des sélecteurs des thèmes : sans elle, l
 
 Un troisième défaut était **équivalent** : il ne changeait rien, car ce n'était pas la vraie cause du débordement.
 
+### 4.23 L'intégration continue et la version 0.1.0 (S1-16)
+
+> Fichier : [.github/workflows/ci.yml](.github/workflows/ci.yml). Document : [integration-continue.md](docs/architecture/integration-continue.md). Revue du sprint : [sprint-1.md](docs/pilotage/revues/sprint-1.md).
+
+**Le problème.** Jusqu'ici, chaque ticket était vérifié sur le poste : tests PHP, tests JS, compilation SASS, pages de test, clone neuf. Rien n'empêchait d'oublier une de ces étapes, ni de casser un ticket précédent sans le voir. Le sujet demande aussi une CI (exigence Q2).
+
+**L'intégration continue, en une phrase.** À chaque PR, une machine neuve de GitHub récupère le code et relance **toutes** les vérifications. La PR affiche une coche verte ou une croix rouge, avec le détail de l'étape en échec.
+
+**Comment le fichier est organisé.** Un *workflow* GitHub Actions est un fichier YAML dans `.github/workflows/`. Il contient :
+- `on:` : les déclencheurs (PR vers `main`, push sur `main`, lancement à la main) ;
+- `permissions: contents: read` : la CI peut lire le dépôt, rien de plus ;
+- `jobs:` : des **tâches** indépendantes, chacune sur sa propre machine, qui tournent **en parallèle** ;
+- dans chaque tâche, des `steps:` exécutés dans l'ordre. `uses:` appelle une action publiée (récupérer le code, installer Node ou PHP) ; `run:` lance une commande shell.
+
+**Les cinq tâches.**
+1. **Contrôles statiques** : règle d'or, `var`, `innerHTML`, `px`, secrets, identifiants de cas, contrastes.
+2. **PHP 8.2** : syntaxe de chaque fichier (`php -l`), PHPStan, tests. 8.2 est la version **minimale** annoncée par `composer.json` ; l'image Docker est en 8.3. Si un fichier utilisait une nouveauté de 8.3, cette tâche échouerait.
+3. **JavaScript** : `node --test`.
+4. **SASS et navigateur** : tests de compilation, feuille du jeu sans `px`, pages de test dans Chrome, audit des maquettes.
+5. **Pile Docker** : la pile complète démarre comme chez le jury, le script de vérification passe, et les tests PHP tournent **avec PostgreSQL**, sans aucun test ignoré.
+
+**Le principe le plus important : aucune commande propre à la CI.** Chaque étape est une commande déjà documentée dans CLAUDE.md § 9. Si la CI échoue, la même commande échoue sur le poste, avec le même message. On corrige donc sans deviner.
+
+**PHPStan, l'analyse statique.** PHPStan lit le code **sans l'exécuter** et cherche les erreurs de type : une méthode appelée sur une valeur qui peut être `null`, un tableau utilisé comme une chaîne… Le **niveau 9** est le plus strict avant le niveau maximal : toute valeur de type `mixed` (par exemple une case de `$_SERVER` ou une ligne lue en base) doit être vérifiée avant d'être utilisée. Exemple corrigé dans `Request` :
+
+```php
+$method = $server['REQUEST_METHOD'] ?? 'GET';
+$method = is_string($method) ? $method : 'GET';   // $_SERVER peut contenir n'importe quoi
+```
+
+Le conteneur d'injection est devenu **générique** pour PHPStan : `get(Foo::class)` est reconnu comme renvoyant un `Foo` (annotation `@template T` et `class-string<T>`).
+
+**Les contrôles statiques, et l'action A3.** `scripts/controles-statiques.mjs` lit les fichiers suivis par Git et applique six règles du projet. La sixième répond à la rétrospective du Sprint 0 : les identifiants de cas avaient dérivé (`GAME-*` dans le backlog). Le script **lit les préfixes dans le tableau de la stratégie de tests** : ajouter une famille, c'est ajouter une ligne au tableau, sans liste recopiée.
+
+**Piloter Chrome sans bibliothèque.** Les pages de test écrivent leur verdict dans `<html data-result="ok">`. Le script les ouvre dans Chrome sans interface et dialogue avec lui par le **protocole DevTools** : un WebSocket sur lequel on envoie des commandes JSON (`Page.navigate`, `Emulation.setEmulatedMedia` pour simuler le thème sombre ou le contraste élevé, `Runtime.evaluate` pour lire le verdict). Node 22 fournit `WebSocket` et `fetch` : aucune bibliothèque n'est nécessaire. Cela met à jour l'ADR 008, qui excluait jusqu'ici tout navigateur piloté dans la CI.
+
+**Ce que la CI a trouvé à sa première exécution.**
+1. **Aucun test trouvé dans la pile Docker.** Le nouvel entrypoint lance `composer dump-autoload` (rien à télécharger). Sur un clone neuf, Composer ne sait pas si la dernière installation était en mode développement : il suppose que non, et omet `autoload-dev`, donc les classes de test. Correction : `--dev` explicite.
+2. **Une feuille compilée illisible.** Le conteneur Dart Sass tourne en root : `dist/nyx.css` appartenait à root, et Node, lancé par l'utilisateur de la machine, ne pouvait pas le lire. Correction : `docker run --user "$(id -u):$(id -g)"`.
+3. **Un vrai défaut du framework** ([#122](https://github.com/bechirchaben/Ludo-Game-Solo-Run/issues/122)). Sous PHP 8.2 sans php.ini de production, une erreur fatale affichait « Fatal error: … » **avant** le JSON. `ErrorGuard` produit lui-même la réponse d'erreur : il coupe désormais l'affichage natif (`ini_set('display_errors', '0')`).
+
+Le piège de `tee` : `commande | tee fichier` renvoie le code de sortie de `tee`, donc 0 même si la commande échoue. `set -o pipefail` fait remonter l'échec.
+
+**Comment savoir que la CI sait échouer (contre-épreuve).** Chaque contrôle a été cassé exprès : un `Cas GAME-01` dans le backlog, le mot `pawn` dans le framework, un `var`, un `innerHTML`, un `px`, un `.env` versionné, un nœud texte rendu par `innerHTML`, une requête média cassée dans la feuille compilée. Les huit mutants ont tous été détectés.
+
+**Versionner les frameworks : SemVer, CHANGELOG et tags.**
+- **SemVer** (`MAJEUR.MINEUR.CORRECTIF`) : le correctif ne change aucun comportement attendu, le mineur ajoute sans rien casser, le majeur casse. Avant 1.0.0, l'API peut encore évoluer d'une version mineure à l'autre.
+- **CHANGELOG** (format *Keep a Changelog*) : la section `[Non publié]` reçoit chaque changement au fil des tickets ; à la publication, elle devient `[0.1.0] - 2026-12-27` et une nouvelle section vide la précède.
+- **Tag annoté** : un nom fixe sur un commit (`git tag -a php-v0.1.0`). Trois frameworks dans un seul dépôt, donc un **préfixe par framework** (`php-`, `js-`, `sass-`). Les tags sont posés **après** la fusion, sur le commit de `main` dont la CI est verte : le tag désigne exactement le code vérifié.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -1768,7 +1819,7 @@ Registre des traitements (quelle donnée, pourquoi, combien de temps, qui la re�
 **Ce que tu produis** : Docker en une commande ; nyx-php (noyau, routeur, DI, middlewares, validation, DAL, CLI) ; nyx-js (vDOM, composants, store, routeur, client HTTP, type_checker) ; nyx-sass (tokens, mixins, fonctions, thèmes) ; CI ; 3 tags.
 **Méthode** : petits incréments testés (skill `incremental-implementation` + `test-driven-development`) : écrire le cas de test, le faire passer, valider, committer.
 **Piège** : sur-concevoir. Le framework doit couvrir **les besoins du jeu + les exigences du sujet**, pas plus.
-**Fini quand** : CI verte, 3 tags v0.1.0, revue écrite.
+**Fini quand** : CI verte, 3 tags v0.1.0, revue écrite. **Atteint le 27/12** (§4.23, [revue](docs/pilotage/revues/sprint-1.md)).
 
 ### Sprint 2 — Tranche verticale jouable (31/12 → 06/01)
 **Pourquoi « vertical »** : plutôt que faire toute la BDD, puis toute l'API, puis toute l'UI, on livre un **parcours complet** qui marche de bout en bout : s'inscrire → salon → salle d'attente → partie de Ludo classique à 3. Ça réduit le risque : à la fin du sprint, on a un jeu jouable.
@@ -1920,3 +1971,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 71. Pourquoi des maquettes en HTML plutôt que dans Figma ? (Elles utilisent les mêmes tokens et le même CSS que l'application : les contrastes mesurés sont ceux du vrai code. Un script les régénère et les audite en une commande, et Git montre ce qui a changé. Figma reste une alternative pour dessiner librement, mais rien n'y garantirait les couleurs réelles.)
 72. Comment avez-vous vérifié les contrastes sur les maquettes ? (Un audit exécuté dans Chrome : pour chaque texte et chaque icône, il compose les fonds semi-transparents jusqu'à un fond opaque et calcule le rapport WCAG. Seuils : 4,5 pour le texte, 3 pour le grand texte et les icônes, en thème clair et en thème sombre. Il a trouvé un vrai défaut, l'or du jour en thème sombre à 2,7:1, qui a été corrigé.)
 73. Pourquoi votre grille débordait-elle sur mobile alors que vous utilisiez `1fr` ? (`1fr` vaut `minmax(auto, 1fr)` : la colonne ne descend pas sous la largeur minimale de son contenu. Avec `minmax(0, 1fr)`, elle peut rétrécir. L'audit le détecte en comparant chaque élément à la largeur de l'écran.)
+74. À quoi sert votre CI, et que vérifie-t-elle ? (À chaque PR, une machine neuve relance toutes les vérifications du projet en cinq tâches parallèles : contrôles statiques, PHP 8.2 avec PHPStan, JavaScript, SASS et pages de test dans Chrome, pile Docker complète avec les tests PostgreSQL. Les commandes sont celles du poste : un échec se reproduit à l'identique.)
+75. Comment prouvez-vous qu'un contrôle de la CI n'est pas toujours vert ? (Par des contre-épreuves : chaque contrôle a été cassé exprès, par exemple un identifiant `GAME-01` dans le backlog ou un nœud texte rendu par `innerHTML`, et la CI a échoué à chaque fois. Sa première exécution a aussi trouvé trois vrais défauts, dont une anomalie d'`ErrorGuard` sous PHP 8.2.)
+76. Pourquoi trois tags différents pour une seule version 0.1.0 ? (Les trois frameworks sont indépendants et versionnés séparément selon SemVer, dans un seul dépôt. Un préfixe par framework (`php-v0.1.0`, `js-v0.1.0`, `sass-v0.1.0`) permet de faire évoluer l'un sans publier les autres. Le tag est posé sur le commit de `main` dont la CI est verte.)

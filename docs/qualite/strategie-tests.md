@@ -39,7 +39,7 @@ Du plus rapide et nombreux au plus lent et rare :
 | **Recette** | `REC-` | Parcours complets de bout en bout, sur Firefox et Chrome ; les 2 parcours avec n8n forment la famille `REC-NC-` | Cahier manuel | Non | Fin de chaque sprint (parcours disponibles), campagne complète au Sprint 4 (S4-02) |
 | **No code** | `REC-NC-` | Scénarios n8n : déclencheur, condition, action ; webhook falsifié ou rejoué refusé | Cahier manuel + cas `INT-` côté API | En partie | Sprint 3, puis recette |
 
-**Pourquoi cette répartition.** La logique (règles, framework) est testée en masse et en millisecondes. Ce qui dépend d'un humain (lecteur d'écran, ressenti d'un parcours) est testé moins souvent, mais toujours avec le même gabarit. Le DOM n'est pas testé automatiquement (ADR 008) : `patch`, `mount` et les écouteurs sont couverts par l'application de démonstration (S2-11) et par les cas `A11Y-` et `REC-`.
+**Pourquoi cette répartition.** La logique (règles, framework) est testée en masse et en millisecondes. Ce qui dépend d'un humain (lecteur d'écran, ressenti d'un parcours) est testé moins souvent, mais toujours avec le même gabarit. Le DOM est testé en partie automatiquement : un faux DOM sous Node, et des pages de test dans Chrome rejouées par la CI (ADR 008, mises à jour du 27/12/2026). Les parcours complets restent couverts par l'application de démonstration (S2-11) et par les cas `A11Y-` et `REC-`.
 
 ## 3. Lien avec les user stories
 
@@ -132,7 +132,7 @@ Un identifiant n'est **jamais réutilisé** : un cas supprimé garde son numéro
 | Moment | Ce qui tourne | Preuve |
 |---|---|---|
 | Avant chaque commit (poste) | Tests du module modifié (`bin/nyx test`, `node --test`) | — |
-| Chaque PR (CI, S1-16) | `STAT-`, `PHP-`, `JS-`, `RULE-`, `INT-`, `SYNC-`, `CONC-` | Coche verte obligatoire avant fusion (`main` protégée) |
+| Chaque PR ([CI](../architecture/integration-continue.md), S1-16) | `STAT-`, `PHP-`, `JS-`, `SASS-`, `RULE-`, `INT-`, `SYNC-`, `CONC-` ; contrastes et débordements des maquettes | Coche verte avant fusion (exigée par le jeu de règles de `main` : proposé en S1-16) |
 | Fin de chaque sprint | Campagne : cahiers manuels (`A11Y-`, `REC-`, `REC-NC-`) des fonctions livrées, plus un rappel de la dernière CI verte | Tableau de campagne daté dans `docs/pilotage/revues/sprint-N.md` |
 | Sprint 4 | Campagne complète (S4-01, S4-02), audit de sécurité (S4-03), audit RGAA (S4-04) | `docs/qualite/cahiers/`, rapports d'audit |
 

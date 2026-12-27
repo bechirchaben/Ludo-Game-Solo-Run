@@ -1,5 +1,7 @@
 # Ludo: Realm of Shadows — Studio Nyx
 
+[![CI](https://github.com/bechirchaben/Ludo-Game-Solo-Run/actions/workflows/ci.yml/badge.svg)](https://github.com/bechirchaben/Ludo-Game-Solo-Run/actions/workflows/ci.yml)
+
 > Projet semestriel S1 3A — RNCP 42200 Bloc 2 (Développement Web) — École .decode
 > Jeu de plateau multijoueur au tour par tour (**angle A**), 3 à 4 joueurs, joué dans le navigateur, sans rechargement de page.
 > Construit avec **trois frameworks maison** : `nyx-php` (API), `nyx-js` (front « mini-React ») et `nyx-sass` (design system).
@@ -59,6 +61,8 @@ Les ports ne sont ouverts que sur la machine (`127.0.0.1`). Détail des services
 | [docs/pilotage/ROADMAP.md](docs/pilotage/ROADMAP.md) | Feuille de route (diagramme de Gantt) |
 | [docs/pilotage/EXIGENCES.md](docs/pilotage/EXIGENCES.md) | Matrice de traçabilité sujet → livrable → sprint |
 | [docs/pilotage/SUIVI.md](docs/pilotage/SUIVI.md) | État d'avancement, mis à jour à chaque session |
+| [docs/architecture/integration-continue.md](docs/architecture/integration-continue.md) | CI (5 tâches à chaque PR) et publication des versions des frameworks |
+| [docs/pilotage/revues/](docs/pilotage/revues/) | Revues et rétrospectives de sprint |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow Git, conventions de commit, revue |
 | [CLAUDE.md](CLAUDE.md) | Fichier d'instructions pour les assistants de code (livrable Q3) |
 

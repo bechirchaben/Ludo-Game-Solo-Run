@@ -6,6 +6,10 @@ Tags Git : `js-vX.Y.Z`.
 
 ## [Non publié]
 
+## [0.1.0] - 2026-12-27
+
+Première version publiée, fin du sprint 1 (S1-16, #37). Tag Git : `js-v0.1.0`.
+
 ### Ajouté
 - Structure initiale du dossier.
 - **DOM virtuel** (S1-09, #30) :

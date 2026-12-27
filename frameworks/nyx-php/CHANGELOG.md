@@ -6,6 +6,10 @@ Tags Git : `php-vX.Y.Z`.
 
 ## [Non publié]
 
+## [0.1.0] - 2026-12-27
+
+Première version publiée, fin du sprint 1 (S1-16, #37). Tag Git : `php-v0.1.0`.
+
 ### Ajouté
 - Structure initiale du dossier.
 - **Noyau HTTP** (S1-02, #23) :
@@ -66,3 +70,7 @@ Tags Git : `php-vX.Y.Z`.
 - `Connection::fromConfig()` ne lit la configuration qu'à la connexion : sans variables `DB_*`, ce qui ne touche pas la base fonctionne (S1-08).
 - `HttpException::tooManyRequests()` ajoute `details.retryAfter`, comme le contrat (`RateLimited` dans openapi.yaml) (S1-05).
 - `RoutingHandler` accepte une fonction de résolution des middlewares de route (S1-05).
+- Code vérifié par PHPStan au niveau 9 dans la CI (S1-16, #37) : `ContainerInterface::get()` est générique (`class-string<T>` → `T`) ; un identifiant qui n'est ni une classe ni une interface lève `NotFoundException` (au lieu d'une `ReflectionException`) ; les valeurs lues dans `$_SERVER` et en base sont vérifiées avant usage.
+
+### Corrigé
+- `ErrorGuard::register()` coupe l'affichage natif des erreurs (`display_errors`) : sans php.ini qui le fasse (serveur intégré, CLI, PHP de la CI), le texte « Fatal error » précédait la réponse JSON (S1-16, #37).

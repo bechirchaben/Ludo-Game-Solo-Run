@@ -84,3 +84,22 @@ Un navigateur piloté (Playwright, Selenium) automatiserait les parcours, mais i
   - une **page de test** (`frameworks/nyx-js/tests/browser/vdom.html`) refait les vérifications clés avec un vrai `MutationObserver`, le vrai focus et la CSP de nginx.
 
   La décision ne change pas : aucune bibliothèque, aucun navigateur piloté dans la CI. Les cahiers manuels restent nécessaires pour l'accessibilité réelle.
+
+## Mise à jour du 27/12/2026 (S1-16)
+
+**Un navigateur piloté dans la CI, sans bibliothèque.** La mise à jour précédente excluait tout navigateur piloté dans la CI. S1-16 revient sur ce point (**à valider**), pour une raison précise : les pages de test de nyx-js et de nyx-sass, et l'audit des maquettes, ne tournaient que sur le poste. Une régression de la cascade des thèmes ou de la CSP pouvait donc passer entre deux tickets.
+
+| | Playwright ou Puppeteer (écartés en S0-20) | **Protocole DevTools de Chrome, appelé directement** (choisi) |
+|---|---|---|
+| Dépendance | Paquet npm, navigateur téléchargé | Aucune : `fetch` et `WebSocket` natifs de Node 22 ; Chrome est préinstallé sur `ubuntu-latest` |
+| Taille | — | Environ 120 lignes ([scripts/lib/navigateur.mjs](../../scripts/lib/navigateur.mjs)) |
+| Usage | Parcours complets de l'interface | **Lire le verdict** de pages de test existantes (`data-result`) et auditer les maquettes, sous 9 combinaisons de préférences média |
+
+Ce qui ne change pas :
+- aucune bibliothèque, ni à l'exécution ni pour les tests ;
+- les parcours de l'interface et l'accessibilité réelle (NVDA, clavier) restent dans les cahiers manuels ;
+- le script de pilotage vit dans `scripts/`, pas dans les frameworks.
+
+Détail : [integration-continue.md § 4](../architecture/integration-continue.md#4-les-pages-de-test-dans-un-vrai-navigateur).
+
+**PHPStan configuré** ([phpstan.neon.dist](../../phpstan.neon.dist)) : niveau 9 sur le framework et l'API, `treatPhpDocTypesAsCertain: false` (un type écrit en PHPDoc ne dispense pas de vérifier une valeur venue de l'extérieur), une seule exception ciblée et comptée (les fabriques de règles du `Validator`, qui reçoivent toujours la sortie d'`explode()`). Niveau 9 et exception : **à valider**.

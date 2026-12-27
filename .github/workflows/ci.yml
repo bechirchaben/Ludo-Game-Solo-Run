@@ -96,10 +96,11 @@ jobs:
         run: docker build -t ludo-sass:dev docker/sass
       - name: Tests de compilation de nyx-sass (écrivent dist/nyx.css)
         run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work --entrypoint sh ludo-sass:dev frameworks/nyx-sass/tests/run-tests.sh
-      - name: Compilation de la feuille du jeu (main.scss)
+      - name: Compilation de la feuille du jeu (main.scss), aucun px dans le CSS produit
         run: |
           docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work ludo-sass:dev
           test -s apps/ludo/web/assets/css/app.css
+          if grep -nE '[0-9.]+px' apps/ludo/web/assets/css/app.css; then echo "::error::valeur en px dans app.css"; exit 1; fi
           echo "app.css : $(wc -c < apps/ludo/web/assets/css/app.css) octets."
       - name: Pages de test dans Chrome (DOM virtuel, thèmes sous 9 préférences média)
         run: node scripts/pages-de-test.mjs

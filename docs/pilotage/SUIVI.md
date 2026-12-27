@@ -6,35 +6,48 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 27/12/2026 (session 19, Sprint 1) |
-| **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) ; Sprint 0 terminé (Go J3 validé le 24/12) |
-| **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; prochain : v0.1.0 des frameworks le mer. 30/12 (fin du Sprint 1) |
+| **Date de mise à jour** | 27/12/2026 (session 20, fin du Sprint 1) |
+| **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) : 16 tickets sur 16, [revue](revues/sprint-1.md) tenue le 27/12 ; Sprint 2 proposé dès le 28/12 (à valider) |
+| **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; v0.1.0 des frameworks : tags à poser après la fusion de S1-16 ; prochain : v0.2.0 et revue du Sprint 2 le 06/01 |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-15** (#36) : valider les choix des maquettes, listés dans [decisions.md](decisions.md) et [maquettes-haute-fidelite.md § 4](../maquettes/maquettes-haute-fidelite.md#4-décisions-prises-par-ces-maquettes-à-valider) :
-   - maquettes HTML exportées en PNG plutôt que Figma, 18 captures ;
-   - thème sombre : sièges et or en valeurs de nuit ;
-   - tokens du jeu écrits dès S1-15, prototypes de composants dans `docs/` ;
-   - numéros sur les cases vides seulement, en-tête mobile sur deux lignes, boutons de rejeu en icônes sur mobile, partie sur 90rem ;
-   - correction de nyx-sass (zone `[data-nyx-theme]` qui redéclare texte et fond).
+1. **S1-16** (#37) : valider les choix de la CI et de la version 0.1.0, listés dans [decisions.md](decisions.md) et la [revue du Sprint 1](revues/sprint-1.md) :
+   - 5 tâches de CI, PHP 8.2 en plus de l'image 8.3, 0 test ignoré exigé dans la pile Docker ;
+   - PHPStan niveau 9, `treatPhpDocTypesAsCertain: false`, une exception ciblée ;
+   - navigateur piloté dans la CI sans bibliothèque (mise à jour de l'ADR 008) ;
+   - entrypoint en `composer dump-autoload --dev` ;
+   - famille `SASS-`, renommage `INT-IA-01`, 2 anomalies enregistrées (#121, #122) ;
+   - Sprint 2 avancé au 28/12, CI exigée avant fusion (réglage du dépôt à confirmer).
 
-   Puis fusionner la PR `feat/36-maquettes-hf`. Régénérer : `node scripts/maquettes-haute-fidelite.mjs`.
-2. **S0-01** (#1, reporté au Sprint 1, action A1 de la rétrospective) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S1-16** (#37) : CI GitHub Actions (tests PHP, JS, SASS, pages de test et audit des maquettes), release v0.1.0 des trois frameworks et revue du Sprint 1.
+   Puis fusionner la PR #120, poser les tags `php-v0.1.0`, `js-v0.1.0`, `sass-v0.1.0` sur `main` après une CI verte ([procédure](../architecture/integration-continue.md#7-publier-une-version-des-frameworks)).
+2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
+3. **S2-01** (#38) : migrations du schéma du jeu et données de démonstration (premier ticket du Sprint 2). Si S0-01 n'a pas de réponse, commencer par S2-02 (comptes).
 4. **Points laissés par S1-01 et S1-05** :
-   - commandes `timers:tick`, `rooms:expire` et `purge` à livrer : le planificateur les signale absentes, en une ligne chacune ;
+   - commandes `rooms:expire` (S2-05), `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune ;
    - règle personnalisée « 72 octets au plus » pour le mot de passe (registre RGPD § 5), avec les comptes (#39) ;
    - adapter `SlidingWindowRateLimiter` à `Connection` (il attend encore un objet PDO) au moment de le câbler ;
-   - câbler `RateLimitMiddleware` (120 par minute, `RATE_LIMIT_PER_MINUTE`) et `SlidingWindowRateLimiter` après S1-07 et S1-08 ; le vérificateur de jetons avec les comptes (#39) ;
-   - pages de test du DOM virtuel et de nyx-sass, et tests SASS, à lancer par la CI (S1-16) ;
+   - câbler `RateLimitMiddleware` (120 par minute, `RATE_LIMIT_PER_MINUTE`) et `SlidingWindowRateLimiter` ; le vérificateur de jetons avec les comptes (#39) ;
    - secret HMAC côté n8n sans `$env` (S2-12) ;
-   - `timers:tick` silencieux quand il n'a rien fait (S3-04).
-5. **Actions de la rétrospective** : noter le temps passé par ticket dans le [journal de contribution](journal-contribution.md) (A2) ; contrôle des identifiants de cas dans la CI, avec S1-16 (A3).
+   - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
+   - cas `CONC-` dans une tâche CI séparée (S2-08).
+5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3).
 
 ## Sessions
+
+### Session 20 — 27/12/2026 — CI, version 0.1.0 et revue du Sprint 1 (S1-16)
+**Fait** :
+- **Ouverture.** PR #119 fusionnée (#36 terminé), choix des maquettes validés ; #37 passé en cours, branche `chore/37-ci-release`.
+- **CI** [.github/workflows/ci.yml](../../.github/workflows/ci.yml) : 5 tâches parallèles (contrôles statiques, PHP 8.2, JS, SASS et navigateur, pile Docker). Verte sur la PR #120. Document : [integration-continue.md](../architecture/integration-continue.md).
+- **Outils** : PHPStan 2 niveau 9 ([phpstan.neon.dist](../../phpstan.neon.dist)) et corrections de typage dans nyx-php ; [controles-statiques.mjs](../../scripts/controles-statiques.mjs) (STAT-01 à 06, dont l'action A3) ; [pages-de-test.mjs](../../scripts/pages-de-test.mjs) et [lib/navigateur.mjs](../../scripts/lib/navigateur.mjs), partagé avec l'audit des maquettes.
+- **Défauts trouvés** : anomalie #122 (`ErrorGuard` sous PHP 8.2 sans php.ini) corrigée ; autochargeur des tests absent sur un clone neuf (`dump-autoload --dev`) ; feuilles compilées illisibles dans la CI (conteneur root). Anomalie #121 (S1-15) enregistrée a posteriori.
+- **Contre-épreuves** : 8 mutants, 8 détectés (STAT-01 à 06, vdom, thèmes).
+- **Version 0.1.0** : CHANGELOG et README des trois frameworks ; tags à poser après la fusion.
+- **Revue et rétrospective** : [sprint-1.md](revues/sprint-1.md) (16 tickets sur 16, campagne de vérification, actions B1 à B3).
+- **Vérifications** : CI verte (156 tests JS, 112 tests PHP dans la pile dont 0 ignoré, 107 sous PHP 8.2 sans base, 10 combinaisons de pages, audit des maquettes) ; clone neuf sur le poste.
+- **Documents mis à jour** : integration-continue.md et sprint-1.md (nouveaux), ADR 008, docker.md, nyx-sass.md, strategie-tests.md, suivi-anomalies.md, EXIGENCES (Q1, Q2), decisions.md, README, CLAUDE.md (§ 9), backlog et issue #63 (`INT-IA-01`).
 
 ### Session 19 — 27/12/2026 — Maquettes haute fidélité (S1-15)
 **Fait** :

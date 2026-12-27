@@ -44,6 +44,7 @@
 | 27/12/2026 | 18 — Framework SASS nyx-sass (S1-14) | Choix du type_checker validés ; ajout de §4.21 « Le framework SASS nyx-sass » ; §5.17 mis à jour ; §9 : questions 68 à 70 |
 | 27/12/2026 | 19 — Maquettes haute fidélité (S1-15) | Choix de nyx-sass validés ; ajout de §4.22 « Les maquettes haute fidélité » ; §9 : questions 71 à 73 |
 | 27/12/2026 | 20 — CI, version 0.1.0 et revue du Sprint 1 (S1-16) | Choix des maquettes validés ; ajout de §4.23 « L'intégration continue et la version 0.1.0 » ; §9 : questions 74 à 76 |
+| 27/12/2026 | 21 — Schéma SQL et jeu de démonstration (S2-01) | Choix de la CI validés ; ajout de §4.24 « Le schéma SQL et le jeu de démonstration » ; §9 : questions 77 à 79 |
 
 ## Sommaire
 
@@ -1608,6 +1609,75 @@ Le piège de `tee` : `commande | tee fichier` renvoie le code de sortie de `tee`
 - **CHANGELOG** (format *Keep a Changelog*) : la section `[Non publié]` reçoit chaque changement au fil des tickets ; à la publication, elle devient `[0.1.0] - 2026-12-27` et une nouvelle section vide la précède.
 - **Tag annoté** : un nom fixe sur un commit (`git tag -a php-v0.1.0`). Trois frameworks dans un seul dépôt, donc un **préfixe par framework** (`php-`, `js-`, `sass-`). Les tags sont posés **après** la fusion, sur le commit de `main` dont la CI est verte : le tag désigne exactement le code vérifié.
 
+### 4.24 Le schéma SQL et le jeu de démonstration (S2-01)
+
+> Fichiers : [apps/ludo/api/migrations/](apps/ludo/api/migrations/) (5 migrations), [DemoSeeder.php](apps/ludo/api/src/Seed/DemoSeeder.php), tests dans [apps/ludo/api/tests/](apps/ludo/api/tests/). Document : [comptes-test.md](docs/comptes-test.md).
+
+**Le problème.** Le modèle de données (S0-08) décrivait 13 tables sur le papier. Il faut maintenant les créer dans PostgreSQL, avec toutes leurs contraintes, et remplir la base pour la démonstration : le sujet demande au moins 50 joueurs, 1 000 parties terminées avec leur historique, et 4 comptes de test documentés. Le tout doit se charger en moins d'une minute.
+
+**Une migration, c'est quoi.** Un fichier SQL numéroté (`0001_comptes.sql`), appliqué **une seule fois**. Le `Migrator` de nyx-php (S1-08) note chaque fichier appliqué dans la table `nyx_migrations`, avec son empreinte : modifier après coup un fichier déjà appliqué est détecté. Chaque fichier s'exécute dans une transaction. PostgreSQL annule aussi les `CREATE TABLE` en cas d'erreur : un fichier est appliqué en entier, ou pas du tout. Les tables sont réparties en **5 fichiers par domaine** : comptes, parties, cartes, chat, journaux. L'ordre compte, car une clé étrangère vise une table qui doit déjà exister.
+
+**Les contraintes, le dernier filet.** L'API valide chaque donnée avant de l'écrire (S1-06). Les contraintes SQL protègent la base **si l'API se trompe** :
+- `CHECK` : une condition sur la ligne. Par exemple, une partie privée a un code et une partie publique n'en a pas : `CHECK ((visibility = 'private') = (code IS NOT NULL))` ;
+- `UNIQUE` : pas de doublon. `UNIQUE (game_id, seq)` interdit deux événements avec le même numéro dans une partie : si deux requêtes simultanées tentent d'écrire le coup n° 12, une seule passe ;
+- **index unique partiel** : `… (game_id, idempotency_key) WHERE idempotency_key IS NOT NULL`, l'unicité seulement quand la clé existe ;
+- **index sur une expression** : `UNIQUE … (lower(email))`, l'unicité de l'e-mail sans tenir compte des majuscules ;
+- **clé étrangère** et ce qui se passe à la suppression du parent : `RESTRICT` refuse (un compte qui a joué ne disparaît pas, il est anonymisé), `CASCADE` supprime aussi les lignes enfants (les coups d'une partie supprimée), `SET NULL` garde la ligne en effaçant le lien (le journal de sécurité garde la trace de la requête refusée).
+
+Chaque contrainte porte un **nom** (`games_code_format_chk`). Le message d'erreur de PostgreSQL le cite : on sait tout de suite quelle règle a été violée, et un test peut vérifier que c'est bien la règle attendue qui a refusé la ligne.
+
+**Ce que le schéma a corrigé.** Le dictionnaire déclarait `cards.target` en `varchar(10)`, mais la valeur `enemy_piece` fait 11 caractères. La migration a échoué au premier essai, le test l'a signalé, et la colonne passe à `varchar(11)`, dans la migration comme dans le dictionnaire. Écrire le vrai SQL révèle ce qu'un document seul laisse passer.
+
+**Six contraintes ajoutées (à valider).** Elles traduisent en SQL des règles déjà écrites ailleurs : format du pseudonyme, du code de partie et du code d'avatar ; place liée à la couleur (Rouge 1, Vert 2, Jaune 3, Bleu 4, règles § 1) ; rang unique dans une partie (le classement départage toujours, règles § 9.3) ; un joueur parti a une date de départ et un joueur actif n'en a pas.
+
+**Le jeu de démonstration.** Le framework fournit `SeedCommand` et l'interface `SeederInterface` : l'application écrit la classe `DemoSeeder` et la déclare dans `config/commands.php`. `bin/nyx seed` exécute tout dans **une seule transaction** : une erreur au milieu, et rien n'est chargé. Le seeder refuse aussi une base qui contient déjà des comptes : on ne mélange jamais la démonstration avec d'autres données.
+
+**Des données reproductibles, sans `rand()`.** CLAUDE.md interdit `rand()`. `random_int()` est sûr, mais donne un résultat différent à chaque appel. Or on veut que deux chargements donnent **exactement** les mêmes parties, pour qu'un test ou une capture de la soutenance soit reproductible. PHP 8.2 fournit `Random\Randomizer`, qui fonctionne avec un **moteur** choisi. Avec un moteur à **germe** (*seed*), la suite des tirages est toujours la même :
+
+```php
+$random = new Randomizer(new Xoshiro256StarStar($this->seed)); // même germe, mêmes tirages
+$count = $random->getInt(3, 4);                                 // 3 ou 4 joueurs
+$players = $random->shuffleArray($ids);                         // ordre tiré
+```
+
+Ce générateur n'est **pas** fait pour la sécurité : on peut prédire ses tirages si on connaît le germe. Il sert ici à fabriquer des données de démonstration. Ce qui doit rester secret, le mot de passe des joueurs générés, vient de `random_bytes()`. En jeu, le dé et les cartes seront tirés par `random_int()` (S2-07).
+
+**Des résultats qui respectent les règles.** Chaque partie se termine par une victoire, ou par la limite des 40 tours de table. Le classement applique les règles § 9.3 : personnages arrivés, puis somme des progressions, puis ordre de passage depuis le premier joueur. En PHP, l'opérateur `<=>` compare deux tableaux **case par case** : la deuxième case ne compte qu'en cas d'égalité sur la première. Trois critères tiennent donc en une ligne :
+
+```php
+usort($active, fn (int $a, int $b): int => [$scores[$b][0], $scores[$b][1], $turnOrder($a)]
+    <=> [$scores[$a][0], $scores[$a][1], $turnOrder($b)]);
+```
+
+`$b` est à gauche pour les deux premiers critères, donc le plus grand score vient en premier. `$a` est à gauche pour le troisième, donc le premier à jouer vient en premier. Un joueur qui a abandonné est classé dernier, et ses personnages sont retirés du plateau (règles § 9.2).
+
+**Pourquoi un historique minimal.** Chaque partie a son événement `game_started` : premier joueur, mains de départ, ordre des deux paquets. Elle a ensuite l'éventuel départ d'un joueur, puis `game_finished`. Les lancers et les déplacements ne sont **pas inventés** : sans moteur de règles (S2-07), ils seraient incohérents, et le rejeu (S3-07) les refuserait. Mieux vaut un historique court et vrai qu'un historique long et faux.
+
+**Un seul hachage pour 56 joueurs.** `password_hash()` (bcrypt) est lent **exprès**, environ 50 ms, pour freiner qui tenterait de deviner un mot de passe. Les joueurs générés n'ont pas à se connecter : ils partagent un seul hachage, celui d'un mot de passe aléatoire que personne ne connaît. Il y a donc 5 calculs au lieu de 60.
+
+**Comment c'est testé.** La classe `DatabaseTestCase` vide la base de test (`DROP SCHEMA public CASCADE`) puis la migre avant chaque test. Elle utilise le **vrai** câblage de l'API (`config/services.php`), pointé sur la base de test. Un garde-fou refuse de vider la base si `DB_TEST_NAME` et `DB_NAME` désignent la même base. Dix cas, INT-DATA-01 à 10 :
+- les 13 tables existent ;
+- les données de référence sont là : 6 avatars, et 30 + 12 cartes ;
+- 28 lignes invalides sont refusées, chacune par la contrainte attendue ;
+- les règles de suppression sont respectées ;
+- les volumes sont atteints en moins d'une minute ;
+- les classements sont recalculés **indépendamment** du seeder et comparés ;
+- les historiques sont complets et sans trou ;
+- les mots de passe documentés des comptes de test fonctionnent ;
+- une base non vide est refusée ;
+- même germe et même horloge donnent les mêmes données.
+
+**Contre-épreuves.** 11 défauts ont été introduits exprès, par exemple :
+- un départage inversé ;
+- un gagnant à 3 personnages ;
+- un moteur sans germe ;
+- un code privé sans contrôle de format ;
+- une place détachée de la couleur.
+
+10 ont été détectés. Le premier survivant était le départage : aucune partie n'avait deux joueurs à égalité parfaite, donc le 3ᵉ critère n'était jamais sollicité. Le seeder crée maintenant une égalité dans une partie sur dix, et le test l'exige. Le second survivant est un **mutant équivalent** : remplacer l'index `lower(email)` par un index sur `email` ne change rien, puisque la contrainte `email = lower(email)` impose déjà les minuscules. Aucun test ne peut distinguer deux codes qui se comportent de la même façon.
+
+**Mesures.** `migrate` puis `seed` en **2,7 s** : 60 comptes, 1 200 parties (224 privées, 128 terminées à la limite des 40 tours), 4 203 participations, 87 départs, 2 487 événements. La requête du salon utilise l'index `games_lobby_idx` (vérifié avec `EXPLAIN`). La CI rejoue `migrate` puis `seed` dans la pile Docker à chaque PR : le critère « moins d'une minute » est vérifié en continu, pas une seule fois.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -1974,3 +2044,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 74. À quoi sert votre CI, et que vérifie-t-elle ? (À chaque PR, une machine neuve relance toutes les vérifications du projet en cinq tâches parallèles : contrôles statiques, PHP 8.2 avec PHPStan, JavaScript, SASS et pages de test dans Chrome, pile Docker complète avec les tests PostgreSQL. Les commandes sont celles du poste : un échec se reproduit à l'identique.)
 75. Comment prouvez-vous qu'un contrôle de la CI n'est pas toujours vert ? (Par des contre-épreuves : chaque contrôle a été cassé exprès, par exemple un identifiant `GAME-01` dans le backlog ou un nœud texte rendu par `innerHTML`, et la CI a échoué à chaque fois. Sa première exécution a aussi trouvé trois vrais défauts, dont une anomalie d'`ErrorGuard` sous PHP 8.2.)
 76. Pourquoi trois tags différents pour une seule version 0.1.0 ? (Les trois frameworks sont indépendants et versionnés séparément selon SemVer, dans un seul dépôt. Un préfixe par framework (`php-v0.1.0`, `js-v0.1.0`, `sass-v0.1.0`) permet de faire évoluer l'un sans publier les autres. Le tag est posé sur le commit de `main` dont la CI est verte.)
+77. Pourquoi des contraintes SQL si l'API valide déjà tout ? (C'est le dernier filet : si l'API a un défaut, la base refuse quand même une donnée incohérente. Certaines règles ne peuvent d'ailleurs être garanties que par la base, comme l'unicité du numéro de coup quand deux requêtes arrivent en même temps : une seule écriture passe.)
+78. Comment vos données de démonstration sont-elles générées, sans `rand()` ? (Avec `Random\Randomizer` de PHP 8.2 et un moteur à germe fixe : deux chargements donnent les mêmes comptes, les mêmes parties et les mêmes résultats. Ce générateur n'est pas fait pour la sécurité, il ne sert qu'à la démonstration ; les secrets viennent de `random_bytes()`, et le dé du jeu sera tiré par `random_int()`.)
+79. Les 1 200 parties de démonstration sont-elles rejouables pas à pas ? (Pas encore : elles ont leur lancement (premier joueur, mains, ordre des paquets), l'éventuel départ d'un joueur et leur fin, mais pas les coups intermédiaires. Les inventer sans moteur de règles donnerait un historique incohérent que le rejeu refuserait. Les parties jouées dans l'application, elles, auront tout leur historique.)

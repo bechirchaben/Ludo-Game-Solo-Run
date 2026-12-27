@@ -11,6 +11,7 @@ declare(strict_types=1);
  * planificateur lance déjà et signale absentes jusque-là.
  */
 
+use Ludo\Seed\DemoSeeder;
 use Nyx\Console\ConsoleApplication;
 use Nyx\Console\MigrateCommand;
 use Nyx\Console\MigrateStatusCommand;
@@ -21,6 +22,7 @@ use Nyx\Container\ContainerInterface;
 use Nyx\Database\Connection;
 use Nyx\Database\Migrator;
 use Nyx\Routing\Router;
+use Nyx\Support\ClockInterface;
 use Nyx\Testing\TestRunner;
 
 return static function (ConsoleApplication $console, ContainerInterface $container): void {
@@ -29,8 +31,8 @@ return static function (ConsoleApplication $console, ContainerInterface $contain
     $console->register(
         new MigrateCommand($migrator),
         new MigrateStatusCommand($migrator),
-        // Jeux de données : le DemoSeeder (≥ 50 comptes, ≥ 1 000 parties) arrive avec S2-01.
-        new SeedCommand($container->get(Connection::class)),
+        // Jeu de démonstration (S2-01) : 60 comptes dont 4 de test, 1 200 parties terminées.
+        new SeedCommand($container->get(Connection::class), new DemoSeeder($container->get(ClockInterface::class))),
         new RoutesListCommand($container->get(Router::class)),
         new TestCommand(new TestRunner(), [
             'Nyx\\Tests' => dirname(__DIR__, 4) . '/frameworks/nyx-php/tests',

@@ -6,25 +6,24 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 27/12/2026 (session 20, fin du Sprint 1) |
-| **Sprint en cours** | Sprint 1 — Frameworks v0.1.0 (24/12 → 30/12) : 16 tickets sur 16, [revue](revues/sprint-1.md) tenue le 27/12 ; Sprint 2 proposé dès le 28/12 (à valider) |
-| **Prochain jalon** | J3 passé le 23/12 (**Go avec réserve**, voir [revue du Sprint 0](revues/sprint-0.md)) ; v0.1.0 des frameworks : tags à poser après la fusion de S1-16 ; prochain : v0.2.0 et revue du Sprint 2 le 06/01 |
+| **Date de mise à jour** | 27/12/2026 (session 21, début du Sprint 2) |
+| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
+| **Prochain jalon** | v0.1.0 des frameworks publiée le 27/12 (tags `php-v0.1.0`, `js-v0.1.0`, `sass-v0.1.0` sur `main`) ; prochain : v0.2.0 et revue du Sprint 2 le 06/01 |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S1-16** (#37) : valider les choix de la CI et de la version 0.1.0, listés dans [decisions.md](decisions.md) et la [revue du Sprint 1](revues/sprint-1.md) :
-   - 5 tâches de CI, PHP 8.2 en plus de l'image 8.3, 0 test ignoré exigé dans la pile Docker ;
-   - PHPStan niveau 9, `treatPhpDocTypesAsCertain: false`, une exception ciblée ;
-   - navigateur piloté dans la CI sans bibliothèque (mise à jour de l'ADR 008) ;
-   - entrypoint en `composer dump-autoload --dev` ;
-   - famille `SASS-`, renommage `INT-IA-01`, 2 anomalies enregistrées (#121, #122) ;
-   - Sprint 2 avancé au 28/12, CI exigée avant fusion (réglage du dépôt à confirmer).
+1. **S2-01** (#38) : valider les choix du schéma et du jeu de démonstration, listés dans [decisions.md](decisions.md) :
+   - 5 migrations par domaine, contraintes nommées, 6 contraintes ajoutées au dictionnaire (format du pseudonyme, du code de partie et du code d'avatar ; place liée à la couleur ; rang unique ; date de départ) ;
+   - `cards.target` en `varchar(11)` (erreur du dictionnaire) ;
+   - jeu de démonstration déterministe : 4 comptes de test aux mots de passe publiés ([comptes-test.md](../comptes-test.md)), 56 joueurs générés sans connexion possible, 1 200 parties terminées ;
+   - historique limité au lancement, au départ et à la fin ; ni salle d'attente ni partie en cours ;
+   - base de test recréée et migrée avant chaque test (stratégie de tests § 6 mise à jour).
 
-   Puis fusionner la PR #120, poser les tags `php-v0.1.0`, `js-v0.1.0`, `sass-v0.1.0` sur `main` après une CI verte ([procédure](../architecture/integration-continue.md#7-publier-une-version-des-frameworks)).
+   Puis fusionner la PR de S2-01.
 2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S2-01** (#38) : migrations du schéma du jeu et données de démonstration (premier ticket du Sprint 2). Si S0-01 n'a pas de réponse, commencer par S2-02 (comptes).
+3. **S2-02** (#39) : comptes (inscription, connexion, déconnexion), sur le schéma de S2-01.
 4. **Points laissés par S1-01 et S1-05** :
    - commandes `rooms:expire` (S2-05), `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune ;
    - règle personnalisée « 72 octets au plus » pour le mot de passe (registre RGPD § 5), avec les comptes (#39) ;
@@ -33,9 +32,21 @@
    - secret HMAC côté n8n sans `$env` (S2-12) ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
    - cas `CONC-` dans une tâche CI séparée (S2-08).
-5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3).
+5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 21 — 27/12/2026 — Schéma SQL et jeu de démonstration (S2-01)
+**Fait** :
+- **Ouverture.** PR #120 fusionnée (#37 terminé), choix de la CI et de la version 0.1.0 validés, sauf la CI exigée avant fusion ; CI verte sur `main` ; tags `php-v0.1.0`, `js-v0.1.0`, `sass-v0.1.0` posés et poussés. Sprint 2 commencé : #38 passé en cours, branche `feat/38-schema-demo`.
+- **Schéma** : 5 migrations dans [apps/ludo/api/migrations/](../../apps/ludo/api/migrations/) (13 tables, contraintes nommées, index du modèle § 7, 6 avatars et 12 cartes de référence).
+- **Défaut trouvé** : `cards.target` trop court pour `enemy_piece` (dictionnaire corrigé).
+- **Jeu de démonstration** [DemoSeeder.php](../../apps/ludo/api/src/Seed/DemoSeeder.php), branché sur `bin/nyx seed` : 60 comptes dont 4 de test, 1 200 parties terminées, classements des règles § 9.3, `game_started` et `game_finished` pour chaque partie. Comptes : [comptes-test.md](../comptes-test.md).
+- **Tests** : base de test remise à neuf et migrée avant chaque test ([DatabaseTestCase](../../apps/ludo/api/tests/Support/DatabaseTestCase.php)) ; cas INT-DATA-01 à 10.
+- **Contre-épreuves** : 11 mutants, 10 détectés. Le survivant du départage a fait ajouter des égalités au jeu de données ; le dernier mutant est équivalent.
+- **CI** : nouvelle étape de la tâche Docker, `migrate` puis `seed` sur la base de l'application en moins de 60 s, volumes contrôlés.
+- **Vérifications** : `migrate` puis `seed` en 2,7 s ; requêtes de comptage ; `EXPLAIN` de la requête du salon ; 122 tests PHP sur PostgreSQL, 0 ignoré ; PHPStan niveau 9 ; contrôles statiques 6 sur 6 ; clone neuf avec la pile Docker (recette, 122 tests, `migrate` puis `seed` en 3 s).
+- **Documents mis à jour** : comptes-test.md (nouveau), dictionnaire.md, strategie-tests.md (§ 6), integration-continue.md, EXIGENCES (B2), decisions.md, CLAUDE.md (§ 9).
 
 ### Session 20 — 27/12/2026 — CI, version 0.1.0 et revue du Sprint 1 (S1-16)
 **Fait** :

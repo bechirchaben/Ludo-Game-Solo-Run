@@ -92,7 +92,7 @@
 |---|---|
 | Lancer tout | `docker compose up -d --build` |
 | Migrations | `docker compose exec php php bin/nyx migrate` |
-| Données de démo | `docker compose exec php php bin/nyx seed` |
+| Données de démo (base neuve, juste après `migrate` ; comptes : `docs/comptes-test.md`) | `docker compose exec php php bin/nyx seed` |
 | Lister les routes | `docker compose exec php php bin/nyx routes:list` |
 | Tests PHP (framework et jeu) | `docker compose exec php php bin/nyx test [filtre]` |
 | État des migrations | `docker compose exec php php bin/nyx migrate:status` |

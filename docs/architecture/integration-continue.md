@@ -24,14 +24,14 @@ Elles tournent **en parallèle** sur `ubuntu-latest`. La plus longue (pile Docke
 | Tâche | Étapes | Familles de cas |
 |---|---|---|
 | **Contrôles statiques** | [controles-statiques.mjs](../../scripts/controles-statiques.mjs) (6 contrôles), [contraste-tokens.mjs](../../scripts/contraste-tokens.mjs) | `STAT-` |
-| **PHP 8.2** | `php -l` sur chaque fichier PHP et `bin/nyx` ; `composer validate --strict` ; `composer install` ; PHPStan niveau 9 ; `bin/nyx test` (les 5 tests PostgreSQL sont ignorés ici) | `STAT-`, `PHP-` |
+| **PHP 8.2** | `php -l` sur chaque fichier PHP et `bin/nyx` ; `composer validate --strict` ; `composer install` ; PHPStan niveau 9 ; `bin/nyx test` (les tests PostgreSQL sont ignorés ici) | `STAT-`, `PHP-` |
 | **JavaScript** | `node --test "frameworks/nyx-js/tests/**/*.test.js"` sous Node 22 | `JS-` |
 | **SASS et navigateur** | Image Dart Sass ; [run-tests.sh](../../frameworks/nyx-sass/tests/run-tests.sh) ; compilation de `main.scss`, aucun `px` dans `app.css` ; [pages-de-test.mjs](../../scripts/pages-de-test.mjs) ; audit des maquettes (`--sans-capture`) | `SASS-`, `JS-VDOM-`, `A11Y-` (contrastes des écrans) |
-| **Pile Docker** | `.env` aléatoire ; `docker compose up -d --build` ; attente des contrôles de santé ; [verifier-docker.sh](../../scripts/verifier-docker.sh) ; `bin/nyx test` dans le conteneur, **0 test ignoré exigé** ; aucune erreur PHP dans les journaux ; `down -v` | `REC-00`, `PHP-` avec PostgreSQL |
+| **Pile Docker** | `.env` aléatoire ; `docker compose up -d --build` ; attente des contrôles de santé ; [verifier-docker.sh](../../scripts/verifier-docker.sh) ; `bin/nyx test` dans le conteneur, **0 test ignoré exigé** ; `bin/nyx migrate` puis `bin/nyx seed` sur la base de l'application en moins de 60 s, avec au moins 50 comptes et 1 000 parties terminées (S2-01) ; aucune erreur PHP dans les journaux ; `down -v` | `REC-00`, `PHP-` et `INT-` avec PostgreSQL |
 
 **Pourquoi deux versions de PHP.** `composer.json` annonce `php >= 8.2`, l'image Docker est en 8.3. La tâche PHP installe 8.2 (`shivammathur/setup-php`) : un fichier qui utiliserait une syntaxe de 8.3 échouerait au `php -l`. La tâche Docker, elle, prouve le fonctionnement dans l'environnement livré.
 
-**Pourquoi les tests PHP tournent deux fois.** Sans PostgreSQL, la tâche PHP ignore 5 tests d'intégration (transactions, limite de débit en base…). La tâche Docker les exécute avec la vraie base et échoue si un seul test est ignoré : un `DB_HOST` manquant ne passerait pas inaperçu.
+**Pourquoi les tests PHP tournent deux fois.** Sans PostgreSQL, la tâche PHP ignore les tests d'intégration (5 au départ, 15 depuis S2-01 : transactions, limite de débit en base, schéma et jeu de démonstration). La tâche Docker les exécute avec la vraie base et échoue si un seul test est ignoré : un `DB_HOST` manquant ne passerait pas inaperçu.
 
 ## 3. Les contrôles statiques (`STAT-01` à `STAT-06`)
 

@@ -2,6 +2,8 @@
 
 > Ticket S0-08 (#8), partie A3 du sujet. Rédigé le 21/12/2026. Modèle et justification : [modele-de-donnees.md](modele-de-donnees.md).
 > Les durées de conservation et les finalités des données personnelles sont l'objet du registre RGPD (S0-09).
+>
+> **Mise à jour du 27/12/2026 (S2-01).** Le schéma est écrit dans `apps/ludo/api/migrations/` (5 fichiers), avec des contraintes **nommées**. Il a corrigé une erreur : `cards.target` passe de `varchar(10)` à `varchar(11)`, car `enemy_piece` fait 11 caractères. Il ajoute six contraintes, signalées « (S2-01) » ci-dessous. Elles reprennent en SQL des règles déjà écrites ici ou dans les règles du jeu (format du pseudonyme, du code de partie et du code d'avatar, place liée à la couleur, rang unique, date de départ) : **à valider**.
 
 ## Conventions
 
@@ -16,7 +18,7 @@
 | Colonne | Type | Contraintes | Défaut | Validation / remarque |
 |---|---|---|---|---|
 | `id` | `smallint` | PK | identité | — |
-| `code` | `varchar(30)` | NOT NULL, UNIQUE | — | `[a-z0-9-]+` ; nom du fichier image |
+| `code` | `varchar(30)` | NOT NULL, UNIQUE, `CHECK (code ~ '^[a-z0-9-]+$')` (S2-01) | — | `[a-z0-9-]+` ; nom du fichier image |
 | `label` | `varchar(60)` | NOT NULL | — | Texte alternatif de l'image (accessibilité) |
 
 ## users — comptes
@@ -25,7 +27,7 @@
 |---|---|---|---|---|
 | `id` | `bigint` | PK | identité | — |
 | `email` 🔒 | `varchar(254)` | UNIQUE (sur `lower(email)`), `CHECK (email = lower(email))` | — | Format e-mail, stocké en minuscules. **NULL** après anonymisation. Jamais renvoyé aux autres joueurs, jamais transmis à n8n ni à l'IA |
-| `nickname` 🔒 | `varchar(20)` | NOT NULL, UNIQUE | — | 3 à 20 caractères `[A-Za-z0-9_-]` (US-01). Remplacé par `supprime-<id>` à l'anonymisation |
+| `nickname` 🔒 | `varchar(20)` | NOT NULL, UNIQUE, `CHECK (nickname ~ '^[A-Za-z0-9_-]{3,20}$')` (S2-01) | — | 3 à 20 caractères `[A-Za-z0-9_-]` (US-01). Remplacé par `supprime-<id>` à l'anonymisation |
 | `password_hash` 🔒 | `varchar(255)` | — | — | Résultat de `password_hash()` ; mot de passe saisi de 12 à 64 caractères et 72 octets au plus (registre RGPD § 5). **NULL** après anonymisation. Jamais renvoyé par l'API |
 | `avatar_id` | `smallint` | NOT NULL, FK → `avatars.id` | 1 | Doit exister dans la liste |
 | `role` | `varchar(10)` | NOT NULL, `CHECK (role IN ('player','moderator','admin'))` | `'player'` | Modifiable uniquement par un administrateur |
@@ -49,7 +51,7 @@
 | Colonne | Type | Contraintes | Défaut | Validation / remarque |
 |---|---|---|---|---|
 | `id` | `bigint` | PK | identité | — |
-| `code` | `char(6)` | UNIQUE ; `CHECK ((visibility = 'private') = (code IS NOT NULL))` | — | Parties privées seulement : 6 caractères parmi `A-Z` et `2-9` (sans `0`, `O`, `1`, `I`, pour éviter les confusions), tirés avec `random_int` |
+| `code` | `char(6)` | UNIQUE ; `CHECK ((visibility = 'private') = (code IS NOT NULL))` ; `CHECK (code ~ '^[A-HJ-NP-Z2-9]{6}$')` (S2-01) | — | Parties privées seulement : 6 caractères parmi `A-Z` et `2-9` (sans `0`, `O`, `1`, `I`, pour éviter les confusions), tirés avec `random_int` |
 | `visibility` | `varchar(7)` | NOT NULL, `CHECK (visibility IN ('public','private'))` | `'public'` | — |
 | `status` | `varchar(11)` | NOT NULL, `CHECK (status IN ('waiting','ready','in_progress','finished','cancelled'))` | `'waiting'` | Transitions de la machine à états de la partie uniquement |
 | `host_user_id` | `bigint` | NOT NULL, FK → `users.id` | — | Doit être un participant de la partie (contrôle applicatif) |
@@ -68,12 +70,12 @@
 | `game_id` | `bigint` | PK, FK → `games.id` ON DELETE CASCADE | — | — |
 | `user_id` | `bigint` | PK, FK → `users.id` | — | Un joueur ne peut pas être dans deux parties non terminées (contrôle applicatif dans la transaction de `join` et `create`) |
 | `color` | `varchar(6)` | NOT NULL, `CHECK (color IN ('red','green','yellow','blue'))`, UNIQUE (`game_id`, `color`) | — | Attribuée dans l'ordre d'arrivée |
-| `seat` | `smallint` | NOT NULL, `CHECK (seat BETWEEN 1 AND 4)`, UNIQUE (`game_id`, `seat`) | — | Ordre de jeu (Rouge 1 → Bleu 4) |
+| `seat` | `smallint` | NOT NULL, `CHECK (seat BETWEEN 1 AND 4)`, UNIQUE (`game_id`, `seat`) ; place liée à la couleur : `CHECK ((seat, color) IN ((1,'red'),(2,'green'),(3,'yellow'),(4,'blue')))` (S2-01) | — | Ordre de jeu (Rouge 1 → Bleu 4) |
 | `is_ready` | `boolean` | NOT NULL | `false` | Salle d'attente uniquement |
 | `status` | `varchar(9)` | NOT NULL, `CHECK (status IN ('active','excluded','abandoned'))` | `'active'` | Machine à états du joueur |
 | `joined_at` | `timestamptz` | NOT NULL | `now()` | Sert au transfert du rôle d'hôte (le plus ancien) |
-| `left_at` | `timestamptz` | — | — | Exclusion ou abandon. Un départ de la salle d'attente **supprime** la ligne |
-| `final_rank` | `smallint` | `CHECK (final_rank BETWEEN 1 AND 4)` | — | Figé à la fin (règles § 9.3) ; 1 = gagnant |
+| `left_at` | `timestamptz` | `CHECK ((status = 'active') = (left_at IS NULL))` (S2-01) | — | Exclusion ou abandon. Un départ de la salle d'attente **supprime** la ligne |
+| `final_rank` | `smallint` | `CHECK (final_rank BETWEEN 1 AND 4)`, UNIQUE (`game_id`, `final_rank`) (S2-01) | — | Figé à la fin (règles § 9.3) ; 1 = gagnant |
 | `pieces_arrived` | `smallint` | `CHECK (pieces_arrived BETWEEN 0 AND 4)` | — | Figé à la fin |
 | `final_progress` | `smallint` | `CHECK (final_progress BETWEEN 0 AND 224)` | — | Somme des progressions (4 × 56 au plus), figée à la fin |
 
@@ -111,7 +113,7 @@
 | `deck` | `varchar(4)` | NOT NULL, `CHECK (deck IN ('day','dark'))` | — | — |
 | `category` | `varchar(10)` | NOT NULL, `CHECK (category IN ('command','sabotage','combat','trap','special'))` | — | — |
 | `quantity` | `smallint` | NOT NULL, `CHECK (quantity > 0)` | — | Nombre d'exemplaires dans le paquet |
-| `target` | `varchar(10)` | NOT NULL, `CHECK (target IN ('self','opponent','enemy_piece','own_piece','square','none'))` | — | Type de cible, utilisé par l'interface |
+| `target` | `varchar(11)` | NOT NULL, `CHECK (target IN ('self','opponent','enemy_piece','own_piece','square','none'))` | — | Type de cible, utilisé par l'interface |
 | `effect` | `text` | NOT NULL | — | Description de l'effet (règles § 6) |
 
 **Contenu (migration de référence)**, conforme aux règles v1 § 6 :

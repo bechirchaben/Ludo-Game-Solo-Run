@@ -15,10 +15,13 @@ declare(strict_types=1);
  */
 
 use Ludo\Health\DatabaseProbeInterface;
-use Ludo\Health\PdoDatabaseProbe;
+use Ludo\Health\ConnectionDatabaseProbe;
 use Nyx\Config\Config;
 use Nyx\Container\Container;
 use Nyx\Container\ContainerInterface;
+use Nyx\Database\Connection;
+use Nyx\Database\HydratorInterface;
+use Nyx\Database\ReflectionHydrator;
 use Nyx\Event\EventDispatcher;
 use Nyx\Event\EventDispatcherInterface;
 use Nyx\Http\DeferredTaskQueue;
@@ -40,7 +43,13 @@ use Nyx\Validation\RuleFactory;
 return static function (Container $container): void {
     $container->singleton(ClockInterface::class, SystemClock::class);
     $container->singleton(DeferredTaskQueue::class);
-    $container->bind(DatabaseProbeInterface::class, PdoDatabaseProbe::class);
+    $container->bind(DatabaseProbeInterface::class, ConnectionDatabaseProbe::class);
+
+    // Une seule connexion par requête, donc une seule transaction en cours. Elle n'est
+    // ouverte qu'à la première requête SQL : une route sans base n'y touche pas.
+    $container->singleton(Connection::class, static fn (ContainerInterface $c): Connection => Connection::fromConfig($c->get(Config::class)));
+    // Hydrateur partagé : il garde en mémoire les constructeurs déjà analysés.
+    $container->singleton(HydratorInterface::class, ReflectionHydrator::class);
 
     // Paramètre scalaire ($debug) : l'autowiring ne peut pas le deviner, d'où la fabrique.
     $container->singleton(ExceptionHandlerInterface::class, static fn (ContainerInterface $c): JsonExceptionHandler => new JsonExceptionHandler(

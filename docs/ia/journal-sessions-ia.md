@@ -304,3 +304,20 @@
 - **Analyse critique** :
   - La première erreur seulement par champ, `details.messages` en plus du contrat, la liste blanche du résultat et l'absence de normalisation sont des choix de l'IA, marqués « à valider ».
   - Le mot de passe a aussi une limite de **72 octets** (registre RGPD § 5) que `max_length` (en caractères) ne couvre pas : l'application l'ajoutera avec une règle personnalisée en #39.
+
+**Session 11 — Accès aux données de nyx-php (S1-07)** :
+- **Prompt** : « Fusionne la PR #110 et passe au ticket S1-07. » La réponse a aussi validé les choix du validateur (S1-06).
+- **Résultat** :
+  - **Framework** : `Connection` (adaptateur PDO), `QueryBuilder` (patron Builder), `Repository` (Repository, Template Method), `ReflectionHydrator` (Strategy), `Page`, quatre exceptions.
+  - **Application** : connexion partagée ; sonde de santé branchée dessus.
+  - 13 tests, cas PHP-DAL-01 à 04, **écrits avant le code**, sur SQLite et PostgreSQL.
+- **Vérification** :
+  - erreur fatale avant le code (classes absentes), puis 102 tests réussis contre une base PostgreSQL 16 jetable, et dans le conteneur ;
+  - contre-épreuve : 7 défauts introduits, tous détectés ;
+  - pile complète sur un clone neuf, base arrêtée puis relancée ; projet supprimé ensuite.
+- **Corrections** :
+  - un test avait une attente fausse : deux lignes étaient « published » après la mise à jour, pas une. Le test a été corrigé, pas le code ;
+  - la règle d'or a relevé deux mots du domaine dans des commentaires écrits par l'IA (`'games'` en exemple, `GAME_BUSY`). Ils ont été remplacés.
+- **Analyse critique** :
+  - Le refus de `UPDATE` et `DELETE` sans condition, le constructeur immuable, le message réduit à sa première ligne et l'hydratation stricte sont des choix de l'IA, marqués « à valider ».
+  - L'attente de verrou ne se teste que sur PostgreSQL, avec deux connexions. Un défaut qui retirerait le délai ferait **attendre le test indéfiniment** au lieu d'échouer : ce défaut n'a pas été introduit dans la contre-épreuve.

@@ -47,6 +47,12 @@ Tags Git : `php-vX.Y.Z`.
   - `Validator::validate(données, description)` : tous les champs sont vérifiés, puis une seule `ValidationException` (422 `VALIDATION_FAILED`) donne, par champ, la règle en échec (`details.fields`, format du contrat) et son message en français (`details.messages`) ; seuls les champs décrits sont renvoyés ;
   - 9 règles (patron Strategy, `RuleInterface`) : `required`, `string`, `min_length`, `max_length`, `email`, `pattern`, `in`, `integer_between`, `uuid` ;
   - `RuleFactory` : description en texte (`min_length:3`), paramètres vérifiés dès la création, règles personnalisées avec `register()` ; une règle peut aussi être passée en objet.
+- **Accès aux données** (S1-07, #28) :
+  - `Connection` : PDO ouvert à la première requête, exceptions, requêtes préparées sans émulation ; `select`, `selectOne`, `execute` ; fabriques `fromConfig` et `fromPdo` ;
+  - transactions imbriquées (`SAVEPOINT` par niveau) avec annulation automatique sur exception, `afterCommit()` après le `COMMIT` le plus extérieur, délai de verrou `lock_timeout` (PostgreSQL) ;
+  - erreurs traduites : `QueryException` (SQLSTATE, message sans les lignes `DETAIL`), `UniqueViolationException`, `LockTimeoutException` ;
+  - `QueryBuilder` immuable : select, where, whereIn, whereNull, join, leftJoin, orderBy, limit, offset, forUpdate, count, insert (une ou plusieurs lignes), insertGetId, update, delete. Valeurs toujours liées, noms et opérateurs en liste blanche, `UPDATE` et `DELETE` sans condition refusés ;
+  - `Repository` abstrait (find, findBy, paginate), `ReflectionHydrator` (ligne ↔ objet typé par le constructeur) et `Page` au format de pagination du contrat.
 
 ### Modifié
 - `HttpException::tooManyRequests()` ajoute `details.retryAfter`, comme le contrat (`RateLimited` dans openapi.yaml) (S1-05).

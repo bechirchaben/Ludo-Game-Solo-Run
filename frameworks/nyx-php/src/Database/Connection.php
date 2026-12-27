@@ -11,7 +11,8 @@ use Nyx\Config\Config;
  *
  * - **Requêtes préparées seulement** : chaque méthode reçoit le SQL et ses paramètres à part.
  *   Aucune ne permet d'exécuter une valeur concaténée. L'émulation des requêtes préparées
- *   est désactivée : PostgreSQL reçoit la requête, puis les valeurs, séparément.
+ *   est désactivée : PostgreSQL reçoit la requête, puis les valeurs, séparément. Seule
+ *   exception, executeScript() : elle est réservée aux scripts SQL versionnés (migrations).
  * - **Connexion paresseuse** : la base n'est contactée qu'à la première requête. Une
  *   requête HTTP qui n'en a pas besoin n'ouvre aucune connexion.
  * - **Transactions imbriquées** : `BEGIN` au premier niveau, puis un point de sauvegarde
@@ -56,20 +57,22 @@ final class Connection
     /**
      * Connexion PostgreSQL à partir de la configuration (DB_HOST, DB_PORT, DB_USER,
      * DB_PASSWORD et la base nommée par $databaseKey : DB_NAME, ou DB_TEST_NAME pour les tests).
-     * Délai de connexion : 2 s.
+     * Délai de connexion : 2 s. La configuration n'est lue qu'à la connexion : une commande
+     * ou une route qui ne touche pas la base fonctionne même sans les variables DB_*.
      */
     public static function fromConfig(Config $config, string $databaseKey = 'DB_NAME'): self
     {
-        $dsn = sprintf(
-            'pgsql:host=%s;port=%d;dbname=%s',
-            $config->string('DB_HOST'),
-            $config->int('DB_PORT', 5432),
-            $config->string($databaseKey),
-        );
-        $user = $config->string('DB_USER');
-        $password = $config->string('DB_PASSWORD');
-
-        return new self(static fn (): \PDO => new \PDO($dsn, $user, $password, [\PDO::ATTR_TIMEOUT => 2]), 'pgsql');
+        return new self(static fn (): \PDO => new \PDO(
+            sprintf(
+                'pgsql:host=%s;port=%d;dbname=%s',
+                $config->string('DB_HOST'),
+                $config->int('DB_PORT', 5432),
+                $config->string($databaseKey),
+            ),
+            $config->string('DB_USER'),
+            $config->string('DB_PASSWORD'),
+            [\PDO::ATTR_TIMEOUT => 2],
+        ), 'pgsql');
     }
 
     /** Nom du pilote PDO (`pgsql`, `sqlite`). Connu sans se connecter pour fromConfig(). */
@@ -139,6 +142,19 @@ final class Connection
     public function execute(string $sql, array $params = []): int
     {
         return $this->run(fn (): int => $this->statement($sql, $params)->rowCount());
+    }
+
+    /**
+     * Exécute un script SQL du dépôt (migration) : plusieurs requêtes, commentaires compris.
+     *
+     * **Jamais de valeur reçue de l'extérieur ici** : rien n'est lié, le texte est envoyé tel
+     * quel. Seuls des fichiers versionnés, relus en revue, passent par cette méthode.
+     *
+     * @throws QueryException
+     */
+    public function executeScript(string $sql): void
+    {
+        $this->run(fn () => $this->pdo()->exec($sql));
     }
 
     /**

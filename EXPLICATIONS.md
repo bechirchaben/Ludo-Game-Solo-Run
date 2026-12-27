@@ -35,6 +35,7 @@
 | 25/12/2026 | 9 — Middlewares et événements de nyx-php (S1-05) | Choix du conteneur validés ; ajout de §4.12 « Les middlewares et les événements de nyx-php » ; §5.4, §5.5 et §5.9 alignés sur le vrai code ; §9 : questions 41 à 43 ; correction : suppression d'un bloc de 946 lignes recopié par erreur au milieu du §4.10 (session 7) |
 | 25/12/2026 | 10 — Validation de nyx-php (S1-06) | Choix des middlewares validés ; ajout de §4.13 « Le composant de validation de nyx-php » ; §9 : questions 44 à 46 |
 | 27/12/2026 | 11 — Accès aux données de nyx-php (S1-07) | Choix du validateur validés ; ajout de §4.14 « La couche d'accès aux données de nyx-php » ; §9 : questions 47 à 49 |
+| 27/12/2026 | 12 — Console et migrations de nyx-php (S1-08) | Choix de l'accès aux données validés ; ajout de §4.15 « La console et les migrations de nyx-php » ; §9 : questions 50 à 52 |
 
 ## Sommaire
 
@@ -1215,6 +1216,56 @@ Une valeur incompatible est refusée tout de suite, au lieu d'une erreur bizarre
 
 **Tests.** 13 tests, cas PHP-DAL-01 à 04 ; au total **102 tests**. Les scénarios de transaction et d'erreur tournent sur SQLite **et** sur PostgreSQL. L'attente de verrou est prouvée avec deux vraies connexions : la seconde abandonne au bout de 200 ms. La contre-épreuve a introduit sept défauts, et tous ont été détectés.
 
+### 4.15 La console et les migrations de nyx-php (S1-08)
+
+> Code : [frameworks/nyx-php/src/Console/](frameworks/nyx-php/src/Console/), [Migrator.php](frameworks/nyx-php/src/Database/Migrator.php), [apps/ludo/api/bin/nyx](apps/ludo/api/bin/nyx). Tests : [frameworks/nyx-php/tests/Console/](frameworks/nyx-php/tests/Console/). Document : [nyx-php.md § 10.8](docs/architecture/nyx-php.md#108-console-et-migrations-s1-08-29).
+
+**Le problème qu'elle résout.** Certaines tâches ne viennent pas d'un navigateur :
+- créer les tables ;
+- charger les données de démonstration ;
+- lancer les tests ;
+- faire avancer les minuteurs toutes les 15 s (planificateur).
+
+Il faut donc un programme en ligne de commande : `php bin/nyx <commande>`.
+
+**Comment l'utiliser.**
+```
+docker compose exec php php bin/nyx                  # liste des commandes
+docker compose exec php php bin/nyx migrate          # crée les tables manquantes
+docker compose exec php php bin/nyx migrate:status   # état de chaque migration
+docker compose exec php php bin/nyx routes:list      # table des routes de l'API
+docker compose exec php php bin/nyx test PHP-CLI     # tests (filtre facultatif)
+```
+
+**Le patron Command.** Chaque commande est un petit objet avec trois méthodes : `name()`, `description()` et `execute()`. La console (`ConsoleApplication`) ne connaît aucune commande en particulier : elle cherche celle dont le nom correspond, puis l'exécute. L'application ajoute les siennes (`timers:tick`, `purge`…) avec `register()`, sans modifier le framework.
+
+**Les codes de sortie.** Un programme en ligne de commande répond par un nombre :
+- 0 : tout va bien ;
+- 1 : échec ;
+- 2 : mauvaise utilisation (commande inconnue).
+
+La CI et le planificateur ne lisent que ce nombre. C'est pourquoi `bin/nyx test` rend 1 dès qu'un test échoue : la CI s'arrête.
+
+**Les migrations.** Une migration est un fichier SQL numéroté qui fait évoluer la base : `0001_users.sql`, `0002_games.sql`… Le `Migrator` :
+1. **lit les dossiers dans l'ordre** : celui du framework (`nyx_rate_limits`), puis celui du jeu ; dans chaque dossier, par ordre de nom. Les 4 chiffres garantissent que `0010` vient après `0002` ;
+2. **retient ce qui est fait** dans la table `nyx_migrations` (nom, empreinte, date). Relancer `migrate` n'applique que les nouvelles : c'est l'**idempotence**, critère du ticket (« lancer migrate deux fois sans erreur ») ;
+3. **applique chaque fichier dans une transaction**. Si une requête échoue au milieu, tout le fichier est annulé. PostgreSQL annule même les `CREATE TABLE`, ce que MySQL ne sait pas faire (ADR 006).
+
+**L'empreinte SHA-256.** Pour chaque migration appliquée, on garde l'empreinte de son contenu : une suite de 64 caractères qui change dès qu'un seul caractère du fichier change. Si quelqu'un modifie une migration déjà appliquée, `migrate` refuse et nomme le fichier : la base ne correspond plus aux fichiers. On ne corrige jamais une migration appliquée ; on en écrit une nouvelle. Les fins de ligne sont ramenées à LF avant le calcul : un poste Windows (CRLF) et Linux (LF) donnent la même empreinte.
+
+**Pourquoi `executeScript()`.** Toute la couche d'accès aux données impose des requêtes préparées (§ 4.14). Mais un fichier de migration contient plusieurs requêtes et des commentaires, ce qu'une requête préparée refuse. `executeScript()` envoie donc le texte tel quel, sans paramètres. Elle est réservée aux fichiers versionnés, relus en revue, et ne reçoit jamais une valeur venue de l'extérieur.
+
+**La commande `test`.** C'est le lanceur maison, sans bibliothèque. Il trouve les classes `*Test`, lance chaque méthode `test…`, puis affiche :
+- une ligne par test (OK, ÉCHEC, IGNORÉ) ;
+- le détail des échecs ;
+- le bilan.
+
+Pendant la suite, un avertissement PHP (clé de tableau absente…) devient une exception : le test échoue au lieu de passer en cachant un défaut. `run-tests.php`, le lanceur du framework seul, passe par la même commande.
+
+**Ce que la vérification a corrigé.** En lançant `bin/nyx` sans base configurée, `routes:list` échouait : la connexion lisait les variables `DB_*` dès sa création. Elle ne les lit plus qu'à la première requête. Et le planificateur, qui appelle déjà `timers:tick` (livré plus tard), recopiait toute la liste des commandes dans son journal. Une commande inconnue donne maintenant une seule ligne.
+
+**Tests.** 10 tests, cas PHP-CLI-01 à 04 ; au total **112 tests**. Les migrations sont testées sur SQLite et sur PostgreSQL, avec une table de suivi propre au test, pour ne jamais toucher une vraie `nyx_migrations`. La contre-épreuve a introduit neuf défauts, et tous ont été détectés.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -1553,3 +1604,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 47. Comment votre framework empêche-t-il l'injection SQL ? (Les valeurs ne sont jamais collées dans le SQL : elles partent en paramètres liés d'une requête préparée, avec l'émulation de PDO désactivée, donc la base les reçoit à part du texte. Ce qui ne peut pas être lié, les noms et les opérateurs, passe par une liste blanche. Le test PHP-DAL-01 enregistre `x'); DROP TABLE …; --` et le relit tel quel.)
 48. À quoi sert un point de sauvegarde (SAVEPOINT) ? (À annuler seulement une partie d'une transaction. Une transaction ouverte dans une autre devient un point de sauvegarde : si elle échoue, `ROLLBACK TO SAVEPOINT` n'annule que son travail, et la transaction englobante continue. Sur PostgreSQL, sans lui, une seule erreur SQL bloquerait toute la transaction.)
 49. Pourquoi les webhooks partent-ils après le COMMIT, et pas pendant la transaction ? (Pour ne jamais annoncer un fait qui sera finalement annulé, et pour ne pas garder la partie verrouillée pendant un appel réseau lent. `afterCommit()` met la fonction en attente jusqu'au COMMIT le plus extérieur, et l'abandonne si son niveau est annulé.)
+50. Que se passe-t-il si on lance `bin/nyx migrate` deux fois ? (Rien la seconde fois : chaque migration appliquée est enregistrée dans `nyx_migrations`, et seules les nouvelles s'exécutent. La commande répond « Base à jour » avec le code 0. C'est l'idempotence demandée par le ticket, vérifiée sur un clone neuf.)
+51. Pourquoi refuser une migration modifiée après son application ? (Parce que la base ne correspond plus aux fichiers : un poste neuf obtiendrait un autre schéma que la base existante. L'empreinte SHA-256 de chaque fichier est gardée ; si elle change, `migrate` s'arrête et nomme le fichier. On écrit une nouvelle migration plutôt que de corriger l'ancienne.)
+52. À quoi servent les codes de sortie d'une commande ? (C'est la seule réponse que lisent la CI et le planificateur : 0 succès, 1 échec, 2 mauvaise utilisation. `bin/nyx test` rend 1 dès qu'un test échoue, et aussi si aucun test ne s'exécute : la CI s'arrête au lieu de croire à un succès.)

@@ -85,6 +85,8 @@ jobs:
     timeout-minutes: 15
     env:
       CHROME: google-chrome   # préinstallé sur ubuntu-latest
+    # Les conteneurs tournent avec l'utilisateur de l'exécuteur (--user) : sinon les feuilles
+    # compilées appartiennent à root et ne sont pas lisibles par les étapes suivantes.
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -93,10 +95,10 @@ jobs:
       - name: Image Dart Sass (docker/sass, archive vérifiée par SHA-256)
         run: docker build -t ludo-sass:dev docker/sass
       - name: Tests de compilation de nyx-sass (écrivent dist/nyx.css)
-        run: docker run --rm -v "$PWD:/work" -w /work --entrypoint sh ludo-sass:dev frameworks/nyx-sass/tests/run-tests.sh
+        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work --entrypoint sh ludo-sass:dev frameworks/nyx-sass/tests/run-tests.sh
       - name: Compilation de la feuille du jeu (main.scss)
         run: |
-          docker run --rm --network none -v "$PWD:/work" -w /work ludo-sass:dev
+          docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work ludo-sass:dev
           test -s apps/ludo/web/assets/css/app.css
           echo "app.css : $(wc -c < apps/ludo/web/assets/css/app.css) octets."
       - name: Pages de test dans Chrome (DOM virtuel, thèmes sous 9 préférences média)
@@ -132,7 +134,7 @@ jobs:
         run: sh scripts/verifier-docker.sh
       - name: Tests PHP dans le conteneur, avec PostgreSQL (aucun test ignoré attendu)
         run: |
-          set -eu
+          set -euo pipefail
           docker compose exec -T php php bin/nyx test | tee tests.log
           grep -q ', 0 ignoré(s)' tests.log || { echo "::error::des tests ont été ignorés dans la pile Docker"; exit 1; }
       - name: Aucune erreur PHP dans les journaux

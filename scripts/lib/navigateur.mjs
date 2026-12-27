@@ -31,7 +31,11 @@ export async function serveRepository(root) {
       return;
     }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Content-Security-Policy': csp });
-    fs.createReadStream(file).pipe(res);
+    // Fichier illisible (droits) : erreur 500 notée, au lieu d'un arrêt brutal du script.
+    fs.createReadStream(file).on('error', (error) => {
+      missing.push(`${req.url} (${error.code})`);
+      res.destroy();
+    }).pipe(res);
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 

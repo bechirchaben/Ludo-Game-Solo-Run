@@ -10,8 +10,10 @@
 set -eu
 
 if [ ! -f /var/www/vendor/autoload.php ]; then
-    echo "[entrypoint] vendor/autoload.php absent : composer dump-autoload"
-    composer dump-autoload --working-dir=/var/www --no-interaction
+    echo "[entrypoint] vendor/autoload.php absent : composer dump-autoload --dev"
+    # --dev : sans installation préalable, Composer supposerait --no-dev et oublierait
+    # autoload-dev (classes de test) : « bin/nyx test » ne trouverait alors aucun test.
+    composer dump-autoload --dev --working-dir=/var/www --no-interaction
 fi
 
 exec docker-php-entrypoint "$@"

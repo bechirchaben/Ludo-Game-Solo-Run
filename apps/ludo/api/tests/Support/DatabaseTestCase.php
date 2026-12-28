@@ -45,11 +45,20 @@ abstract class DatabaseTestCase extends TestCase
         $container->instance(Config::class, Config::fromEnvironment(['DB_NAME' => $database] + $env));
         $container->instance(LoggerInterface::class, new MemoryLogger());
         (require dirname(__DIR__, 2) . '/config/services.php')($container);
+        $this->configure($container);
 
         $this->container = $container;
         $this->db = $container->get(Connection::class);
         $this->db->executeScript('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
         $container->get(Migrator::class)->migrate();
+    }
+
+    /**
+     * Point d'extension : remplacer un service (horloge figée…) avant la première résolution,
+     * donc avant la remise à neuf de la base.
+     */
+    protected function configure(Container $container): void
+    {
     }
 
     /**

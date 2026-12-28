@@ -14,6 +14,10 @@ declare(strict_types=1);
  * `Config` et `LoggerInterface` sont déjà enregistrés par index.php (il en a besoin avant).
  */
 
+use Ludo\Account\AccountRepositoryInterface;
+use Ludo\Account\DatabaseAccountRepository;
+use Ludo\Account\DatabaseSessionTokens;
+use Ludo\Account\SessionTokensInterface;
 use Ludo\Health\DatabaseProbeInterface;
 use Ludo\Health\ConnectionDatabaseProbe;
 use Nyx\Config\Config;
@@ -33,6 +37,10 @@ use Nyx\Middleware\CorsMiddleware;
 use Nyx\Middleware\ErrorHandlerMiddleware;
 use Nyx\Middleware\JsonBodyMiddleware;
 use Nyx\Middleware\Pipeline;
+use Nyx\Middleware\RateLimiterInterface;
+use Nyx\Middleware\RateLimitMiddleware;
+use Nyx\Middleware\SlidingWindowRateLimiter;
+use Nyx\Middleware\TokenVerifierInterface;
 use Nyx\Routing\ControllerInvoker;
 use Nyx\Routing\Router;
 use Nyx\Routing\RoutingHandler;
@@ -70,6 +78,28 @@ return static function (Container $container): void {
         [$c->get(Config::class)->string('APP_URL')],
     ));
 
+    // Comptes et sessions (S2-02, ADR 003). Une seule instance sert de vérificateur de jetons
+    // à AuthMiddleware et de gestionnaire de sessions au contrôleur des comptes.
+    $container->bind(AccountRepositoryInterface::class, DatabaseAccountRepository::class);
+    $container->singleton(SessionTokensInterface::class, static fn (ContainerInterface $c): DatabaseSessionTokens => new DatabaseSessionTokens(
+        $c->get(Connection::class),
+        $c->get(ClockInterface::class),
+        $c->get(Config::class)->int('AUTH_TOKEN_TTL', 7200),
+        $c->get(Config::class)->int('AUTH_TOKEN_MAX_AGE', 86400),
+    ));
+    $container->singleton(TokenVerifierInterface::class, static fn (ContainerInterface $c): object => $c->get(SessionTokensInterface::class));
+
+    // Limitation du débit (contrat d'API § 8) : compteurs en base, empreintes HMAC (APP_SECRET).
+    $container->singleton(RateLimiterInterface::class, static fn (ContainerInterface $c): SlidingWindowRateLimiter => new SlidingWindowRateLimiter(
+        $c->get(Connection::class),
+        $c->get(ClockInterface::class),
+        $c->get(Config::class)->string('APP_SECRET'),
+    ));
+    $container->singleton(RateLimitMiddleware::class, static fn (ContainerInterface $c): RateLimitMiddleware => new RateLimitMiddleware(
+        $c->get(RateLimiterInterface::class),
+        max(1, $c->get(Config::class)->int('RATE_LIMIT_PER_MINUTE', 120)),
+    ));
+
     // Règles de validation partagées : celles que l'application enregistre (register()) servent partout.
     $container->singleton(RuleFactory::class);
 
@@ -78,9 +108,10 @@ return static function (Container $container): void {
         static fn (string $class): object => $c->get($class),
     ));
 
-    $container->singleton(Router::class, static function (): Router {
+    // Les routes lisent la configuration (limites de débit propres à une route).
+    $container->singleton(Router::class, static function (ContainerInterface $c): Router {
         $router = new Router();
-        (require dirname(__DIR__) . '/routes/api.php')($router);
+        (require dirname(__DIR__) . '/routes/api.php')($router, $c->get(Config::class));
 
         return $router;
     });

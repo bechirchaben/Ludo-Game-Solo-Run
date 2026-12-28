@@ -6,35 +6,53 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 27/12/2026 (session 21, début du Sprint 2) |
-| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
-| **Prochain jalon** | v0.1.0 des frameworks publiée le 27/12 (tags `php-v0.1.0`, `js-v0.1.0`, `sass-v0.1.0` sur `main`) ; prochain : v0.2.0 et revue du Sprint 2 le 06/01 |
+| **Date de mise à jour** | 28/12/2026 (session 22) |
+| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 terminé, S2-02 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
+| **Prochain jalon** | v0.2.0 des frameworks et revue du Sprint 2 le 06/01 (v0.1.0 publiée le 27/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S2-01** (#38) : valider les choix du schéma et du jeu de démonstration, listés dans [decisions.md](decisions.md) :
-   - 5 migrations par domaine, contraintes nommées, 6 contraintes ajoutées au dictionnaire (format du pseudonyme, du code de partie et du code d'avatar ; place liée à la couleur ; rang unique ; date de départ) ;
-   - `cards.target` en `varchar(11)` (erreur du dictionnaire) ;
-   - jeu de démonstration déterministe : 4 comptes de test aux mots de passe publiés ([comptes-test.md](../comptes-test.md)), 56 joueurs générés sans connexion possible, 1 200 parties terminées ;
-   - historique limité au lancement, au départ et à la fin ; ni salle d'attente ni partie en cours ;
-   - base de test recréée et migrée avant chaque test (stratégie de tests § 6 mise à jour).
+1. **S2-02** (#39) : valider les choix des comptes, listés dans [decisions.md](decisions.md) :
+   - jeton de 64 caractères hexadécimaux, empreinte SHA-256 en base, expiration glissante (report quand il reste moins d'une heure, plafond de 24 h) ;
+   - `last_seen_at` au plus une fois par minute, séparé de l'expiration ([ADR 003](../adr/003-authentification-api.md), précision du 28/12) ;
+   - 409 `VALUE_TAKEN` qui signale les deux champs ; hash leurre et rehash à la connexion ;
+   - limite de débit seulement sur l'inscription et la connexion ; `SlidingWindowRateLimiter` sur `Connection` (nyx-php, « Non publié ») ;
+   - `UserRegistered` sans webhook avant S2-12 ; composants `.nyx-*` provisoires jusqu'à S2-10 ; salon provisoire jusqu'à S2-04 ;
+   - session sans e-mail dans `localStorage` ; bouton `aria-disabled`, focus sur le premier champ en erreur, notifications après 100 ms.
 
-   Puis fusionner la PR de S2-01.
+   Puis fusionner la PR de S2-02.
 2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S2-02** (#39) : comptes (inscription, connexion, déconnexion), sur le schéma de S2-01.
-4. **Points laissés par S1-01 et S1-05** :
+3. **S2-03** (#40) : profil (pseudonyme, avatar choisi dans la liste, statistiques), sur les comptes de S2-02.
+4. **Points laissés par S1-01, S1-05 et S2-02** :
    - commandes `rooms:expire` (S2-05), `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune ;
-   - règle personnalisée « 72 octets au plus » pour le mot de passe (registre RGPD § 5), avec les comptes (#39) ;
-   - adapter `SlidingWindowRateLimiter` à `Connection` (il attend encore un objet PDO) au moment de le câbler ;
-   - câbler `RateLimitMiddleware` (120 par minute, `RATE_LIMIT_PER_MINUTE`) et `SlidingWindowRateLimiter` ; le vérificateur de jetons avec les comptes (#39) ;
+   - limite générale de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) à poser sur les routes authentifiées quand elles arriveront (S2-03, S2-04) : `RateLimitMiddleware` est câblé, mais seulement sur l'inscription et la connexion (10 par minute) ;
+   - webhook « nouveau joueur » : l'événement `UserRegistered` existe, l'envoi signé vers n8n arrive avec S2-12 ;
    - secret HMAC côté n8n sans `$env` (S2-12) ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
    - cas `CONC-` dans une tâche CI séparée (S2-08).
 5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 22 — 28/12/2026 — Comptes : inscription, connexion, déconnexion (S2-02)
+**Fait** :
+- **Ouverture.** PR #123 fusionnée (#38 terminé), choix du schéma et du jeu de démonstration validés ; #39 passé en cours, branche `feat/39-comptes`.
+- **API** ([apps/ludo/api/src/Account/](../../apps/ludo/api/src/Account/)) : `POST /api/auth/register` (201), `POST /api/auth/login` (200), `POST /api/auth/logout` (204). Jetons hachés en base, expiration glissante plafonnée, révocation à la déconnexion ; 409 `VALUE_TAKEN` ; 401 identique pour un mauvais mot de passe, un e-mail inconnu et un compte supprimé ; 10 essais par minute et par IP ; événement `UserRegistered` après validation.
+- **nyx-php** : `SlidingWindowRateLimiter` passe par `Connection` (CHANGELOG, « Non publié »).
+- **Client du jeu** ([apps/ludo/web/src/](../../apps/ludo/web/src/)) : premiers écrans sur nyx-js, `/connexion`, `/inscription`, salon provisoire et page introuvable ; gardes du routeur ; erreurs annoncées (bandeau `role=alert`, erreur sous le champ, focus) ; notifications `role=status` ; session sans e-mail.
+- **Tests** : 9 tests d'API (cas INT-AUTH-01 à 03, classe [ApiTestCase](../../apps/ludo/api/tests/Support/ApiTestCase.php) qui passe une vraie requête dans le noyau), 13 tests JS (JS-AUTH-01 à 05) ; la CI exécute maintenant les tests JS du jeu.
+- **Contre-épreuves** : 20 mutants, 20 détectés (15 PHP, 5 JS).
+- **Vérifications** : 131 tests PHP sur PostgreSQL, 0 ignoré ; PHPStan niveau 9 ; contrôles statiques 6 sur 6 ; parcours dans Chrome (31 vérifications, thèmes clair et sombre comparés à la maquette E1) ; clone neuf avec la pile Docker.
+- **Documents mis à jour** : decisions.md, ADR 003 (précision), CHANGELOG et architecture de nyx-php, integration-continue.md, strategie-tests.md, comptes-test.md, EXIGENCES (B4), CLAUDE.md (§ 9).
+
+**En cours** : PR de S2-02 en revue.
+
+**Prochaine étape** : valider les choix de S2-02, fusionner, puis S2-03 (profil).
+
+**Blocages** : aucun. Réponse de S0-01 attendue avant le 31/12.
+
 
 ### Session 21 — 27/12/2026 — Schéma SQL et jeu de démonstration (S2-01)
 **Fait** :

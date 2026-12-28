@@ -24,7 +24,7 @@ Ensuite, relancer les deux commandes ci-dessus.
 
 ## Les 4 comptes de test
 
-On se connecte avec l'**adresse e-mail** et le mot de passe (US-02).
+On se connecte avec l'**adresse e-mail** et le mot de passe (US-02), sur la page `/connexion` de l'application (`http://localhost:8080/connexion` avec le port par défaut ; depuis S2-02).
 
 | Pseudonyme | E-mail | Mot de passe | Rôle | Pour tester |
 |---|---|---|---|---|

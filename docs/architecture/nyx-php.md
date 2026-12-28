@@ -362,7 +362,7 @@ classDiagram
   - **ne sait pas** comment un jeton est stocké : c'est l'application qui implémente le vérificateur, avec la table `auth_tokens`.
 - **`ApiKeyMiddleware`** compare la clé en temps constant (`hash_equals`). Il répond 401 si la clé manque, et 403 `FORBIDDEN` si un jeton Bearer est présenté à sa place.
 - **`RateLimitMiddleware`** applique `RATE_LIMIT_PER_MINUTE` (120), sauf si la route fixe sa propre limite avec `rateLimit()` (connexion et inscription : 10).
-- **`SlidingWindowRateLimiter`** compte les requêtes de la dernière minute dans la table technique `nyx_rate_limits`, dans une fenêtre glissante. La clé enregistrée est une **empreinte HMAC** de l'IP ou de l'identité (clé `APP_SECRET`), jamais l'IP en clair. Les lignes sont supprimées dès qu'elles sortent de la fenêtre (registre RGPD, T8).
+- **`SlidingWindowRateLimiter`** compte les requêtes de la dernière minute dans la table technique `nyx_rate_limits`, dans une fenêtre glissante. La clé enregistrée est une **empreinte HMAC** de l'IP ou de l'identité (clé `APP_SECRET`), jamais l'IP en clair. Les lignes sont supprimées dès qu'elles sortent de la fenêtre (registre RGPD, T8). Les requêtes passent par `Connection` (depuis S2-02), dans une transaction protégée sous PostgreSQL par un verrou consultatif par clé.
 - **`ETagMiddleware`** ne s'applique qu'aux réponses 200 des `GET`. Il calcule l'empreinte du corps (`sha1`) et répond `304` si elle est égale à `If-None-Match`.
 
 ### 4.3 Conteneur, configuration et services transverses
@@ -1146,7 +1146,7 @@ Script de vérification : aucun échec ; journal : 0 erreur. Projet supprimé en
 **Application.**
 - [config/services.php](../../apps/ludo/api/config/services.php) : `Connection` partagée (`singleton`, `fromConfig`) et `HydratorInterface` → `ReflectionHydrator` partagé.
 - La sonde de santé `PdoDatabaseProbe`, qui ouvrait sa propre connexion, devient `ConnectionDatabaseProbe` : elle passe par la connexion partagée et transforme une `QueryException` en « base injoignable ».
-- `SlidingWindowRateLimiter` attend encore un objet PDO. Il sera adapté à `Connection` quand il sera câblé, après `migrate` (S1-08).
+- `SlidingWindowRateLimiter` attendait encore un objet PDO. Il passe par `Connection` depuis S2-02, où il est câblé sur l'inscription et la connexion (CHANGELOG, « Non publié »).
 
 **Cas de test livrés (S1-07).**
 

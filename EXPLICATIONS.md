@@ -45,6 +45,7 @@
 | 27/12/2026 | 19 — Maquettes haute fidélité (S1-15) | Choix de nyx-sass validés ; ajout de §4.22 « Les maquettes haute fidélité » ; §9 : questions 71 à 73 |
 | 27/12/2026 | 20 — CI, version 0.1.0 et revue du Sprint 1 (S1-16) | Choix des maquettes validés ; ajout de §4.23 « L'intégration continue et la version 0.1.0 » ; §9 : questions 74 à 76 |
 | 27/12/2026 | 21 — Schéma SQL et jeu de démonstration (S2-01) | Choix de la CI validés ; ajout de §4.24 « Le schéma SQL et le jeu de démonstration » ; §9 : questions 77 à 79 |
+| 28/12/2026 | 22 — Comptes : inscription, connexion, déconnexion (S2-02) | Choix du schéma et du jeu de démonstration validés ; ajout de §4.25 « Les comptes : inscription, connexion, déconnexion » ; §9 : questions 80 à 82 |
 
 ## Sommaire
 
@@ -1678,6 +1679,83 @@ usort($active, fn (int $a, int $b): int => [$scores[$b][0], $scores[$b][1], $tur
 
 **Mesures.** `migrate` puis `seed` en **2,7 s** : 60 comptes, 1 200 parties (224 privées, 128 terminées à la limite des 40 tours), 4 203 participations, 87 départs, 2 487 événements. La requête du salon utilise l'index `games_lobby_idx` (vérifié avec `EXPLAIN`). La CI rejoue `migrate` puis `seed` dans la pile Docker à chaque PR : le critère « moins d'une minute » est vérifié en continu, pas une seule fois.
 
+### 4.25 Les comptes : inscription, connexion, déconnexion (S2-02)
+
+> Fichiers : [apps/ludo/api/src/Account/](apps/ludo/api/src/Account/) (API), [apps/ludo/web/src/](apps/ludo/web/src/) (premiers écrans du jeu), tests dans [AuthTest.php](apps/ludo/api/tests/Account/AuthTest.php) et [account.test.js](apps/ludo/web/tests/account.test.js). Décision : [ADR 003](docs/adr/003-authentification-api.md) et sa précision du 28/12.
+
+**Le problème.** C'est la première fonctionnalité du jeu qui traverse toutes les couches : un formulaire (nyx-js), une route (nyx-php), une table (`users`, `auth_tokens`). Le sujet demande des mots de passe hachés et des **jetons à durée limitée**. CLAUDE.md interdit de renvoyer un hash ou le jeton d'un autre joueur.
+
+**Les trois routes.**
+
+| Route | Réponse | Ce qui se passe |
+|---|---|---|
+| `POST /api/auth/register` | 201 + `Session` | Validation, compte créé, jeton émis, événement `UserRegistered` |
+| `POST /api/auth/login` | 200 + `Session` | Mot de passe vérifié, nouveau jeton |
+| `POST /api/auth/logout` | 204 | Le jeton **de cette requête** est révoqué, les autres sessions du joueur restent ouvertes |
+
+Une `Session` contient le jeton, sa date d'expiration et le profil du joueur (pseudonyme, avatar, rôle, statistiques). Elle porte l'en-tête `Cache-Control: no-store` : aucun cache ne doit garder un jeton.
+
+**Le jeton : aléatoire, et seule son empreinte est en base.** `bin2hex(random_bytes(32))` donne 64 caractères hexadécimaux, soit 256 bits d'aléa. Le client le reçoit **une fois**. La base ne garde que `hash('sha256', $jeton)`. Si la table `auth_tokens` fuyait, personne ne pourrait s'en servir : on ne remonte pas d'une empreinte au jeton. Pour un mot de passe, SHA-256 serait trop rapide (on essaierait des millions de mots courants par seconde). Pour 256 bits tirés au hasard, il n'y a rien à deviner.
+
+À chaque requête, `DatabaseSessionTokens::verify()` vérifie d'abord le format (`/^[0-9a-f]{64}$/`) : un jeton mal formé est refusé sans requête SQL. Puis une seule requête cherche l'empreinte, non révoquée, non expirée, d'un compte non supprimé.
+
+**L'expiration glissante.** Un jeton vit 2 h (`AUTH_TOKEN_TTL`). Avec une durée fixe, un joueur connecté depuis 1 h 55 perdrait sa session en pleine partie. Donc, quand il reste **moins de la moitié** de la durée, l'échéance repart pour 2 h, sans dépasser **24 h** après la création (`AUTH_TOKEN_MAX_AGE`) :
+
+```php
+if ($expiresAt->getTimestamp() - $now->getTimestamp() >= intdiv($this->ttlSeconds, 2)) {
+    return;                                      // plus d'une heure restante : rien à écrire
+}
+$next = min(maintenant + TTL, création + 24 h);  // (simplifié)
+if ($next <= $expiresAt) { return; }             // jamais en arrière
+```
+
+Pourquoi « moins de la moitié » et pas « à chaque requête » ? Pour ne pas écrire en base à chaque appel : le jeu interroge le serveur toutes les quelques secondes. Avec cette règle, il y a au plus une écriture par heure et par jeton.
+
+**La présence, séparée de l'expiration.** `users.last_seen_at` sert à l'indicateur « en ligne ». Le dictionnaire demande une précision d'une minute. L'ADR 003 liait cette écriture à celle de l'expiration, donc au plus une fois par heure : l'indicateur aurait été faux. Les deux écritures sont séparées, et l'ADR a reçu une précision datée (à valider).
+
+**Ne pas révéler quels e-mails sont inscrits.** Un mauvais mot de passe, un e-mail inconnu et un compte supprimé reçoivent **la même réponse** : 401 `INVALID_CREDENTIALS`, « E-mail ou mot de passe incorrect. ». Mais le temps de réponse trahirait encore la différence : `password_verify` prend environ 50 ms, et un e-mail inconnu répondrait tout de suite. Le contrôleur vérifie donc le mot de passe contre un **hash leurre** quand le compte n'existe pas :
+
+```php
+$valid = password_verify($password, $account['passwordHash'] ?? $this->decoyHash());
+```
+
+À l'inverse, l'inscription **dit** qu'un e-mail est pris (409 `VALUE_TAKEN`) : impossible de faire autrement, le joueur doit savoir pourquoi son compte n'est pas créé. La limitation du débit (10 essais par minute et par IP) freine celui qui voudrait tester une liste d'adresses.
+
+**Le 409 qui signale les deux champs.** Une vérification préalable (`takenFields`) cherche l'e-mail (sans tenir compte des majuscules) et le pseudonyme. Si les deux sont pris, la réponse le dit en une fois : le joueur corrige tout, sans deuxième aller-retour. La contrainte `UNIQUE` de la base reste le dernier filet : si deux inscriptions identiques arrivent en même temps, la seconde lève une `UniqueViolationException`, traduite en 409 sur le bon champ d'après le nom de la contrainte.
+
+**72 octets au plus.** `bcrypt`, l'algorithme par défaut de `password_hash`, ignore tout ce qui dépasse 72 **octets**. Deux mots de passe longs qui ne différeraient qu'après seraient acceptés l'un pour l'autre. La règle `MaxBytesRule` compte les octets avec `strlen` (un « é » en UTF-8 en compte deux), en plus de la limite de 64 **caractères**.
+
+**Rehash.** Si une future version de PHP relève le coût de `bcrypt`, `password_needs_rehash` le signale à la connexion, le seul moment où l'on connaît le mot de passe en clair : le hash est recalculé et enregistré.
+
+**L'événement `UserRegistered`.** Le ticket demande un webhook « nouveau joueur » vers n8n. L'événement est émis maintenant, avec `afterCommit` : il ne part que si la transaction est validée, jamais pour un compte annulé. Il ne contient pas l'e-mail (minimisation, RGPD). L'envoi signé HMAC vers n8n arrive avec S2-12, qui n'aura qu'à écouter cet événement.
+
+**Côté framework : un seul changement.** `SlidingWindowRateLimiter` recevait un objet `PDO`. Câblé pour la première fois, il passe par `Connection`, comme le reste de l'application : ses requêtes sont préparées, et sa transaction devient un point de sauvegarde si l'appelant en a déjà ouvert une. Le framework ne connaît toujours pas les comptes : il fournit l'interface `TokenVerifierInterface`, et l'application écrit `DatabaseSessionTokens` (règle d'or).
+
+**Les premiers écrans du jeu.** `apps/ludo/web/` contient maintenant une vraie application nyx-js : `main.js` démarre le routeur sur `#app` ; `routes.js` déclare `/connexion`, `/inscription`, un **salon provisoire** (le vrai arrive en S2-04) et une page introuvable. Des **gardes** redirigent : un visiteur non connecté qui ouvre `/salon` va à `/connexion?retour=/salon`, et un joueur connecté qui ouvre `/connexion` va au salon.
+
+Le paramètre `retour` est un piège classique : `/connexion?retour=https://site-pirate.example` renverrait le joueur ailleurs après sa connexion (redirection ouverte). `safeReturn()` n'accepte qu'un chemin interne : il commence par `/`, mais pas par `//` (qui désigne un autre domaine).
+
+**Un formulaire accessible.**
+- Chaque champ a son `<label for>` visible ; l'aide et l'erreur sont reliées par `aria-describedby`, l'erreur en premier.
+- À l'envoi, les règles sont d'abord vérifiées dans le navigateur (`rules.js`, les mêmes que celles du serveur), sans appel inutile.
+- En cas d'erreur, un bandeau `role="alert"` résume (« 2 champs à corriger : … »), chaque champ affiche son message, et le **focus va au premier champ en erreur**. La clé du bandeau change à chaque essai : la même erreur deux fois est annoncée deux fois.
+- Pendant l'envoi, le bouton passe en `aria-disabled` et non en `disabled` : un bouton `disabled` perd le focus, et l'utilisateur au clavier se retrouverait en haut de la page.
+- Les notifications (« Compte créé. Bienvenue, … ! ») passent par une région `role="status"` présente dès le départ. Le message n'y entre que 100 ms plus tard : un lecteur d'écran n'annonce pas le contenu d'une région qui apparaît déjà remplie.
+
+**La session dans le navigateur.** `session.js` garde le jeton et un profil réduit (identifiant, pseudonyme, avatar, rôle) dans `localStorage`, **sans l'e-mail** : une donnée personnelle de moins lisible par un script injecté. Si `localStorage` est indisponible (navigation privée stricte), la session vit en mémoire au lieu de faire planter l'application.
+
+**Les styles.** Les composants de nyx-sass (bouton, champ, bandeau) arrivent en S2-10. En attendant, `_composants-provisoires.scss` reprend les classes `.nyx-*` des maquettes, avec les tokens du jeu : les écrans de S2-10 n'auront pas à changer leurs classes.
+
+**Comment c'est testé.** La nouvelle classe `ApiTestCase` fabrique une vraie requête HTTP (`Request::create`) et la fait passer dans le noyau, avec ses middlewares, son routeur et la base PostgreSQL de test. L'horloge est figée (`FrozenClock`) : le test avance le temps de 61 min, de 25 h, sans attendre.
+- **INT-AUTH-01** : inscription, profil exact, aucun hash ni jeton en base en clair, événement émis après validation ; chaque règle de validation ; 409 sur les deux champs.
+- **INT-AUTH-02** : connexion ; trois échecs aux réponses identiques octet pour octet ; 11ᵉ essai en 429 avec `Retry-After: 60`, une autre IP passe, et l'accès revient 60 s plus tard.
+- **INT-AUTH-03** : la déconnexion ne révoque que le jeton courant ; jetons expirés, inconnus ou d'un compte supprimé en 401 ; expiration glissante jusqu'au plafond de 24 h ; `last_seen_at` une fois par minute.
+- **JS-AUTH-01 à 05** (Node, sans navigateur) : règles et messages du formulaire, traduction des erreurs du serveur, session sans e-mail, file de notifications, `safeReturn`.
+
+Un parcours dans Chrome, piloté par le protocole DevTools, a vérifié 31 points de bout en bout : redirections, titres, lien d'évitement au premier Tab, focus après une erreur, envoi par Entrée, connexion puis déconnexion (l'ancien jeton reçoit bien 401), inscription, thèmes clair et sombre comparés à la maquette E1.
+
+**Contre-épreuves.** 20 défauts introduits exprès (15 dans l'API, 5 dans le client), 20 détectés : par exemple un jeton stocké en clair, un jeton encore accepté à l'instant exact de son expiration, un glissement sans plafond, l'événement émis pendant la transaction, une déconnexion qui ferme toutes les sessions, une redirection ouverte par `retour`, l'e-mail recopié dans le navigateur. Le hash leurre n'a pas de contre-épreuve : son seul effet est le temps de réponse, que les tests ne mesurent pas.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -2047,3 +2125,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 77. Pourquoi des contraintes SQL si l'API valide déjà tout ? (C'est le dernier filet : si l'API a un défaut, la base refuse quand même une donnée incohérente. Certaines règles ne peuvent d'ailleurs être garanties que par la base, comme l'unicité du numéro de coup quand deux requêtes arrivent en même temps : une seule écriture passe.)
 78. Comment vos données de démonstration sont-elles générées, sans `rand()` ? (Avec `Random\Randomizer` de PHP 8.2 et un moteur à germe fixe : deux chargements donnent les mêmes comptes, les mêmes parties et les mêmes résultats. Ce générateur n'est pas fait pour la sécurité, il ne sert qu'à la démonstration ; les secrets viennent de `random_bytes()`, et le dé du jeu sera tiré par `random_int()`.)
 79. Les 1 200 parties de démonstration sont-elles rejouables pas à pas ? (Pas encore : elles ont leur lancement (premier joueur, mains, ordre des paquets), l'éventuel départ d'un joueur et leur fin, mais pas les coups intermédiaires. Les inventer sans moteur de règles donnerait un historique incohérent que le rejeu refuserait. Les parties jouées dans l'application, elles, auront tout leur historique.)
+80. Pourquoi ne stockez-vous que l'empreinte du jeton, et pourquoi SHA-256 suffit-il alors que les mots de passe utilisent `password_hash` ? (Si la table des sessions fuyait, une empreinte ne permettrait pas de se connecter : on ne remonte pas de l'empreinte au jeton. Un mot de passe est choisi par un humain : il faut un hachage lent pour freiner ceux qui essaient des millions de mots courants. Le jeton, lui, contient 256 bits tirés par `random_bytes` : il n'y a rien à deviner, et un hachage rapide évite de ralentir chaque requête.)
+81. Comment empêchez-vous de deviner quels e-mails sont inscrits ? (À la connexion, un mauvais mot de passe, un e-mail inconnu et un compte supprimé reçoivent exactement la même réponse 401. Pour que le temps de réponse ne trahisse rien, le serveur vérifie quand même le mot de passe contre un hash leurre quand le compte n'existe pas. L'inscription, elle, doit dire qu'un e-mail est pris ; la limite de 10 essais par minute et par IP freine celui qui testerait une liste d'adresses.)
+82. Pourquoi le bouton d'envoi passe-t-il en `aria-disabled` et pas en `disabled` pendant la requête ? (Un bouton `disabled` sort de l'ordre de tabulation et perd le focus : l'utilisateur au clavier ou au lecteur d'écran se retrouverait en haut de la page, sans savoir où il en est. Avec `aria-disabled`, le bouton garde le focus et est annoncé comme indisponible, et le composant ignore les clics tant que la requête n'est pas finie : pas de double envoi.)

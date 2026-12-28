@@ -15,6 +15,7 @@ declare(strict_types=1);
  */
 
 use Ludo\Account\AuthController;
+use Ludo\Account\ProfileController;
 use Ludo\Health\HealthController;
 use Nyx\Config\Config;
 use Nyx\Middleware\AuthMiddleware;
@@ -31,5 +32,10 @@ return static function (Router $router, Config $config): void {
         $r->post('/auth/register', [AuthController::class, 'register'])->middleware(RateLimitMiddleware::class)->rateLimit($authLimit);
         $r->post('/auth/login', [AuthController::class, 'login'])->middleware(RateLimitMiddleware::class)->rateLimit($authLimit);
         $r->post('/auth/logout', [AuthController::class, 'logout'])->middleware(AuthMiddleware::class);
+
+        // Profil (S2-03) : opérations 4, 5 et 12.
+        $r->get('/me', [ProfileController::class, 'show'])->middleware(AuthMiddleware::class);
+        $r->patch('/me', [ProfileController::class, 'update'])->middleware(AuthMiddleware::class);
+        $r->get('/avatars', [ProfileController::class, 'avatars']);
     });
 };

@@ -14,7 +14,6 @@ use Nyx\Http\Request;
 use Nyx\Http\Response;
 use Nyx\Middleware\AuthMiddleware;
 use Nyx\Support\ClockInterface;
-use Nyx\Validation\Rule\PatternRule;
 use Nyx\Validation\Validator;
 
 /**
@@ -37,7 +36,7 @@ final class AuthController
     /** Messages des valeurs déjà prises, affichés sous le champ (US-01). */
     private const TAKEN_MESSAGES = [
         'email' => 'Un compte utilise déjà cette adresse e-mail.',
-        'nickname' => 'Ce pseudonyme est déjà pris.',
+        'nickname' => AccountRules::NICKNAME_TAKEN,
     ];
 
     /** Hash de comparaison pour un e-mail inconnu, calculé une fois (voir login()). */
@@ -58,8 +57,7 @@ final class AuthController
     {
         $data = $this->validator->validate(self::normalize($request->body()), [
             'email' => ['required', 'string', 'max_length:254', 'email'],
-            // « supprime-… » est réservé aux comptes anonymisés (registre RGPD § 5).
-            'nickname' => ['required', 'string', 'min_length:3', 'max_length:20', new PatternRule('/^(?!supprime-)[A-Za-z0-9_-]+$/')],
+            'nickname' => ['required', ...AccountRules::NICKNAME],
             'password' => ['required', 'string', 'min_length:12', 'max_length:64', new MaxBytesRule(72)],
         ]);
         $email = self::text($data, 'email');

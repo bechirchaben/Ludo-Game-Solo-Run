@@ -33,7 +33,7 @@ On se connecte avec l'**adresse e-mail** et le mot de passe (US-02), sur la page
 | `demo_jaune` | `demo.jaune@exemple.test` | `Jaune-Demo-2027` | Joueur | Les parties à 3 ou 4, avec les autres comptes |
 | `demo_bleu` | `demo.bleu@exemple.test` | `Bleu-Demo-2027` | Joueur | Idem |
 
-Les quatre comptes ont déjà un historique : environ 70 parties terminées chacun, avec des victoires et des défaites. Il apparaît dans leur profil et dans le classement.
+Les quatre comptes ont déjà un historique : environ 70 parties terminées chacun, avec des victoires et des défaites. Leurs statistiques apparaissent dans leur profil (`/profil`, depuis S2-03), puis dans le classement (S3-06).
 
 Une partie de démonstration se joue à 3 ou 4 : avec les 4 comptes, il faut 3 ou 4 sessions de navigateur ouvertes en même temps (navigateurs différents ou fenêtres privées).
 

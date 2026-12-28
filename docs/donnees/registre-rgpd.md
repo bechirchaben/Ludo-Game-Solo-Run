@@ -58,7 +58,7 @@ Les règles sont appliquées par le **composant de validation** de l'API (S1-06)
 | Pseudonyme | Inscription, profil | Espaces retirés | Obligatoire ; 3 à 20 caractères ; `[A-Za-z0-9_-]` ; unique ; ne commence pas par `supprime-` (réservé à l'anonymisation) | `required`, `min_length`, `max_length`, `pattern`, `taken` (409) |
 | Mot de passe | Inscription | Aucune (jamais modifié ni retaillé) | Obligatoire ; 12 à 64 caractères et **72 octets au plus** (limite de bcrypt, algorithme par défaut de `password_hash`) | `required`, `min_length`, `max_length` |
 | Mot de passe | Connexion | Aucune | Obligatoire ; en cas d'échec, message **unique** sans dire quel champ est faux (401) | `INVALID_CREDENTIALS` |
-| Avatar | Profil | — | Entier ; existe dans `avatars` | `in` |
+| Avatar | Profil | — | Entier ; existe dans `avatars` | `integer_between`, `in` |
 | Visibilité | Création de partie | — | `public` ou `private` | `in` |
 | Code de partie | Rejoindre | Espaces retirés, majuscules | Obligatoire ; exactement 6 caractères parmi `A-Z` (sans `O`, `I`) et `2-9` | `required`, `pattern` ; code inconnu : 404 |
 | Message de chat | Partie | Espaces de début et de fin retirés | Obligatoire ; 1 à 280 caractères ; débit limité (`CHAT_RATE_LIMIT_PER_MINUTE` = 10) | `required`, `max_length` ; débit : 429 |

@@ -60,3 +60,35 @@
   @include nyx.breakpoint(lg) { padding: nyx.space(5); }
 }
 .nyx-tile--sunken { background-color: nyx.color(surface-sunken); }
+
+// Avatar (G9, S2-03) : disque avec l'initiale de l'animal ; toujours accompagné d'un nom écrit.
+.nyx-avatar {
+  display: inline-grid; place-items: center; flex: none;
+  inline-size: var(--ludo-avatar-size, 2.5rem); block-size: var(--ludo-avatar-size, 2.5rem);
+  border-radius: nyx.radius(full); background-color: nyx.color(primary-soft); color: nyx.color(text);
+  font-weight: var(--nyx-font-weight-bold); line-height: 1;
+  &--sm { --ludo-avatar-size: 1.75rem; font-size: nyx.font-size(sm); }
+  &--lg { --ludo-avatar-size: 4rem; font-size: nyx.font-size(xl); }
+}
+
+// Groupe de choix (G3, S2-03), variante visuelle : boutons radio natifs (clavier natif),
+// masqués à l'écran mais pas aux lecteurs d'écran ; l'option entière est la cible.
+.nyx-choice { margin: 0; padding: 0; border: 0; min-inline-size: 0; display: flex; flex-direction: column; gap: nyx.space(2); }
+.nyx-choice__legend { padding: 0; margin-block-end: nyx.space(2); font-weight: var(--nyx-font-weight-bold); }
+// Autant de colonnes que la place le permet (2 dans la colonne du profil, comme sur mobile) :
+// un nom d'animal n'est jamais coupé au milieu.
+.nyx-choice__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: nyx.space(2); }
+.nyx-choice__input { @include nyx.visually-hidden; }
+.nyx-choice__option {
+  display: flex; align-items: center; gap: nyx.space(2); min-block-size: var(--nyx-touch-target);
+  padding: nyx.space(2); border: var(--nyx-border-width-thin) solid nyx.color(border-strong); border-radius: nyx.radius(md);
+  background-color: nyx.color(surface); cursor: pointer;
+  // Cochée : bordure épaisse, fond teinté et coche (jamais la couleur seule).
+  &:has(.nyx-choice__input:checked) { border: var(--nyx-border-width-thick) solid nyx.color(primary); background-color: nyx.color(primary-soft); font-weight: var(--nyx-font-weight-bold); }
+  &:has(.nyx-choice__input:focus-visible) { outline: var(--nyx-border-width-focus) solid nyx.color(focus); outline-offset: 0.125rem; }
+}
+.nyx-choice__label { flex: 1; min-inline-size: 0; overflow-wrap: break-word; }
+.nyx-choice__check { visibility: hidden; color: nyx.color(primary); }
+// Sur le fond teinté de l'option cochée, le disque de l'avatar reprend la couleur de surface.
+.nyx-choice__input:checked ~ .nyx-avatar { background-color: nyx.color(surface); }
+.nyx-choice__input:checked ~ .nyx-choice__check { visibility: visible; }

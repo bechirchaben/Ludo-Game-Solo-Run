@@ -65,6 +65,16 @@ export function createSession(storage, key = 'ludo.session') {
       current = keep(session);
       write();
     },
+    /**
+     * Profil modifié (réponse `Me` de PATCH /api/me) : l'en-tête affiche le nouveau
+     * pseudonyme et le nouvel avatar. Le jeton ne change pas. Ignoré sans session ouverte ou
+     * pour un autre compte (réponse arrivée après un changement de session).
+     */
+    update(user) {
+      if (current === null || user?.id !== current.user.id || typeof user.nickname !== 'string') return;
+      current = keep({ ...current, user: { ...current.user, ...user } });
+      write();
+    },
     close() {
       if (current === null) return;
       current = null;

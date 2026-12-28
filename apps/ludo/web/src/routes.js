@@ -12,5 +12,6 @@ export function createRoutes(session, pages) {
     { path: '/connexion', view: pages.LoginPage, title: 'Connexion', guard: signedOut },
     { path: '/inscription', view: pages.RegisterPage, title: 'Créer un compte', guard: signedOut },
     { path: '/salon', view: pages.LobbyPage, title: 'Salon', guard: member },
+    { path: '/profil', view: pages.ProfilePage, title: 'Profil', guard: member },
   ];
 }

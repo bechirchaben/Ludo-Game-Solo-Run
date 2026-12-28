@@ -55,3 +55,17 @@ h1 { font-size: nyx.font-size(xl); @include nyx.breakpoint(lg) { font-size: nyx.
   display: flex; flex-direction: column; align-items: flex-end; gap: nyx.space(2);
   inline-size: min(calc(100% - #{nyx.space(8)}), 24rem);
 }
+
+// Navigation principale (S2-03) : la page courante est soulignée et en gras (aria-current).
+// Sur mobile, elle passe sous la marque, sur toute la largeur.
+.ludo-nav {
+  order: 3; inline-size: 100%; display: flex; gap: nyx.space(1);
+  @include nyx.breakpoint(lg) { order: 0; inline-size: auto; }
+}
+.ludo-nav__link {
+  display: flex; align-items: center; justify-content: center; flex: 1; min-block-size: var(--nyx-touch-target);
+  padding-inline: nyx.space(3); color: nyx.color(text); text-decoration: none; font-weight: var(--nyx-font-weight-medium);
+  border-block-end: var(--nyx-border-width-focus) solid transparent;
+  @include nyx.breakpoint(lg) { flex: none; }
+  &[aria-current='page'] { border-block-end-color: nyx.color(primary); font-weight: var(--nyx-font-weight-bold); }
+}

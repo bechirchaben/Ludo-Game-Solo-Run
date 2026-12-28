@@ -1,0 +1,31 @@
+@use '../../../../frameworks/nyx-sass/src' as nyx;
+
+// Page /profil (S2-03), d'après la maquette E6 : identité à gauche, statistiques à droite.
+
+.ludo-profile {
+  display: grid; gap: nyx.space(5);
+  @include nyx.breakpoint(lg) { grid-template-columns: 24rem minmax(0, 1fr); align-items: start; }
+  h2 { margin: 0; font-size: nyx.font-size(lg); }
+}
+.ludo-profile__identity { display: flex; flex-direction: column; gap: nyx.space(4); }
+.ludo-profile__stats { display: flex; flex-direction: column; gap: nyx.space(4); > p { margin: 0; } }
+
+.ludo-identity {
+  display: flex; align-items: center; gap: nyx.space(3);
+  p { margin: 0; }
+}
+.ludo-identity__name { font-weight: var(--nyx-font-weight-bold); font-size: nyx.font-size(lg); overflow-wrap: anywhere; }
+
+// Trois tuiles : libellé au-dessus, valeur en grand (chiffres de même largeur).
+.ludo-stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: nyx.space(2); margin: 0;
+}
+.ludo-stat {
+  display: flex; flex-direction: column; gap: nyx.space(1);
+  padding: nyx.space(3); border-radius: nyx.radius(md); background-color: nyx.color(surface-sunken);
+}
+.ludo-stat__label { color: nyx.color(text-muted); font-size: nyx.font-size(sm); }
+.ludo-stat__value {
+  margin: 0; font-family: var(--nyx-font-family-heading); font-size: nyx.font-size(2xl);
+  font-weight: var(--nyx-font-weight-bold); font-variant-numeric: tabular-nums; line-height: 1;
+}

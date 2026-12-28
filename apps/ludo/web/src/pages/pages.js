@@ -1,13 +1,14 @@
 import { Component, h } from '../nyx.js';
 import { safeReturn } from '../account/account-api.js';
-import { validateLogin, validateRegister } from '../account/rules.js';
+import { NICKNAME_HELP, validateLogin, validateRegister } from '../account/rules.js';
 import { AppHeader } from '../ui/app-header.js';
 import { icon } from '../ui/icon.js';
 import { Toasts } from '../ui/toasts.js';
 import { AccountForm } from './account-form.js';
+import { createProfilePage } from './profile-page.js';
 
 /**
- * Pages de l'application (S2-02 : E1 Connexion, inscription, salon provisoire).
+ * Pages de l'application (S2-02 : E1 Connexion, inscription, salon provisoire ; S2-03 : E6 Profil).
  *
  * Les pages sont fabriquées avec les services de l'application (session, notifications,
  * API) : pas de variable globale, et un test peut leur passer des doublures. Le routeur
@@ -23,6 +24,31 @@ export function createPages({ session, notices, accounts }) {
     h(Toasts, { notices }),
   ];
   const fragment = (children) => h('div', { class: 'ludo-page' }, ...children);
+
+  /**
+   * Déconnexion depuis une page de joueur connecté : le bouton reste focalisable mais
+   * inactif pendant l'appel (état `leaving` de la page).
+   */
+  const logout = async (page) => {
+    if (page.state.leaving) return;
+    page.setState({ leaving: true });
+    try {
+      await accounts.logout();
+    } catch {
+      // Jeton déjà expiré ou serveur injoignable : la session est fermée ici quand même.
+    }
+    session.close();
+    notices.push('Vous êtes déconnecté.');
+    page.props.router.navigate('/connexion', { replace: true });
+  };
+
+  /** En-tête d'une page de joueur connecté : navigation (page courante), avatar, déconnexion. */
+  const memberHeader = (page, current) => h(AppHeader, {
+    user: session.user() ?? undefined,
+    current,
+    onLogout: () => logout(page),
+    busy: page.state.leaving === true,
+  });
 
   /** Ouvre la session reçue, puis va à l'adresse de retour. */
   const enter = (router, query, response, message) => {
@@ -79,7 +105,7 @@ export function createPages({ session, notices, accounts }) {
               id: 'inscription',
               fields: [
                 { name: 'email', label: 'Adresse e-mail', type: 'email', autocomplete: 'email' },
-                { name: 'nickname', label: 'Pseudonyme', type: 'text', autocomplete: 'nickname', help: '3 à 20 caractères : lettres sans accents, chiffres, « _ » et « - ». Visible par les autres joueurs.' },
+                { name: 'nickname', label: 'Pseudonyme', type: 'text', autocomplete: 'nickname', help: NICKNAME_HELP },
                 { name: 'password', label: 'Mot de passe', type: 'password', autocomplete: 'new-password', help: '12 à 64 caractères.' },
               ],
               validate: validateRegister,
@@ -100,22 +126,9 @@ export function createPages({ session, notices, accounts }) {
       this.state = { leaving: false };
     }
 
-    async logout() {
-      if (this.state.leaving) return;
-      this.setState({ leaving: true });
-      try {
-        await accounts.logout();
-      } catch {
-        // Jeton déjà expiré ou serveur injoignable : la session est fermée ici quand même.
-      }
-      session.close();
-      notices.push('Vous êtes déconnecté.');
-      this.props.router.navigate('/connexion', { replace: true });
-    }
-
     render() {
       const user = session.user();
-      return fragment(layout(h(AppHeader, { user: user ?? undefined, onLogout: () => this.logout(), busy: this.state.leaving }),
+      return fragment(layout(memberHeader(this, 'salon'),
         h('h1', null, 'Salon'),
         h('section', { class: 'nyx-tile' },
           h('p', null, `Bienvenue, ${user?.nickname ?? ''}. Vous êtes connecté.`),
@@ -131,5 +144,7 @@ export function createPages({ session, notices, accounts }) {
     }
   }
 
-  return { LoginPage, RegisterPage, LobbyPage, NotFoundPage };
+  const ProfilePage = createProfilePage({ session, notices, accounts, layout, fragment, memberHeader });
+
+  return { LoginPage, RegisterPage, LobbyPage, ProfilePage, NotFoundPage };
 }

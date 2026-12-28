@@ -1,5 +1,5 @@
 /**
- * Appels de l'API des comptes (contrat : opérations 1 à 3). Le client HTTP de nyx-js
+ * Appels de l'API des comptes (contrat : opérations 1 à 5 et 12). Le client HTTP de nyx-js
  * ajoute le jeton (getToken) et transforme toute erreur en HttpError.
  */
 export function createAccountApi(http) {
@@ -10,6 +10,12 @@ export function createAccountApi(http) {
     login: ({ email, password }, signal) => http.post('/api/auth/login', { email, password }, { signal }),
     /** → null (204) : le jeton courant est révoqué. */
     logout: () => http.post('/api/auth/logout'),
+    /** → réponse `Me` : profil, e-mail et statistiques du joueur connecté (S2-03). */
+    me: (signal) => http.get('/api/me', { signal }),
+    /** Changements partiels { nickname?, avatarId? } → réponse `Me` mise à jour. */
+    updateMe: (changes, signal) => http.patch('/api/me', changes, { signal }),
+    /** → { data: Avatar[] } : la liste des avatars proposés. */
+    avatars: (signal) => http.get('/api/avatars', { signal }),
   };
 }
 

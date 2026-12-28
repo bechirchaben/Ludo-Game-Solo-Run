@@ -10,6 +10,9 @@
  * partagent ainsi le vocabulaire, et l'interface garde des messages précis.
  */
 
+/** Aide du champ pseudonyme (inscription et profil) ; espaces insécables dans les guillemets. */
+export const NICKNAME_HELP = '3 à 20 caractères : lettres sans accents, chiffres, «\u00a0_\u00a0» et «\u00a0-\u00a0». Visible par les autres joueurs.';
+
 const NICKNAME_PATTERN = /^[A-Za-z0-9_-]+$/;
 const RESERVED_PREFIX = 'supprime-';
 // Vérification légère : l'API applique la règle complète.
@@ -66,6 +69,11 @@ export function validateLogin({ email = '', password = '' }) {
   return collect([['email', emailRule(email)], ['password', password === '' ? 'required' : null]]);
 }
 
+/** Profil (S2-03) : le pseudonyme suit les règles de l'inscription ; l'avatar est choisi dans la liste. */
+export function validateProfile({ nickname = '' }) {
+  return collect([['nickname', nicknameRule(nickname)]]);
+}
+
 const MESSAGES = {
   email: {
     required: 'Saisissez votre adresse e-mail.',
@@ -79,6 +87,11 @@ const MESSAGES = {
     max_length: '20 caractères au plus.',
     pattern: 'Lettres sans accents, chiffres, « _ » et « - » uniquement.',
     taken: 'Ce pseudonyme est déjà pris.',
+  },
+  avatarId: {
+    required: 'Choisissez un avatar de la liste.',
+    in: 'Choisissez un avatar de la liste.',
+    integer_between: 'Choisissez un avatar de la liste.',
   },
   password: {
     required: 'Saisissez votre mot de passe.',

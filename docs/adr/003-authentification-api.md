@@ -62,3 +62,13 @@ Le jeton contient l'identité et l'expiration, signés par le serveur.
 - ⚠️ Une requête SQL par requête authentifiée. Elle est indexée par `token_hash` (UNIQUE), et c'est mesuré en S3-15.
 - ⚠️ `localStorage` reste lisible par un script injecté. C'est accepté avec les protections ci-dessus. Un cookie `HttpOnly` aurait demandé la protection CSRF de l'option C.
 - 📝 Le dictionnaire de données (`expires_at`) et le registre RGPD (T2) sont mis à jour avec l'expiration glissante.
+
+## Précision du 28/12/2026 (S2-02) : **à valider**
+
+La mise en œuvre (`DatabaseSessionTokens`) a relevé une contradiction entre cet ADR et le [dictionnaire](../donnees/dictionnaire.md). La décision liait l'écriture de `expires_at` à celle de `last_seen_at`, « au plus une fois par heure ». Le dictionnaire, lui, demande `users.last_seen_at` **au plus une fois par minute**, pour l'indicateur « en ligne » : une valeur vieille d'une heure le rendrait faux.
+
+Les deux écritures sont donc **séparées** :
+- `auth_tokens.expires_at` : repoussée quand il reste **moins de la moitié** de `AUTH_TOKEN_TTL` (moins d'une heure avec 2 h), à `min(maintenant + TTL, created_at + AUTH_TOKEN_MAX_AGE)`, jamais en arrière. Après un report il reste 2 h : la règle donne bien au plus une écriture par heure ;
+- `users.last_seen_at` : écrite si la valeur en base a plus de 60 s.
+
+Le reste de la décision est inchangé. Le jeton fait 32 octets aléatoires, transmis en 64 caractères hexadécimaux. Le serveur refuse sans requête SQL un jeton d'un autre format.

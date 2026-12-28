@@ -47,8 +47,8 @@ Chaque critère d'acceptation d'une user story (format « Étant donné… quand
 
 | US | Titre court | Types | Cas principaux |
 |---|---|---|---|
-| US-01 | S'inscrire | INT, SEC, A11Y | `INT-AUTH` (pseudonyme pris, erreur sous le champ), `SEC-AUTH` (hash seul en base, jamais dans une réponse), `A11Y-FORM` |
-| US-02 | Se connecter, se déconnecter | INT, SEC | `INT-AUTH` (401 au message unique, jeton expiré, jeton révoqué) |
+| US-01 | S'inscrire | INT, SEC, A11Y, JS | `INT-AUTH` (pseudonyme pris, erreur sous le champ), `JS-AUTH` (règles du formulaire, messages, session sans e-mail ; S2-02), `SEC-AUTH` (hash seul en base, jamais dans une réponse), `A11Y-FORM` |
+| US-02 | Se connecter, se déconnecter | INT, SEC, JS | `INT-AUTH` (401 au message unique, jeton expiré, jeton révoqué), `JS-AUTH` (paramètre `retour` limité aux chemins internes ; S2-02) |
 | US-03 | Profil et statistiques | INT, A11Y | `INT-PROFILE` (agrégats), `A11Y-PROFILE` (choix de l'avatar au clavier) |
 | US-04 | Salon en direct | SYNC, JS, REC | `SYNC-` (`ETag`), `JS-LOBBY` (filtre local sans appel), `REC-01` |
 | US-05 | Créer une partie | INT | `INT-ROOM` (code de 6 caractères, refus si déjà en partie) |
@@ -141,7 +141,7 @@ Un identifiant n'est **jamais réutilisé** : un cas supprimé garde son numéro
 | Sprint | Familles de cas ajoutées |
 |---|---|
 | 1 | `STAT-`, `PHP-` (nyx-php), `JS-` (nyx-js) |
-| 2 | `RULE-T*`, `INT-AUTH`, `INT-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `INT-X*`, `INT-HMAC`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
+| 2 | `RULE-T*`, `INT-AUTH`, `JS-AUTH`, `INT-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `INT-X*`, `INT-HMAC`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
 | 3 | `RULE-` des cartes, capacités, passifs et de la nuit, `RULE-AUTO`, `INT-CHAT`, `INT-GAME`, `INT-REPLAY`, `INT-AI`, `INT-GDPR`, `REC-NC-01` et `REC-NC-02`, `PERF-SQL` |
 | 4 | Campagne complète, audits, `REC-` restants |
 

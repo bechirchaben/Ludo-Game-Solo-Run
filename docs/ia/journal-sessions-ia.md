@@ -509,3 +509,24 @@
 - **Analyse critique** :
   - Les six contraintes ajoutées, le germe fixe, les mots de passe publiés des comptes de test et l'historique limité au début et à la fin des parties sont des choix de l'IA, marqués « à valider ».
   - Le mutant de l'index `lower(email)` est équivalent (la contrainte de minuscules rend les deux index identiques) : il est documenté, pas testé.
+
+**Session 22 — Comptes : inscription, connexion, déconnexion (S2-02)** :
+- **Prompt** : « oui, fusionne la PR #123 et passe au ticket S2-02 ».
+- **Résultat** :
+  - API des comptes (`Ludo\Account\`) : inscription, connexion, déconnexion, jetons hachés à expiration glissante plafonnée, limitation du débit, événement `UserRegistered` ;
+  - premiers écrans du jeu sur nyx-js (`/connexion`, `/inscription`, salon provisoire), avec formulaires accessibles et notifications ;
+  - `SlidingWindowRateLimiter` de nyx-php adapté à `Connection` ; classe `ApiTestCase` qui fait passer de vraies requêtes dans le noyau.
+- **Vérification** :
+  - 9 tests d'API (INT-AUTH-01 à 03) et 13 tests JS (JS-AUTH-01 à 05) ; 131 tests PHP sur PostgreSQL, 0 ignoré ; PHPStan niveau 9 ; contrôles statiques ;
+  - contre-épreuves : 20 mutants, 20 détectés ;
+  - parcours de 31 vérifications dans Chrome, et relecture des captures en thèmes clair et sombre par l'IA.
+- **Corrections** :
+  - `EventDispatcher::listen('object')` lève une exception : l'enregistreur d'événements des tests écoute le type précis ;
+  - un test de validation envoyait 12 inscriptions depuis la même IP et tombait sur la limite de débit : une IP par cas ;
+  - un test attendait `min_length` pour un pseudonyme vide après normalisation, alors que la bonne règle est `required` : l'attente était fausse, pas le code ;
+  - le parcours navigateur comptait comme erreurs les 401 et 409 voulus, et échouait à la deuxième exécution avec un e-mail déjà pris : erreurs attendues déclarées et comptées, e-mail unique par exécution ;
+  - un premier mutant de l'expiration était détecté pour une mauvaise raison (erreur SQL) ; remplacé par le mutant de borne `>=`, détecté par deux tests de logique.
+- **Analyse critique** :
+  - L'IA a relevé une contradiction entre l'ADR 003 (présence écrite au plus une fois par heure) et le dictionnaire (une fois par minute). Elle a suivi le dictionnaire et ajouté une précision datée à l'ADR, marquée « à valider », plutôt que de réécrire la décision.
+  - Le 409 sur les deux champs, le hash leurre, le rehash, la limite seulement sur l'inscription et la connexion, les composants provisoires et le délai de 100 ms des notifications sont des choix de l'IA, marqués « à valider ».
+  - Un fichier `.env` temporaire a servi à la pile de développement ; il est ignoré par Git, et il a été vérifié non indexé puis supprimé avant le commit.

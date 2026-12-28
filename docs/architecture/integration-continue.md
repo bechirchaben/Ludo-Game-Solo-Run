@@ -25,13 +25,13 @@ Elles tournent **en parallèle** sur `ubuntu-latest`. La plus longue (pile Docke
 |---|---|---|
 | **Contrôles statiques** | [controles-statiques.mjs](../../scripts/controles-statiques.mjs) (6 contrôles), [contraste-tokens.mjs](../../scripts/contraste-tokens.mjs) | `STAT-` |
 | **PHP 8.2** | `php -l` sur chaque fichier PHP et `bin/nyx` ; `composer validate --strict` ; `composer install` ; PHPStan niveau 9 ; `bin/nyx test` (les tests PostgreSQL sont ignorés ici) | `STAT-`, `PHP-` |
-| **JavaScript** | `node --test "frameworks/nyx-js/tests/**/*.test.js"` sous Node 22 | `JS-` |
+| **JavaScript** | `node --test "frameworks/nyx-js/tests/**/*.test.js" "apps/ludo/web/tests/**/*.test.js"` sous Node 22 (client du jeu depuis S2-02) | `JS-` |
 | **SASS et navigateur** | Image Dart Sass ; [run-tests.sh](../../frameworks/nyx-sass/tests/run-tests.sh) ; compilation de `main.scss`, aucun `px` dans `app.css` ; [pages-de-test.mjs](../../scripts/pages-de-test.mjs) ; audit des maquettes (`--sans-capture`) | `SASS-`, `JS-VDOM-`, `A11Y-` (contrastes des écrans) |
 | **Pile Docker** | `.env` aléatoire ; `docker compose up -d --build` ; attente des contrôles de santé ; [verifier-docker.sh](../../scripts/verifier-docker.sh) ; `bin/nyx test` dans le conteneur, **0 test ignoré exigé** ; `bin/nyx migrate` puis `bin/nyx seed` sur la base de l'application en moins de 60 s, avec au moins 50 comptes et 1 000 parties terminées (S2-01) ; aucune erreur PHP dans les journaux ; `down -v` | `REC-00`, `PHP-` et `INT-` avec PostgreSQL |
 
 **Pourquoi deux versions de PHP.** `composer.json` annonce `php >= 8.2`, l'image Docker est en 8.3. La tâche PHP installe 8.2 (`shivammathur/setup-php`) : un fichier qui utiliserait une syntaxe de 8.3 échouerait au `php -l`. La tâche Docker, elle, prouve le fonctionnement dans l'environnement livré.
 
-**Pourquoi les tests PHP tournent deux fois.** Sans PostgreSQL, la tâche PHP ignore les tests d'intégration (5 au départ, 15 depuis S2-01 : transactions, limite de débit en base, schéma et jeu de démonstration). La tâche Docker les exécute avec la vraie base et échoue si un seul test est ignoré : un `DB_HOST` manquant ne passerait pas inaperçu.
+**Pourquoi les tests PHP tournent deux fois.** Sans PostgreSQL, la tâche PHP ignore les tests d'intégration (5 au départ, 15 depuis S2-01, 24 depuis S2-02 : transactions, limite de débit en base, schéma et jeu de démonstration, comptes). La tâche Docker les exécute avec la vraie base et échoue si un seul test est ignoré : un `DB_HOST` manquant ne passerait pas inaperçu.
 
 ## 3. Les contrôles statiques (`STAT-01` à `STAT-06`)
 
@@ -79,7 +79,7 @@ La CI elle-même a trouvé trois défauts à sa première exécution, corrigés 
 
 | Manque | Pourquoi | Quand |
 |---|---|---|
-| Cas `RULE-`, `INT-`, `SYNC-` | Le code du jeu n'existe pas encore ; les étapes existantes les exécuteront sans changement (`bin/nyx test`, `node --test`) | Sprint 2 |
+| Cas `RULE-`, `SYNC-` et le reste des `INT-` | Le code du jeu arrive ticket par ticket ; les étapes existantes les exécutent sans changement (`bin/nyx test`, `node --test`). Déjà exécutés : `INT-DATA` (S2-01), `INT-AUTH` et `JS-AUTH` (S2-02) | Sprint 2 |
 | Cas `CONC-` (requêtes simultanées) | Tâche séparée contre la pile Docker, prévue par la stratégie (Q-2) | Sprint 2 (S2-08) |
 | Accessibilité réelle (NVDA, clavier) | Ne s'automatise pas : cahiers manuels | Fin de chaque sprint |
 | Coche obligatoire avant fusion | Le jeu de règles « Protection de main » exige une PR, pas encore une CI verte | Proposé à la fin de S1-16, **à valider** |

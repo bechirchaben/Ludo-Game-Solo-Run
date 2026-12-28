@@ -97,7 +97,7 @@
 | Tests PHP (framework et jeu) | `docker compose exec php php bin/nyx test [filtre]` |
 | État des migrations | `docker compose exec php php bin/nyx migrate:status` |
 | Tests du framework PHP seul | `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php [filtre]` |
-| Tests JS | `node --test "frameworks/nyx-js/tests/**/*.test.js"` (Node 22 ; un dossier seul n'est pas accepté) |
+| Tests JS (nyx-js et client du jeu) | `node --test "frameworks/nyx-js/tests/**/*.test.js" "apps/ludo/web/tests/**/*.test.js"` (Node 22 ; un dossier seul n'est pas accepté) |
 | Page de test du DOM virtuel | servir le dépôt en HTTP, puis ouvrir `frameworks/nyx-js/tests/browser/vdom.html` |
 | Compiler SASS | `docker compose run --rm sass` (ou `… sass watch` en développement) |
 | Tests SASS (compilation, écrivent `frameworks/nyx-sass/dist/nyx.css`) | `docker compose run --rm --entrypoint sh sass frameworks/nyx-sass/tests/run-tests.sh [filtre]` |

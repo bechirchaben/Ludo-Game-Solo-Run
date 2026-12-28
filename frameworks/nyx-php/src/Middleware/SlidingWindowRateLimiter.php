@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nyx\Middleware;
 
+use Nyx\Database\Connection;
 use Nyx\Support\ClockInterface;
 
 /**
@@ -22,11 +23,14 @@ use Nyx\Support\ClockInterface;
  * Un simple SHA-256 d'une IPv4 se retrouverait en essayant les 4 milliards d'adresses.
  *
  * Le SQL est portable : PostgreSQL en production, SQLite en mémoire pour les tests.
+ *
+ * Les requêtes passent par Connection (depuis S2-02, où le limiteur est câblé) : toujours
+ * préparées, et la transaction devient un point de sauvegarde si l'appelant en a déjà ouvert une.
  */
 final class SlidingWindowRateLimiter implements RateLimiterInterface
 {
     public function __construct(
-        private readonly \PDO $pdo,
+        private readonly Connection $connection,
         private readonly ClockInterface $clock,
         #[\SensitiveParameter] private readonly string $secret,
         private readonly int $windowSeconds = 60,
@@ -49,46 +53,28 @@ final class SlidingWindowRateLimiter implements RateLimiterInterface
         $windowMs = $this->windowSeconds * 1000;
         $hash = hash_hmac('sha256', $key, $this->secret);
 
-        $this->pdo->beginTransaction();
-        try {
-            if ($this->pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'pgsql') {
-                $this->run('SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))', ['key' => $hash]);
+        return $this->connection->transaction(function (Connection $db) use ($hash, $limit, $now, $windowMs): RateLimitResult {
+            if ($db->driver() === 'pgsql') {
+                $db->select('SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))', ['key' => $hash]);
             }
-            $this->run('DELETE FROM nyx_rate_limits WHERE hit_at_ms <= :cutoff', ['cutoff' => $now - $windowMs]);
+            $db->execute('DELETE FROM nyx_rate_limits WHERE hit_at_ms <= :cutoff', ['cutoff' => $now - $windowMs]);
 
-            $row = $this->run(
+            $row = $db->selectOne(
                 'SELECT COUNT(*) AS hits, MIN(hit_at_ms) AS oldest FROM nyx_rate_limits WHERE key_hash = :key',
                 ['key' => $hash],
-            )->fetch(\PDO::FETCH_ASSOC);
-            $hits = is_array($row) && is_numeric($row['hits'] ?? null) ? (int) $row['hits'] : 0;
+            ) ?? [];
+            $hits = is_numeric($row['hits'] ?? null) ? (int) $row['hits'] : 0;
 
             if ($hits < $limit) {
-                $this->run('INSERT INTO nyx_rate_limits (key_hash, hit_at_ms) VALUES (:key, :now)', ['key' => $hash, 'now' => $now]);
-                $result = RateLimitResult::allowed($limit - $hits - 1);
-            } else {
-                // Refus : au moins un passage existe, donc MIN(hit_at_ms) aussi.
-                $oldest = is_array($row) && is_numeric($row['oldest'] ?? null) ? (int) $row['oldest'] : $now;
-                $result = RateLimitResult::refused((int) ceil(($oldest + $windowMs - $now) / 1000));
+                $db->execute('INSERT INTO nyx_rate_limits (key_hash, hit_at_ms) VALUES (:key, :now)', ['key' => $hash, 'now' => $now]);
+
+                return RateLimitResult::allowed($limit - $hits - 1);
             }
 
-            $this->pdo->commit();
+            // Refus : au moins un passage existe, donc MIN(hit_at_ms) aussi.
+            $oldest = is_numeric($row['oldest'] ?? null) ? (int) $row['oldest'] : $now;
 
-            return $result;
-        } catch (\Throwable $error) {
-            $this->pdo->rollBack();
-            throw $error;
-        }
-    }
-
-    /** @param array<string, int|string> $params */
-    private function run(string $sql, array $params): \PDOStatement
-    {
-        $statement = $this->pdo->prepare($sql);
-        foreach ($params as $name => $value) {
-            $statement->bindValue(':' . $name, $value, is_int($value) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
-        }
-        $statement->execute();
-
-        return $statement;
+            return RateLimitResult::refused((int) ceil(($oldest + $windowMs - $now) / 1000));
+        });
     }
 }

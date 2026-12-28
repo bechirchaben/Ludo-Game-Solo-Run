@@ -8,5 +8,9 @@
   $font-family-heading: ('Iowan Old Style', 'Palatino Linotype', Palatino, 'URW Palladio L', P052, Georgia, serif),
 );
 
-// Tokens du jeu (sièges, or, nuit), d'après la charte. Les composants du jeu : Sprint 2.
+// Tokens du jeu (sièges, or, nuit), d'après la charte.
 @use 'tokens';
+
+// Composants génériques provisoires (remplacés par ceux de nyx-sass en S2-10), puis écrans.
+@use 'composants-provisoires';
+@use 'comptes';

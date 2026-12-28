@@ -1,0 +1,36 @@
+/**
+ * Amorçage de l'application (chargée par index.html, sans bundler).
+ *
+ * Services créés une fois, puis donnés aux pages : session (localStorage), notifications,
+ * client HTTP (avec le jeton de la session) et API des comptes.
+ */
+import { HttpClient, Router, configure } from './nyx.js';
+import { createAccountApi } from './account/account-api.js';
+import { createSession } from './account/session.js';
+import { createPages } from './pages/pages.js';
+import { createRoutes } from './routes.js';
+import { createNotices } from './ui/notices.js';
+
+// Contrôles du mode développement (props, clés) sur la machine du développeur seulement.
+configure({ dev: ['localhost', '127.0.0.1'].includes(window.location.hostname) });
+
+/** localStorage peut être refusé (réglages de confidentialité) : la session vit alors en mémoire. */
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const session = createSession(browserStorage());
+const notices = createNotices();
+const http = new HttpClient({ getToken: () => session.token() });
+const pages = createPages({ session, notices, accounts: createAccountApi(http) });
+
+const router = new Router({
+  routes: createRoutes(session, pages),
+  notFound: pages.NotFoundPage,
+  appName: 'Ludo: Realm of Shadows',
+});
+router.start(document.getElementById('app'));

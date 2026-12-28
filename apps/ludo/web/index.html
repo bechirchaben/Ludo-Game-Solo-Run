@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ludo: Realm of Shadows</title>
   <link rel="stylesheet" href="/assets/css/app.css">
+  <!-- Application nyx-js (modules ES, sans bundler). Aucun script en ligne : la politique
+       de sécurité du contenu de nginx les interdit (script-src 'self'). -->
+  <script type="module" src="/src/main.js"></script>
 </head>
 <body>
-  <!-- Page provisoire (S1-01, #22) : elle prouve que nginx sert le front.
-       L'application nyx-js la remplace à partir du Sprint 2. -->
-  <main>
-    <h1>Ludo: Realm of Shadows</h1>
-    <p>L'environnement est en place. Le jeu arrive au Sprint 2.</p>
-    <p>État de l'API : <a href="/api/health">/api/health</a></p>
-  </main>
+  <div id="app"></div>
+  <noscript>
+    <p>Ludo: Realm of Shadows a besoin de JavaScript pour fonctionner. Activez-le, puis rechargez la page.</p>
+  </noscript>
 </body>
 </html>

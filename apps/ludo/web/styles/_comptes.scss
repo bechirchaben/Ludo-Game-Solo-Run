@@ -1,0 +1,57 @@
+@use '../../../../frameworks/nyx-sass/src' as nyx;
+
+// Gabarit commun et écrans de compte (S2-02), d'après la maquette E1 (connexion).
+
+body { margin: 0; }
+h1 { font-size: nyx.font-size(xl); @include nyx.breakpoint(lg) { font-size: nyx.font-size(2xl); } }
+
+.ludo-icon { inline-size: nyx.rem(20); block-size: nyx.rem(20); flex: none; }
+.ludo-icon--sm { inline-size: 1rem; block-size: 1rem; }
+.ludo-muted { color: nyx.color(text-muted); font-size: nyx.font-size(sm); }
+
+// Lien d'évitement : invisible jusqu'à ce qu'il reçoive le focus (premier Tab).
+.ludo-skip {
+  @include nyx.visually-hidden;
+  &:focus { position: static; inline-size: auto; block-size: auto; margin: 0; clip: auto; clip-path: none; overflow: visible; white-space: normal; }
+}
+
+.ludo-header { background-color: nyx.color(surface); border-block-end: var(--nyx-border-width-thin) solid nyx.color(border); }
+.ludo-header__bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: nyx.space(3);
+  max-inline-size: var(--nyx-container-max); margin-inline: auto; padding: nyx.space(2) nyx.space(4);
+  @include nyx.breakpoint(lg) { padding-inline: nyx.space(8); gap: nyx.space(6); }
+}
+.ludo-brand {
+  display: inline-flex; align-items: center; gap: nyx.space(2); margin-inline-end: auto; min-block-size: var(--nyx-touch-target);
+  font-family: var(--nyx-font-family-heading); font-weight: var(--nyx-font-weight-bold);
+  font-size: nyx.font-size(lg); color: nyx.color(text); text-decoration: none;
+}
+.ludo-brand__mark { inline-size: 1.75rem; block-size: 1.75rem; }
+.ludo-user { display: flex; align-items: center; gap: nyx.space(2); }
+.ludo-user__name { font-weight: var(--nyx-font-weight-medium); }
+
+.ludo-main {
+  max-inline-size: var(--nyx-container-max); margin-inline: auto;
+  padding: nyx.space(6) nyx.space(4) nyx.space(10);
+  @include nyx.breakpoint(lg) { padding-inline: nyx.space(8); }
+  > h1 { margin-block: 0 nyx.space(4); }
+}
+
+// Connexion et inscription : formulaire, puis présentation du jeu (à gauche sur grand écran).
+.ludo-auth { display: grid; gap: nyx.space(6); @include nyx.breakpoint(lg) { grid-template-columns: 1fr 1fr; align-items: start; } }
+.ludo-auth__form { display: flex; flex-direction: column; gap: nyx.space(4); > h1, > p { margin: 0; } }
+.ludo-auth__pitch { display: flex; flex-direction: column; gap: nyx.space(4); @include nyx.breakpoint(lg) { order: -1; } > * { margin: 0; } }
+.ludo-auth__pitch-title { font-family: var(--nyx-font-family-heading); font-size: nyx.font-size(lg); }
+.ludo-form { display: flex; flex-direction: column; gap: nyx.space(4); }
+.ludo-features {
+  list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: nyx.space(2);
+  > li { display: flex; align-items: flex-start; gap: nyx.space(2); }
+  .ludo-icon { margin-block-start: 0.125rem; color: var(--ludo-gold); }
+}
+
+// Notifications : en bas de l'écran, au-dessus du contenu, sans masquer la barre du navigateur.
+.ludo-toasts {
+  position: fixed; inset-inline-end: nyx.space(4); inset-block-end: nyx.space(4); z-index: 10;
+  display: flex; flex-direction: column; align-items: flex-end; gap: nyx.space(2);
+  inline-size: min(calc(100% - #{nyx.space(8)}), 24rem);
+}

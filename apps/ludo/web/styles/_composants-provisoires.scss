@@ -1,0 +1,62 @@
+@use '../../../../frameworks/nyx-sass/src' as nyx;
+
+// Composants génériques **provisoires** (S2-02) : bouton, champ, bandeau, notification,
+// tuile, repris des prototypes des maquettes haute fidélité (maquettes.scss, S1-15).
+//
+// Ils portent déjà leur nom définitif (.nyx-…) pour que le balisage des écrans ne change
+// plus. Le ticket S2-10 les écrit dans nyx-sass, testés et documentés : ce fichier sera
+// alors supprimé.
+
+.nyx-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: nyx.space(2);
+  min-block-size: var(--nyx-control-height-md); padding-inline: nyx.space(4);
+  border: var(--nyx-border-width-thin) solid nyx.color(border-strong); border-radius: nyx.radius(md);
+  background-color: nyx.color(surface); color: nyx.color(text); cursor: pointer;
+  font: inherit; font-weight: var(--nyx-font-weight-medium); text-decoration: none; white-space: nowrap;
+  &--primary { background-color: nyx.color(primary); border-color: nyx.color(primary); color: nyx.color(on-primary); font-weight: var(--nyx-font-weight-bold); }
+  &--ghost { background-color: transparent; border-color: transparent; }
+  &--icon { inline-size: var(--nyx-touch-target); padding: 0; }
+  &--block { inline-size: 100%; }
+  &--lg { min-block-size: var(--nyx-control-height-lg); }
+  // Inactif mais focalisable (aria-disabled) : le focus ne se perd pas pendant un envoi.
+  &[aria-disabled='true'] { background-color: nyx.color(disabled-bg); border-color: transparent; color: nyx.color(disabled-text); cursor: progress; }
+}
+
+.nyx-field { display: flex; flex-direction: column; gap: nyx.space(1); }
+.nyx-field__label { font-weight: var(--nyx-font-weight-bold); }
+.nyx-field__input {
+  min-block-size: var(--nyx-control-height-md); padding-inline: nyx.space(3);
+  border: var(--nyx-border-width-thin) solid nyx.color(border-strong); border-radius: nyx.radius(md);
+  background-color: nyx.color(surface); color: nyx.color(text); font: inherit;
+  &[aria-invalid='true'] { border-color: nyx.color(danger); border-width: var(--nyx-border-width-thick); }
+}
+.nyx-field__help { margin: 0; color: nyx.color(text-muted); font-size: nyx.font-size(sm); }
+.nyx-field__error {
+  margin: 0; display: flex; gap: nyx.space(1); align-items: flex-start;
+  color: nyx.color(danger); font-size: nyx.font-size(sm); font-weight: var(--nyx-font-weight-medium);
+  > .ludo-icon { margin-block-start: 0.125rem; }
+}
+
+.nyx-banner {
+  display: flex; align-items: flex-start; gap: nyx.space(3); padding: nyx.space(3) nyx.space(4);
+  border-radius: nyx.radius(md); border-inline-start: 0.25rem solid nyx.color(info);
+  background-color: nyx.color(info-soft); color: nyx.color(text); font-weight: var(--nyx-font-weight-medium);
+  > p { margin: 0; }
+  > .ludo-icon { margin-block-start: 0.125rem; }
+  &--danger { border-inline-start-color: nyx.color(danger); background-color: nyx.color(danger-soft); > .ludo-icon { color: nyx.color(danger); } }
+}
+
+.nyx-toast {
+  display: flex; align-items: center; gap: nyx.space(3); inline-size: min(100%, 24rem);
+  padding: nyx.space(2) nyx.space(2) nyx.space(2) nyx.space(4);
+  background-color: nyx.color(surface-raised); border: var(--nyx-border-width-thin) solid nyx.color(border);
+  border-inline-start: 0.25rem solid nyx.color(primary); border-radius: nyx.radius(md); box-shadow: var(--nyx-shadow-md);
+  > span { flex: 1; }
+}
+
+.nyx-tile {
+  background-color: nyx.color(surface); border: var(--nyx-border-width-thin) solid nyx.color(border);
+  border-radius: nyx.radius(lg); padding: nyx.space(4);
+  @include nyx.breakpoint(lg) { padding: nyx.space(5); }
+}
+.nyx-tile--sunken { background-color: nyx.color(surface-sunken); }

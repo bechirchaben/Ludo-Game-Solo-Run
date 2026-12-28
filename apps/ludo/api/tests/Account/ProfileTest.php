@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ludo\Tests\Account;
 
 use Ludo\Tests\Support\ApiTestCase;
+use Nyx\Config\Config;
 
 /**
  * Profil (S2-03, US-03) : lire son profil et ses statistiques, modifier son pseudonyme et
@@ -166,6 +167,33 @@ final class ProfileTest extends ApiTestCase
             ['id' => 5, 'code' => 'corbeau', 'label' => 'Corbeau'],
             ['id' => 6, 'code' => 'cerf', 'label' => 'Cerf'],
         ]], $response['json']);
+    }
+
+    /**
+     * INT-PROFILE-03 : les routes du profil sont sous la limite générale (RATE_LIMIT_PER_MINUTE,
+     * 120 par défaut), un compteur commun à toutes ces routes : par IP sans jeton, par compte
+     * avec un jeton. Au-delà : 429 avec Retry-After.
+     *
+     * @case INT-PROFILE-03
+     */
+    public function testProfileRoutesShareTheGeneralRateLimit(): void
+    {
+        [, $token] = $this->signUp('sami@exemple.test', 'sami_7');
+        $this->ip = '203.0.113.99';
+        $limit = $this->container->get(Config::class)->int('RATE_LIMIT_PER_MINUTE', 120);
+
+        for ($i = 1; $i < $limit; ++$i) {
+            $this->assertSame(200, $this->call('GET', '/api/avatars')['status'], 'Requête ' . $i);
+        }
+        // La dernière requête permise, puis le refus.
+        $this->assertSame(200, $this->call('GET', '/api/avatars')['status']);
+        $refused = $this->call('GET', '/api/avatars');
+        $this->assertSame(429, $refused['status']);
+        $this->assertSame('RATE_LIMITED', $this->path($refused['json'], 'error.code'));
+        $this->assertTrue(isset($refused['headers']['retry-after']), 'En-tête Retry-After attendu.');
+
+        // Même IP, mais avec un jeton : le compteur est celui du compte, encore intact.
+        $this->assertSame(200, $this->call('GET', '/api/me', null, $this->bearer($token))['status']);
     }
 
     /**

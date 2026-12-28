@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nyx\Tests\Middleware;
 
+use Nyx\Database\Connection;
 use Nyx\Middleware\SlidingWindowRateLimiter;
 use Nyx\Support\FrozenClock;
 use Nyx\Testing\TestCase;
@@ -55,7 +56,7 @@ final class SlidingWindowRateLimiterTest extends TestCase
     /** @case PHP-MW-03 */
     public function testInvalidConfigurationIsRefused(): void
     {
-        $pdo = new \PDO('sqlite::memory:');
+        $pdo = Connection::fromPdo(new \PDO('sqlite::memory:'));
         $clock = new FrozenClock();
 
         $this->assertThrows(\InvalidArgumentException::class, fn () => new SlidingWindowRateLimiter($pdo, $clock, ''));
@@ -75,7 +76,7 @@ final class SlidingWindowRateLimiterTest extends TestCase
     private function scenario(\PDO $pdo): void
     {
         $clock = new FrozenClock('2027-01-19T10:00:00Z');
-        $limiter = new SlidingWindowRateLimiter($pdo, $clock, self::SECRET, 60);
+        $limiter = new SlidingWindowRateLimiter(Connection::fromPdo($pdo), $clock, self::SECRET, 60);
         $key = 'ip:203.0.113.9';
 
         $remaining = [];

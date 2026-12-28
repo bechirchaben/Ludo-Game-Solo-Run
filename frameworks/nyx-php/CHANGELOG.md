@@ -6,6 +6,9 @@ Tags Git : `php-vX.Y.Z`.
 
 ## [Non publié]
 
+### Modifié
+- **`SlidingWindowRateLimiter`** (S2-02, #39) : le constructeur reçoit une `Connection` au lieu d'un objet `PDO`. Les requêtes restent préparées, et la transaction devient un point de sauvegarde si l'appelant en a déjà ouvert une. Changement incompatible pour qui construisait le limiteur à la main ; aucune application publiée n'est concernée (version 0.x).
+
 ## [0.1.0] - 2026-12-27
 
 Première version publiée, fin du sprint 1 (S1-16, #37). Tag Git : `php-v0.1.0`.

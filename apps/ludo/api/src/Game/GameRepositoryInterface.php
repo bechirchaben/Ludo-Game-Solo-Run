@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Ludo\Game;
 
 /**
- * Partie lancée : cartes, lancement et événements (S2-05). Le moteur (S2-07) et les actions
- * (S2-08) s'appuieront sur le même historique `moves`.
+ * Partie lancée : cartes, lancement et événements (S2-05). Les actions (S2-08) écriront les
+ * événements du moteur (`Ludo\Rules`) dans le même historique `moves`.
  *
  * @phpstan-import-type Decks from InitialDealer
  * @phpstan-import-type InitialDeal from InitialDealer

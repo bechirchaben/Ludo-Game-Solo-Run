@@ -6,6 +6,13 @@ Tags Git : `js-vX.Y.Z`.
 
 ## [Non publié]
 
+### Ajouté
+- **`Poller`** (S2-04, #41 ; prévu en S2-06, #43) : interrogation courte adaptative, exportée par `index.js` :
+  - boucle de `setTimeout` sans chevauchement ; `setInterval(ms)` appliqué dès la requête suivante ; `now()` (différé si une requête est en cours) ; `stop()` annule la requête par un `AbortSignal` et retire les écouteurs ;
+  - pause onglet masqué (`visibilitychange`) et hors ligne (`offline`), interrogation immédiate au retour ;
+  - après un échec, attente doublée jusqu'à `maxBackoff` (30 s), avec ±20 % d'aléa (`random` injectable) ; une annulation n'est pas signalée à `onError` ;
+  - options vérifiées par `checkArgs` en développement ; tâche et intervalle invalides refusés dans tous les modes.
+
 ## [0.1.0] - 2026-12-27
 
 Première version publiée, fin du sprint 1 (S1-16, #37). Tag Git : `js-v0.1.0`.

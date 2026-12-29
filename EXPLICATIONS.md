@@ -55,6 +55,7 @@
 | 29/12/2026 | 29 — Écran de partie : plateau accessible et aperçu des coups (S2-09) | Choix des actions de jeu validés ; ajout de §4.32 « L'écran de partie : plateau au clavier, aperçu local, une seule action » ; §5.19 mis à jour ; §9 : questions 105 à 109 |
 | 29/12/2026 | 30 — Composants de nyx-sass et de nyx-js (S2-10) | Choix de l'écran de partie validés ; ajout de §4.33 « Les composants : l'apparence dans nyx-sass, le comportement dans nyx-js » ; §4.25 et §5.17 mis à jour ; §9 : questions 110 à 114 |
 | 29/12/2026 | 31 — Mini-application de démonstration (S2-11) | Choix des composants validés ; ajout de §4.34 « La mini-application : prouver que les frameworks sont génériques » ; §9 : questions 115 à 117 |
+| 29/12/2026 | 32 — Webhooks signés et routes d'administration (S2-12) | Choix de la mini-application validés ; ajout de §4.35 « Les webhooks : prévenir n8n sans faire attendre le joueur » ; §5.5 mis à jour ; §9 : questions 118 à 122 |
 
 ## Sommaire
 
@@ -2261,6 +2262,56 @@ Neuf blocs sur quatorze n'ont **pas de JavaScript** : un bouton ou un tableau HT
 
 **Contre-épreuves.** 25 défauts introduits exprès, 25 détectés. La première série en laissait passer trois : deux contrôles ont été ajoutés et une condition inutile retirée.
 
+### 4.35 Les webhooks : prévenir n8n sans faire attendre le joueur (S2-12)
+
+> Fichiers : [src/Webhook/](apps/ludo/api/src/Webhook/), [src/Admin/](apps/ludo/api/src/Admin/), [HmacSigner.php](frameworks/nyx-php/src/Support/HmacSigner.php), [CurlHttpClient.php](frameworks/nyx-php/src/Support/CurlHttpClient.php), [ApiKeyMiddleware.php](frameworks/nyx-php/src/Middleware/ApiKeyMiddleware.php), [evenements-verifies.json](nocode/evenements-verifies.json). Tests : [WebhookTest.php](apps/ludo/api/tests/Webhook/WebhookTest.php), [AdminTest.php](apps/ludo/api/tests/Admin/AdminTest.php), [cas-webhooks.mjs](scripts/cas-webhooks.mjs).
+
+**Webhook et API : deux sens.** Avec un webhook, c'est le jeu qui appelle n8n pour dire « il s'est passé ceci ». Avec les routes d'administration, c'est n8n qui appelle le jeu pour agir. Chaque sens a sa protection : une **signature** à l'aller, une **clé** au retour.
+
+**Le trajet d'une fin de partie.**
+1. Le dernier coup est enregistré, dans une transaction.
+2. Après le `COMMIT` seulement, `GameFinished` est émis. Un coup annulé n'annonce donc rien.
+3. L'écouteur ne travaille pas tout de suite : il se met dans la file des tâches différées.
+4. Le joueur reçoit sa réponse.
+5. L'écouteur prépare le contenu, le signe et l'envoie, avec 3 s d'attente au plus.
+6. La tentative est écrite dans `webhook_logs`, réussie ou non.
+
+**La signature.** `HMAC-SHA256("<horodatage>.<corps>", secret)`. n8n refait le même calcul avec le même secret :
+- corps modifié → la signature ne correspond plus ;
+- vieux message renvoyé → l'horodatage a plus de 5 min ;
+- horodatage rajeuni à la main → il est dans la signature, donc elle ne correspond plus.
+
+Le calcul porte sur le **corps brut**. Relire le JSON puis le réécrire changerait un espace ou un accent, et donc la signature.
+
+**Comparer en temps constant.** Une comparaison ordinaire s'arrête au premier caractère faux. En mesurant sa durée, un attaquant pourrait deviner la signature caractère par caractère. PHP a `hash_equals`. Dans n8n, `require('crypto')` est interdit par défaut : une petite boucle compare **tous** les caractères avant de répondre.
+
+**Si n8n est en panne.** La première tentative échoue, et le joueur ne le voit pas : inscription en 0,59 s, n8n arrêté. Le planificateur lance ensuite `webhooks:retry` chaque minute, qui réessaie après 1, 5, 15 puis 60 min. L'identifiant d'envoi (`X-Nyx-Delivery`) reste le même, pour que n8n reconnaisse un doublon ; l'horodatage et la signature sont refaits, sinon n8n refuserait le nouvel essai comme trop vieux.
+
+**Pas de nouvelle table.** `webhook_logs` dit déjà quel envoi a échoué, quand et combien de fois : c'est à la fois le journal et la file d'attente.
+
+**Vie privée.** Le texte d'un message signalé est envoyé, car le modérateur doit le lire. Il n'est pas copié dans le journal : il est relu dans `messages` à chaque essai. Aucune adresse e-mail ne part.
+
+**La clé d'administration.** `X-Admin-Key` ouvre quatre routes et rien d'autre :
+
+| Situation | Réponse |
+|---|---|
+| Clé absente ou fausse sur `/api/admin/*` | 401 |
+| Jeton de joueur à la place de la clé | 403 : on sait qui c'est, mais il n'a pas le droit |
+| Clé d'administration sur une route de jeu | 401 : une clé n'est pas un compte |
+| Message jamais signalé | 404 : la clé ne sert pas à lire toutes les discussions |
+
+La limite de débit passe **avant** la clé : essayer des clés au hasard est donc compté.
+
+**Une valeur oubliée ferme la porte.** Un secret de moins de 32 caractères, comme `change-me-admin-key`, est refusé. Les routes d'administration répondent alors 500 et aucun webhook ne part, mais les joueurs jouent normalement.
+
+**Le secret dans n8n.** Depuis n8n 2.0, un workflow ne lit plus les variables d'environnement. `installer-n8n.sh` crée donc un **identifiant chiffré**. Le workflow exporté dans le dépôt n'en contient que le nom.
+
+**Ce que les tests ne pouvaient pas prouver.** Les tests PHP remplacent n8n par un faux client. Ils prouvent que je signe bien, pas que n8n comprend ma signature. `cas-webhooks.mjs` interroge le vrai n8n : 17 contrôles, rejoués par la CI.
+
+**Contre-épreuves.** 50 défauts introduits exprès. Un seul est passé au premier essai : chaque coup annonçait une fin de partie. L'écouteur levait une erreur que seul le journal voyait. Le test vérifie maintenant qu'un coup ordinaire n'annonce rien.
+
+**Limite.** Si PHP s'arrête entre la réponse et le premier envoi, le webhook est perdu sans trace. Il faudrait écrire l'envoi dans la transaction (patron *outbox*). Pour des alertes et un récapitulatif, le risque est acceptable.
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -2309,7 +2360,7 @@ Des « couches d'oignon » autour du contrôleur. Chacune peut agir avant ou apr
 ```
 Requête → [CORS] → [Barrière d'erreurs] → [Corps JSON] → Routeur → [Auth] → [Limite de débit] → [ETag] → Contrôleur → Réponse
 ```
-Les trois premiers s'appliquent à toutes les requêtes ; les suivants sont choisis **par route** ou par groupe (les routes d'administration auront une clé à la place de l'auth, en S2-12). L'auth passe **avant** la limite de débit pour compter les requêtes **par compte** et non par IP (détail : [nyx-php.md](docs/architecture/nyx-php.md) § 3.3).
+Les trois premiers s'appliquent à toutes les requêtes ; les suivants sont choisis **par route** ou par groupe (les routes d'administration ont une clé à la place de l'auth, § 4.35). L'auth passe **avant** la limite de débit pour compter les requêtes **par compte** et non par IP (détail : [nyx-php.md](docs/architecture/nyx-php.md) § 3.3).
 
 Le vrai code du pipeline (`Pipeline::handle`) tient en quelques lignes :
 ```php
@@ -2324,8 +2375,8 @@ return $middleware->process($request, $next);
 Si l'auth échoue, `AuthMiddleware` lève un 401 sans jamais appeler `$next` : le contrôleur n'est pas exécuté. **Patron** : *Chain of Responsibility*. C'est aussi un **bonus** du sujet. Détails au § 4.12.
 
 ### 5.5 Répartiteur d'événements (Observer) et webhooks signés HMAC
-- Le jeu émet des événements (`game.finished`, `message.reported`, `user.registered`) sans savoir qui les écoute. Un écouteur `WebhookListener` les enverra à n8n (S2-12). **Patron** : *Observer*. On peut ajouter un écouteur sans toucher au code du jeu → « ajout sans refonte » (A2.1.C3). Le répartiteur `EventDispatcher` existe depuis S1-05 : écouteurs prioritaires (le plus haut d'abord, puis l'ordre d'inscription), propagation arrêtable, écouteurs créés par le conteneur au moment de l'envoi (§ 4.12).
-- **HMAC** : on signe le corps du message avec un secret partagé : `hash_hmac('sha256', $timestamp . '.' . $body, $secret)`. n8n recalcule la signature : si elle diffère, le message est faux ou modifié. L'horodatage empêche de rejouer un vieux message.
+- Le jeu émet des événements (`game.finished`, `message.reported`, `user.registered`) sans savoir qui les écoute. Un écouteur, `WebhookListener`, les envoie à n8n (§ 4.35). **Patron** : *Observer*. On peut ajouter un écouteur sans toucher au code du jeu → « ajout sans refonte » (A2.1.C3). Le répartiteur `EventDispatcher` existe depuis S1-05 : écouteurs prioritaires (le plus haut d'abord, puis l'ordre d'inscription), propagation arrêtable, écouteurs créés par le conteneur au moment de l'envoi (§ 4.12).
+- **HMAC** : on signe le corps du message avec un secret partagé : `hash_hmac('sha256', $timestamp . '.' . $body, $secret)`. n8n recalcule la signature : si elle diffère, le message est faux ou modifié. L'horodatage empêche de rejouer un vieux message. Le vrai code : § 4.35.
 
 ### 5.6 PDO, requêtes préparées, Query Builder, Repository, hydratation
 - **Requête préparée** : le SQL et les valeurs voyagent séparément → **injection SQL impossible**. `$stmt = $pdo->prepare('SELECT * FROM users WHERE email = :email'); $stmt->execute(['email' => $email]);`
@@ -2667,3 +2718,8 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 115. Comment prouves-tu que tes frameworks sont génériques ? (Par une deuxième application sans rapport avec le jeu : une liste de tâches de 243 lignes. Je n'ai rien eu à changer dans les frameworks pour l'écrire, et la CI la vérifie à chaque PR.)
 116. Pourquoi mettre le filtre dans l'adresse plutôt que dans l'état du composant ? (Il survit au rechargement, au bouton « Précédent » et au partage du lien. L'adresse est déjà un état : le routeur le lit.)
 117. Que prouve la mini-application, et que ne prouve-t-elle pas ? (Que nyx-js et nyx-sass servent ailleurs. Elle n'a pas de serveur, donc elle ne dit rien de nyx-php.)
+118. Comment n8n sait-il qu'un webhook vient bien de ton jeu ? (Il recalcule la signature HMAC du corps brut avec le secret partagé et la compare. Un corps, un horodatage ou un secret différent donne une autre signature : 401.)
+119. Et si un attaquant renvoie un vrai message intercepté ? (Après 5 min, l'horodatage est refusé, et il ne peut pas le changer car il est signé. Avant 5 min, n8n reconnaît l'identifiant d'envoi et ignore le doublon.)
+120. Que se passe-t-il si n8n est arrêté ? (Le joueur ne voit rien : l'envoi part après sa réponse. L'échec est journalisé, et le planificateur réessaie après 1, 5, 15 et 60 min.)
+121. Pourquoi 401, et pas 403, pour la clé d'administration sur une route de jeu ? (403 veut dire « je sais qui tu es, tu n'as pas le droit ». Une clé n'est pas un compte : sur une route de jeu, personne n'est identifié.)
+122. Pourquoi le texte signalé n'est-il pas dans le journal ? (Le journal est gardé 3 mois et sert au diagnostic : les identifiants suffisent. Copier le texte créerait une seconde copie d'une donnée personnelle, à supprimer aussi.)

@@ -92,11 +92,12 @@ flowchart LR
 |---|---|---|
 | `bin/nyx timers:tick` | toutes les 15 s | S3-04 |
 | `bin/nyx rooms:expire` | toutes les 5 min (transition P6 de [machines-a-etats.md](../conception/machines-a-etats.md) : 30 min sans événement) | **Livrée** avec S2-05, salle d'attente (rattachement déduit : aucun ticket ne la nomme) |
+| `bin/nyx webhooks:retry` | toutes les minutes : nouvel essai après 1, 5, 15 puis 60 min, 5 tentatives au plus | **Livrée** avec S2-12 |
 | `bin/nyx purge` | une fois par jour (au démarrage, puis à chaque changement de date UTC) | S3-14 |
 
 - Tant que `bin/nyx` n'existe pas (S1-08), le service attend sans rien lancer.
 - Une commande en échec n'est signalée qu'**une fois**, puis une seconde fois quand elle refonctionne. Les journaux ne sont donc pas inondés toutes les 15 s par une commande pas encore écrite.
-- Au tout premier démarrage, avant `bin/nyx migrate`, `rooms:expire` échoue une fois (table `games` absente). C'est attendu : le journal indique « fonctionne de nouveau » au passage suivant, 5 min plus tard.
+- Au tout premier démarrage, avant `bin/nyx migrate`, `rooms:expire` et `webhooks:retry` échouent une fois (tables absentes). C'est attendu : le journal indique « fonctionne de nouveau » à leur premier passage réussi.
 - Ce qu'une commande affiche est repris dans le journal. **Règle pour S3-04** : `timers:tick` ne doit rien afficher quand il n'a rien fait.
 - `sleep … & wait` : le signal d'arrêt est traité immédiatement (arrêt mesuré : 4 s, contre 10 s si Docker devait forcer l'arrêt).
 - Lancer deux fois la même commande en même temps est sans danger : chaque commande verrouille la partie et re-teste l'échéance ([concurrence.md § 2.4](../donnees/concurrence.md)).
@@ -108,7 +109,7 @@ Lu le 24/12/2026 : [ruptures de la 2.0](https://docs.n8n.io/changelog/v20-breaki
 | Rupture | Effet sur le projet |
 |---|---|
 | 2.0 : les nœuds Code s'exécutent dans un *task runner* isolé, activé par défaut | Aucun réglage à faire en mode interne. Code en JavaScript uniquement |
-| 2.0 : `N8N_BLOCK_ENV_ACCESS_IN_NODE` vaut `true` par défaut (pas d'accès à `$env` dans les nœuds) | Les secrets dont n8n a besoin (`WEBHOOK_SECRET`, `ADMIN_API_KEY`) ne passent pas par l'environnement. **Point ouvert pour S2-12** (§ 8) |
+| 2.0 : `N8N_BLOCK_ENV_ACCESS_IN_NODE` vaut `true` par défaut (pas d'accès à `$env` dans les nœuds) | Les secrets dont n8n a besoin (`WEBHOOK_SECRET`, `ADMIN_API_KEY`) ne passent pas par l'environnement. **Résolu en S2-12** : le secret des webhooks est un identifiant n8n **chiffré** (type Crypto), créé par `scripts/installer-n8n.sh`. La clé d'administration suivra le même chemin avec S3-10 |
 | 2.0 : publication des workflows (remplace actif/inactif) ; nœuds `Start`, `ExecuteCommand` retirés ou désactivés | Nœuds non utilisés. Les workflows importés depuis `nocode/` devront être **publiés** |
 | 2.0 : pilote SQLite « pooled » par défaut, mode WAL | Aucun réglage. Données dans le volume `n8n_data` |
 | 3.0 : nœuds Cron, Interval, Function… retirés ; CSP par défaut ; rotation de la clé de chiffrement | Nœuds non utilisés ; à revoir lors d'une montée en 3.x, après le rendu |
@@ -127,6 +128,8 @@ Autres réglages : télémétrie désactivée (`N8N_DIAGNOSTICS_ENABLED=false`, 
 | Journaux d'un service | `docker compose logs -f php` |
 | Compiler le SASS | `docker compose run --rm sass` |
 | Compiler à chaque modification | `docker compose run --rm sass watch` |
+| Installer le secret et les workflows dans n8n | `sh scripts/installer-n8n.sh` (relançable ; n8n applique la publication en 15 s environ) |
+| Vérifier les webhooks et la clé d'administration | `node scripts/cas-webhooks.mjs` (base de test) |
 | Console PostgreSQL | `docker compose exec db psql -U ludo` |
 | Arrêter (données gardées) | `docker compose down` |
 | Repartir de zéro (**efface la base et n8n**) | `docker compose down -v` |
@@ -165,4 +168,4 @@ Autres réglages : télémétrie désactivée (`N8N_DIAGNOSTICS_ENABLED=false`, 
 | Point | Ticket |
 |---|---|
 | Emplacement de la console : `apps/ludo/api/bin/nyx`, puisque le dossier de travail des services `php` et `scheduler` est `apps/ludo/api` (CLAUDE.md : `docker compose exec php php bin/nyx …`) | S1-08 |
-| Secret HMAC côté n8n sans `$env` : identifiant n8n chiffré, ou levée ciblée de `N8N_BLOCK_ENV_ACCESS_IN_NODE` | S2-12 |
+| Secret HMAC côté n8n sans `$env` : identifiant n8n chiffré, ou levée ciblée de `N8N_BLOCK_ENV_ACCESS_IN_NODE` | S2-12 : **identifiant chiffré** |

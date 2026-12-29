@@ -41,6 +41,7 @@ Prérequis : Docker avec Compose v2 (Docker Desktop sous Windows et macOS).
 ```bash
 cp .env.example .env            # une seule fois, puis remplacer chaque « change-me » (openssl rand -hex 32)
 docker compose up -d --build    # démarre nginx, PHP, le planificateur, PostgreSQL, n8n et compile le SASS
+sh scripts/installer-n8n.sh     # une fois : secret des webhooks et workflows dans n8n
 sh scripts/verifier-docker.sh   # facultatif : 25 contrôles automatiques
 ```
 

@@ -700,3 +700,16 @@
   - première série de mutants : 3 survivants ; deux contrôles ajoutés au parcours, une condition inutile retirée ;
   - parcours instable (2 échecs sur 4) : il appuyait sur Entrée avant l'événement `close` de la fenêtre. Il l'attend maintenant ; 12 passages sur 12 ensuite.
 - **Analyse critique** : l'application prouve la généricité de nyx-js et nyx-sass, pas celle de nyx-php, qu'elle n'utilise pas.
+
+**Session 32 — Webhooks signés et routes d'administration (S2-12)** :
+- **Prompt** : « oui, fusionne la PR #133 et passe au ticket S2-12 ».
+- **Résultat** :
+  - 3 webhooks signés, repris en cas d'échec ; 4 routes d'administration ;
+  - workflow n8n qui vérifie la signature, et script qui l'installe.
+- **Vérification** : 221 tests PHP, 17 contrôles avec le vrai n8n, 50 mutants détectés sur 50 ; n8n arrêté puis relancé pour voir la reprise.
+- **Corrections** :
+  - premier passage des mutants : 1 survivant (un coup ordinaire annonçait une fin de partie sans qu'un test le voie) ; test complété ;
+  - la commande de reprise créait l'expéditeur dès le démarrage de la console : un secret mal réglé aurait bloqué toutes les commandes. Il est créé au premier envoi.
+- **Analyse critique** :
+  - `message.reported` n'a pas encore d'émetteur : son test passe par un événement envoyé à la main, jusqu'à S3-05.
+  - Si PHP s'arrête entre la réponse et le premier envoi, le webhook est perdu sans trace.

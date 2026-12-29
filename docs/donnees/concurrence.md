@@ -54,7 +54,7 @@ Le client génère un **UUID par intention** (pas par requête) : un double clic
 
 ### 2.4 Règles d'implémentation
 
-**Livré en S2-08** : étapes ①, ②, ④, ⑤ et ⑥ ([GameCommandHandler.php](../../apps/ludo/api/src/Game/GameCommandHandler.php)). L'étape ③ (échéance) arrive avec S3-04, l'étape ⑦ avec S2-12. La clé est portée par le **premier événement** de l'action (`dice_rolled` ou `piece_moved`). Le refus est journalisé **hors** de la transaction : à l'intérieur, il serait annulé avec elle.
+**Livré en S2-08** : étapes ①, ②, ④, ⑤ et ⑥ ([GameCommandHandler.php](../../apps/ludo/api/src/Game/GameCommandHandler.php)). L'étape ③ (échéance) arrive avec S3-04, l'étape ⑦ est livrée avec S2-12 (`GameFinished`, après le `COMMIT`). La clé est portée par le **premier événement** de l'action (`dice_rolled` ou `piece_moved`). Le refus est journalisé **hors** de la transaction : à l'intérieur, il serait annulé avec elle.
 
 | Règle | Raison |
 |---|---|

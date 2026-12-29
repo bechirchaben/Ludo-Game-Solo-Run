@@ -6,30 +6,48 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 29/12/2026 (session 31) |
-| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-10 terminés, S2-11 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 29/12/2026 (session 32) |
+| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-11 terminés, S2-12 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | v0.2.0 des frameworks et revue du Sprint 2 le 06/01 (v0.1.0 publiée le 27/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S2-11** (#48) : valider les choix de la mini-application, voir [decisions.md](decisions.md), puis fusionner la PR.
+1. **S2-12** (#49) : valider les choix des webhooks et de l'administration, voir [decisions.md](decisions.md), puis fusionner la PR.
 2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S2-12** : prochain ticket du Sprint 2.
+3. **S2-13** : prochain ticket du Sprint 2.
 4. **Points laissés par S1-01, S1-05 et S2-02 à S2-06** :
    - étape 3 de `/state` (échéance dépassée : action automatique) avec S3-04 ; le réveil du client à l'échéance est prêt et testé, mais sans effet d'ici là ;
    - commandes `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune (`rooms:expire` livrée par S2-05) ;
    - quitter une partie lancée : 409 jusqu'à l'abandon (S3-04) ;
    - limite générale de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) : posée sur le profil et le salon ; à poser sur chaque nouvelle route ;
-   - webhook « nouveau joueur » : l'événement `UserRegistered` existe, l'envoi signé vers n8n arrive avec S2-12 ;
-   - secret HMAC côté n8n sans `$env` (S2-12) ;
+   - webhook `message.reported` : prêt et testé, émis par le jeu avec S3-05 ;
+   - `bin/nyx` n'exécute pas les tâches différées : à ajouter avec S3-04, sinon une partie terminée par `timers:tick` n'enverrait pas `game.finished` ;
+   - S3-10 : un message rétabli puis signalé de nouveau ne doit pas être masqué automatiquement une seconde fois ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
    - `Toaster` : passer par la file d'annonces (prop `announce`) et retirer `role="status"` avec S3-09 ;
    - durée des parties : à mesurer de nouveau avec les cartes (Sprint 3).
 5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 32 — 29/12/2026 — Webhooks signés et routes d'administration (S2-12)
+**Fait** :
+- **Ouverture.** PR #133 fusionnée (#48 terminé), choix de la mini-application validés ; #49 passé en cours, branche `feat/49-webhooks-admin`.
+- **nyx-php** : `HmacSigner`, `CurlHttpClient`, `ApiKeyMiddleware` ([nyx-php.md § 10.9](../architecture/nyx-php.md#109-clé-dapi-client-http-et-signature-s2-12-49)).
+- **Webhooks** ([src/Webhook/](../../apps/ludo/api/src/Webhook/)) : 3 événements signés, 5 tentatives, journal `webhook_logs`, commande `webhooks:retry`.
+- **Administration** ([src/Admin/](../../apps/ludo/api/src/Admin/)) : signalements, masquage, rétablissement, statistiques.
+- **n8n** ([evenements-verifies.json](../../nocode/evenements-verifies.json)) : vérifie la signature et l'horodatage, ignore les doublons ; installé par [installer-n8n.sh](../../scripts/installer-n8n.sh).
+- **Tests** : 26 tests PHP ajoutés, 221 au total ; 17 contrôles avec le vrai n8n ([cas-webhooks.mjs](../../scripts/cas-webhooks.mjs)), dans la CI.
+- **Contre-épreuves** : 50 mutants, 50 détectés, dont un après avoir complété un test.
+- **Panne de n8n essayée** : inscription en 0,59 s, puis envoi repris par le planificateur, accepté à la 2e tentative.
+
+**En cours** : PR de S2-12 en revue.
+
+**Prochaine étape** : valider les choix de S2-12, fusionner, puis S2-13.
+
+**Blocages** : aucun. Réponse de S0-01 attendue avant le 31/12.
 
 ### Session 31 — 29/12/2026 — Mini-application de démonstration (S2-11)
 **Fait** :

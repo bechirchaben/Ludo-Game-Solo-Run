@@ -66,7 +66,7 @@ Les règles sont appliquées par le **composant de validation** de l'API (S1-06)
 | Clé d'idempotence | Toute action de jeu | — | UUID | `uuid` |
 | Paramètres d'action (carte, cible, personnage, valeur de *Dé Pipé*) | Partie | — | Format : code connu (`in`), entier (`integer_between`, ex. 1 à 6 pour *Dé Pipé*). **Légalité** : vérifiée ensuite par le moteur de règles (409 / 422, [machines-a-etats.md](../conception/machines-a-etats.md) § 6) | `in`, `integer_between` |
 
-**Règles du composant de validation utilisées** (le sujet en exige au moins 8, S1-06) : `required`, `string`, `min_length`, `max_length`, `email`, `pattern`, `in`, `integer_between`, `uuid`. Cela fait 9 règles génériques, sans aucun mot du jeu (règle d'or). L'unicité (`taken`) est vérifiée par le dépôt de données, et non par le validateur, car elle demande la base.
+**Règles du composant de validation utilisées** (le sujet en exige au moins 8, S1-06) : `required`, `string`, `min_length`, `max_length`, `email`, `pattern`, `in`, `integer_between`, `uuid`, `boolean` (S2-05). Cela fait 10 règles génériques, sans aucun mot du jeu (règle d'or). L'unicité (`taken`) est vérifiée par le dépôt de données, et non par le validateur, car elle demande la base.
 
 ## 6. Cohérence avec le dictionnaire
 

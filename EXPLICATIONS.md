@@ -48,6 +48,7 @@
 | 28/12/2026 | 22 — Comptes : inscription, connexion, déconnexion (S2-02) | Choix du schéma et du jeu de démonstration validés ; ajout de §4.25 « Les comptes : inscription, connexion, déconnexion » ; §9 : questions 80 à 82 |
 | 28/12/2026 | 23 — Profil : pseudonyme, avatar, statistiques (S2-03) | Choix des comptes validés ; ajout de §4.26 « Le profil : pseudonyme, avatar, statistiques » ; §9 : questions 83 à 85 |
 | 29/12/2026 | 24 — Salon : parties ouvertes, création, code d'invitation (S2-04) | Choix du profil validés ; ajout de §4.27 « Le salon : parties ouvertes, création, code d'invitation » ; §5.16 complété (`Poller` livré) ; §9 : questions 86 à 88 |
+| 29/12/2026 | 25 — Salle d'attente : prêt, lancement, départ, hôte (S2-05) | Choix du salon validés ; ajout de §4.28 « La salle d'attente : prêt, lancement, départ, hôte » ; §5.16 complété (salle d'attente versionnée) ; 10 règles de validation ; §9 : questions 89 à 92 |
 
 ## Sommaire
 
@@ -380,7 +381,7 @@ Pas besoin de **consentement** ici : il est réservé aux traitements non néces
 - **Le client valide pour le confort, le serveur pour la sécurité.** On peut contourner le JavaScript, mais pas l'API.
 - **La limite de 72 octets du mot de passe** : l'algorithme par défaut de `password_hash` (bcrypt) **ignore** tout ce qui dépasse 72 octets. Deux mots de passe identiques sur leurs 72 premiers octets seraient donc acceptés l'un pour l'autre. On refuse ces mots de passe au lieu de les accepter en silence.
 
-Les règles utilisées (`required`, `min_length`, `pattern`, `in`, `uuid`…) sont **génériques** : ce seront les 9 règles du composant de validation de nyx-php (S1-06). Aucune ne parle du jeu, ce qui respecte la règle d'or.
+Les règles utilisées (`required`, `min_length`, `pattern`, `in`, `uuid`…) sont **génériques** : ce sont les 10 règles du composant de validation de nyx-php (S1-06, `boolean` ajoutée par S2-05). Aucune ne parle du jeu, ce qui respecte la règle d'or.
 
 ### 3.9 Le contrat d'API (OpenAPI)
 
@@ -733,7 +734,7 @@ Au Sprint 1, on code en suivant ce plan.
 |---|---|
 | *Front Controller* | Une seule porte d'entrée |
 | *Chain of Responsibility* | Les middlewares, chacun peut laisser passer ou arrêter |
-| *Strategy* | Les 9 règles de validation sont interchangeables derrière une même interface |
+| *Strategy* | Les 10 règles de validation sont interchangeables derrière une même interface |
 | *Factory* | `Request::fromGlobals()` construit l'objet à notre place |
 | *Singleton* | Une seule `Config` et une seule connexion par requête |
 | *Observer* | Le répartiteur d'événements : on ajoute un webhook sans toucher au jeu |
@@ -1891,6 +1892,71 @@ Le verrou sur la partie empêche deux joueurs de prendre la dernière place en m
 
 **Ce qui reste.** La salle d'attente complète (prêt, lancer, quitter, transfert d'hôte, mise à jour en direct) avec S2-05 ; la route `/state` versionnée avec S2-06 ; le test de concurrence de la dernière place avec S2-08 ; les invitations à une revanche dans le salon avec S3-07.
 
+### 4.28 La salle d'attente : prêt, lancement, départ, hôte (S2-05)
+
+> Fichiers serveur : [RoomController.php](apps/ludo/api/src/Lobby/RoomController.php), [DatabaseGameRoomRepository.php](apps/ludo/api/src/Lobby/DatabaseGameRoomRepository.php), [RoomTransaction.php](apps/ludo/api/src/Lobby/RoomTransaction.php), [ExpireRoomsCommand.php](apps/ludo/api/src/Lobby/ExpireRoomsCommand.php), [InitialDealer.php](apps/ludo/api/src/Game/InitialDealer.php), [GameViewBuilder.php](apps/ludo/api/src/Game/GameViewBuilder.php). Client : [room-page.js](apps/ludo/web/src/pages/room-page.js), [room.js](apps/ludo/web/src/lobby/room.js), [room-api.js](apps/ludo/web/src/lobby/room-api.js). Tests : [RoomTest.php](apps/ludo/api/tests/Lobby/RoomTest.php), [room.test.js](apps/ludo/web/tests/room.test.js).
+
+**Le problème.** Deux user stories : US-07 « voir qui est là et qui est prêt, en direct » et US-08 « lancer la partie quand tout le monde est prêt ». Le ticket fixe trois critères : lancement **refusé à moins de 3 joueurs prêts**, **hôte transféré automatiquement**, **arrivées annoncées**.
+
+**Les quatre routes.**
+
+| Route | Réponse | Ce qui se passe |
+|---|---|---|
+| `POST /api/games/{id}/ready` | 200 + `GameView` | `{"isReady": true}` : on fixe une valeur, on n'inverse pas |
+| `POST /api/games/{id}/leave` | 204 | Quitter la salle ; l'hôte change ou la salle est annulée si besoin |
+| `POST /api/games/{id}/start` | 200 + `GameView` | L'hôte lance : tirages, puis partie `in_progress` |
+| `GET /api/games/{id}/state?since=V` | 200 + `GameView` ou **304** | L'état, seulement s'il a changé depuis la version V |
+
+**Le numéro de version.** Contrairement au salon (empreinte `ETag`), une salle a un compteur : `games.version` augmente de 1 à chaque changement. Le client envoie la dernière version reçue ; si c'est **exactement** la version actuelle, le serveur répond 304 sans construire la vue. Deux détails :
+- l'**appartenance est vérifiée avant le 304** : sinon, n'importe quel joueur connecté pourrait savoir quand une partie bouge ;
+- une demande qui ne change rien (« prêt » alors qu'on l'est déjà) ne crée **pas** de version : les autres clients gardent leurs 304.
+
+Côté client, une vue n'est acceptée que si sa version est **plus grande** que celle affichée (`isNewer`). Une réponse lente, partie avant ton clic et arrivée après, ne fait donc jamais reculer l'écran.
+
+**Le statut de la salle est toujours recalculé.** Une seule fonction, `openStatus()`, décide : `ready` si 3 ou 4 joueurs sont **tous** prêts, sinon `waiting`. Elle est appelée après chaque « prêt » et chaque départ. Exemple : à 4 joueurs dont un seul n'est pas prêt, si c'est lui qui part, les 3 autres sont tous prêts et la salle devient `ready` toute seule. Écrire la règle une seule fois évite d'oublier un cas.
+
+**Lancer : les contrôles sont refaits par le serveur.** Le bouton désactivé n'est qu'une aide : une requête forcée arrive quand même. Sous le verrou de la partie, dans cet ordre :
+1. partie inconnue ou fermée → 404 ; pas membre → 403 `NOT_A_MEMBER` ;
+2. déjà lancée → 409 `GAME_ALREADY_STARTED` ;
+3. pas l'hôte → 403 `NOT_HOST` ;
+4. moins de 3 joueurs, ou un joueur pas prêt → 409 `NOT_ENOUGH_PLAYERS`.
+
+Grâce au verrou, cinq clics simultanés sur « Lancer » donnent **un seul** 200 et quatre 409 (vérifié avec cinq requêtes en parallèle).
+
+**Les tirages du lancement.** `InitialDealer` tire le premier joueur, mélange les deux paquets et donne 2 cartes Jour à chacun. Il reçoit son générateur de hasard (`Random\Randomizer`) par le constructeur :
+- dans l'API, le moteur **sûr** du système, comme `random_int` ;
+- dans les tests et le jeu de démonstration, un moteur **à graine**, qui redonne toujours le même tirage.
+
+Le résultat complet est écrit dans l'événement `game_started` (table `moves`) : le premier joueur dans `params`, qui est **public** ; les mains et l'ordre des paquets dans `randomness`, qui ne sort **jamais** tel quel. Le rejeu relira ces valeurs au lieu de refaire un tirage.
+
+**Une seule vue, par joueur.** `GameViewBuilder` est le seul endroit qui décide de ce que chacun voit : **ses** cartes, et seulement le **nombre** de cartes des autres. Salon, salle et partie passent tous par lui. Un test vérifie que la réponse d'un joueur ne contient ni la main d'un autre ni l'ordre des paquets.
+
+**Quitter, et le transfert d'hôte.** Si l'hôte part, le rôle passe au joueur **arrivé le plus tôt** (`joined_at`, puis la plus petite place en cas d'égalité). S'il ne reste personne, la salle est annulée. Quitter deux fois répond 204 les deux fois.
+
+**Un piège de verrou trouvé en écrivant le transfert.** Changer `games.host_user_id` fait vérifier la **clé étrangère** : PostgreSQL pose un petit verrou sur la ligne du nouvel hôte dans `users`. Or S2-04 verrouillait cette ligne avec `FOR UPDATE` pendant qu'un joueur crée ou rejoint une partie. Les deux se bloquaient, dans l'ordre inverse de notre règle (« d'abord `users`, puis `games` ») : c'est la recette d'un **interblocage**. La solution est `FOR NO KEY UPDATE` : il bloque toujours une autre écriture sur ce joueur, mais laisse passer la vérification de clé étrangère. Un test reproduit la situation avec deux connexions.
+
+**Les salles oubliées.** Si tout le monde ferme son onglet, la salle resterait ouverte, et ses joueurs ne pourraient plus en créer d'autre (409 `ALREADY_IN_GAME`). La commande `rooms:expire`, lancée toutes les 5 minutes par le planificateur, annule les salles restées **30 minutes sans événement**. Elle n'écrit rien quand il n'y a rien à faire.
+
+**L'écran** (maquette E3).
+- **« Je suis prêt »** est une bascule : `aria-pressed` dit son état, une coche le montre. Son libellé ne change pas, sinon un lecteur d'écran entendrait deux informations contraires (« Je ne suis plus prêt, enfoncé »).
+- **« Lancer la partie »** est désactivé avec `aria-disabled`, pas avec `disabled` : il reste atteignable au clavier, et sa raison lui est reliée (`aria-describedby`) : « Il faut au moins 3 joueurs prêts (2 pour l'instant). » Les autres joueurs voient « Réservé à l'hôte. »
+- **« Quitter la salle »** ouvre un `<dialog>` natif : le navigateur garde le focus à l'intérieur, Échap ferme, et le focus revient sur le bouton. Le focus arrive sur « Rester », le choix sans conséquence.
+- **Après le lancement**, les boutons disparaissent : le focus va sur le titre « La partie commence » au lieu de se perdre. Le plateau arrive avec S2-09.
+
+**Les annonces.** `roomChanges(avant, après)` compare deux états et renvoie des phrases : « Noé a rejoint la salle (Jaune). », « Sami a quitté la salle. », « Vous êtes maintenant l'hôte. » C'est une fonction pure, facile à tester. Les phrases d'une même réponse forment **une seule** annonce, dans une région `aria-live="polite"` toujours présente dans la page : un lecteur d'écran ne lit que ce qui change dans une région **qui existait déjà**. Mon propre « prêt » n'est pas annoncé, car le bouton le dit.
+
+**Une règle de plus dans le framework.** `boolean` accepte seulement `true` et `false`, pas `"true"` ni `1`. Elle est générique, donc sa place est dans nyx-php (10 règles).
+
+**Comment c'est testé.**
+- **INT-ROOM-04** (10 tests) : `ready` seulement à 3 joueurs tous prêts, répétition sans nouvelle version, refus, transfert à l'arrivée la plus ancienne, rôle gardé quand un autre part, double départ, salle vide annulée, statut après un départ, verrou du transfert, partie lancée, 304 et appartenance.
+- **INT-ROOM-05** (5 tests) : refus du lancement sans rien écrire, tirages enregistrés, main privée, premier joueur tiré parmi toutes les places, salles inactives.
+- **JS-ROOM-01 à 04** (15 tests) : annonces, bouton et sa raison, versions et 304, messages d'erreur.
+- Un **parcours dans Chrome** (33 vérifications) avec quatre comptes : arrivée et départ annoncés, transfert d'hôte, requête forcée refusée, hors ligne puis retour, rechargement, 320 px, 390 px et 1280 px.
+
+**Contre-épreuves.** 45 défauts introduits exprès (36 côté serveur, 9 côté client), 45 détectés : par exemple une salle prête à 2 joueurs, un « prêt » répété qui augmente la version, l'hôte jamais transféré ou donné au dernier arrivé, un 304 envoyé à un non-membre, un lancement par n'importe quel joueur, le premier joueur toujours à la place 1, des cartes dupliquées, les tirages rendus publics, une réponse ancienne acceptée. La première série en laissait survivre 2 : redistribuer le rôle d'hôte à **chaque** départ (invisible, car l'hôte est presque toujours le plus ancien) et annoncer deux fois le lancement. Un test a été ajouté pour le premier, un autre complété pour le second.
+
+**Ce qui reste.** L'interrogation adaptative et la vérification de l'échéance (S2-06) ; le moteur, l'instantané d'état et le minuteur (S2-07 et suivants) ; le plateau (S2-09) ; quitter une partie **lancée**, refusé par un 409 jusqu'à l'abandon (S3-04) ; l'`Announcer` de nyx-js, qui remplacera la région locale (S3-09).
+
 ---
 
 ## 5. Les techniques expliquées
@@ -2027,7 +2093,7 @@ Vérifie au lancement que les props d'un composant ont le bon type : `{ name: T.
 ### 5.16 Synchronisation : interrogation courte adaptative + version
 Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation courte, longue, ou SSE.
 - **Choix proposé** : interrogation courte avec numéro de version : `GET /games/42/state?since=17`. Si rien n'a changé → **304** (réponse vide, quasi gratuite). Sinon → nouvel état.
-> Document complet : [docs/architecture/synchronisation.md](docs/architecture/synchronisation.md) (ticket S0-15). Le `Poller` de nyx-js est livré depuis S2-04 et sert d'abord au salon (§ 4.27).
+> Document complet : [docs/architecture/synchronisation.md](docs/architecture/synchronisation.md) (ticket S0-15). Le `Poller` de nyx-js est livré depuis S2-04 pour le salon (§ 4.27) ; la salle d'attente utilise `/state?since=` depuis S2-05 (§ 4.28).
 
 - **Adaptative** : on interroge vite là où l'état peut changer. Pendant le tour **d'un autre** joueur : 1 s. Pendant **mon** tour : 3 s seulement, car la réponse à chacune de mes actions contient déjà le nouvel état (le ticket disait l'inverse ; c'est corrigé). Salle d'attente : 2 s. **Arrêt quand l'onglet est masqué** (API Page Visibility), reprise immédiate au retour. C'est explicitement demandé par la matière JS (« sobriété des échanges »).
 - **La règle de la version** : `games.version` augmente de 1, dans la même transaction, à **chaque** changement de ce que renvoie `/state`. Le serveur répond 304 **seulement** si `since` est exactement égal à la version actuelle. Toute autre valeur donne l'état complet : le client ne peut pas rester bloqué sur un état faux.
@@ -2269,3 +2335,7 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 86. Comment une partie créée apparaît-elle chez les autres sans rechargement, et pourquoi cela ne surcharge-t-il pas le serveur ? (Le `Poller` de nyx-js redemande le salon toutes les 3 s, une requête à la fois. Le serveur répond avec une empreinte `ETag` ; le client la renvoie, et tant que rien n'a changé la réponse est un 304 sans corps. Pour que l'empreinte reste stable, le corps ne contient pas l'heure du serveur et les joueurs en ligne sont triés par pseudonyme. Onglet masqué ou réseau coupé : aucune requête.)
 87. Comment le code d'une partie privée est-il protégé ? (Six caractères tirés avec `random_int` parmi 32 signes sans 0, O, 1 ni I, soit environ un milliard de codes, uniques parmi toutes les parties. Rejoindre est limité à 10 essais par minute et par compte, ce qui rend la recherche au hasard inutile. Une partie privée n'est jamais listée, son code n'est renvoyé qu'à ses membres, et demandée par son identifiant elle répond 404, comme le code d'une partie finie : on ne peut pas savoir qu'elle existe.)
 88. Que se passe-t-il si deux joueurs prennent la dernière place au même instant, ou si un joueur double-clique sur « Créer » ? (Tout se passe dans une transaction qui verrouille d'abord la ligne du joueur, puis celle de la partie (`SELECT … FOR UPDATE`) : les deux demandes passent l'une après l'autre. La seconde voit la salle pleine (409 `GAME_FULL`) ou voit que le joueur est déjà dans une partie (409 `ALREADY_IN_GAME`). Rejoindre une salle dont on est membre renvoie simplement la salle : un double clic ne fait rien de plus. Le test de concurrence réel arrive avec S2-08.)
+89. Que se passe-t-il si l'hôte quitte la salle, ou si tout le monde ferme son onglet ? (Si l'hôte quitte, le rôle passe au joueur arrivé le plus tôt, dans la même transaction que le départ ; les autres l'apprennent en 2 s au plus et l'annonce le dit. S'il ne reste personne, la salle est annulée. Si les onglets sont simplement fermés, aucun départ n'est envoyé : la commande `rooms:expire`, lancée toutes les 5 minutes, annule les salles restées 30 minutes sans événement.)
+90. Pourquoi le serveur revérifie-t-il qu'il y a 3 joueurs prêts, alors que le bouton est désactivé ? (Le client n'est jamais une sécurité : on peut envoyer la requête à la main, et un joueur peut cesser d'être prêt entre l'affichage et le clic. Le serveur verrouille la partie, recompte, puis répond 409 `NOT_ENOUGH_PLAYERS` si besoin. Le verrou garantit aussi que cinq clics simultanés ne lancent la partie qu'une fois.)
+91. Comment empêches-tu un joueur de voir les cartes des autres ? (Une seule classe, `GameViewBuilder`, construit la réponse, pour un joueur donné : sa main, et le nombre de cartes des autres. Les tirages complets sont dans la colonne `randomness`, jamais renvoyée. Un test lance une partie, lit la réponse de chaque joueur et vérifie qu'aucun code de carte n'apparaît hors de sa propre main.)
+92. Quelle différence entre `FOR UPDATE` et `FOR NO KEY UPDATE`, et pourquoi avoir changé ? (Les deux empêchent une autre transaction de modifier la ligne. `FOR UPDATE` bloque en plus les vérifications de clé étrangère qui pointent vers elle. Or changer l'hôte d'une partie vérifie que le nouvel hôte existe dans `users` : cette vérification attendait un joueur en train de créer ou de rejoindre une partie, avec un risque d'interblocage. `FOR NO KEY UPDATE` suffit, puisqu'on ne modifie jamais l'identifiant du joueur.)

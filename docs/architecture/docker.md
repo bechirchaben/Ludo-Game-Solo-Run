@@ -91,7 +91,7 @@ flowchart LR
 | Commande | Fréquence | Ticket qui la livre |
 |---|---|---|
 | `bin/nyx timers:tick` | toutes les 15 s | S3-04 |
-| `bin/nyx rooms:expire` | toutes les 5 min (transition P6 de [machines-a-etats.md](../conception/machines-a-etats.md) : 30 min sans événement) | S2-05, salle d'attente (rattachement déduit : aucun ticket ne la nomme) |
+| `bin/nyx rooms:expire` | toutes les 5 min (transition P6 de [machines-a-etats.md](../conception/machines-a-etats.md) : 30 min sans événement) | **Livrée** avec S2-05, salle d'attente (rattachement déduit : aucun ticket ne la nomme) |
 | `bin/nyx purge` | une fois par jour (au démarrage, puis à chaque changement de date UTC) | S3-14 |
 
 - Tant que `bin/nyx` n'existe pas (S1-08), le service attend sans rien lancer.

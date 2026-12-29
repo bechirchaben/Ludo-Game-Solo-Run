@@ -6,36 +6,54 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 29/12/2026 (session 24) |
-| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-03 terminés, S2-04 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 29/12/2026 (session 25) |
+| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-04 terminés, S2-05 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | v0.2.0 des frameworks et revue du Sprint 2 le 06/01 (v0.1.0 publiée le 27/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S2-04** (#41) : valider les choix du salon, listés dans [decisions.md](decisions.md) :
-   - `Poller` de nyx-js livré dès S2-04 (S2-06 garde la route `/state`) ; ±20 % d'aléa sur l'attente ;
-   - bandeau « Connexion perdue » après 2 échecs ou sur `offline`, sans compte à rebours ;
-   - code d'invitation unique parmi toutes les parties ; limite dédiée de 10 essais par minute pour rejoindre ; 404 pour une partie privée demandée par identifiant et pour le code d'une partie finie ;
-   - ordre des contrôles pour rejoindre, première place libre, salle `ready` remise en attente ;
-   - une seule page de 50 parties, filtres et tris locaux ; joueurs en ligne sans statut ;
-   - salle d'attente provisoire `/salle/:id` (complète en S2-05).
+1. **S2-05** (#42) : valider les choix de la salle d'attente, listés dans [decisions.md](decisions.md) :
+   - quitter une partie **lancée** refusé (409) jusqu'à l'abandon (S3-04), alors que le contrat dit « toujours accepté » ;
+   - statut de la salle toujours recalculé ; transfert d'hôte au joueur arrivé le plus tôt ;
+   - `/state?since=` et `rooms:expire` (30 min) livrés ici ; ordre des contrôles du lancement ;
+   - lancement sans plateau ni minuteur : l'écran annonce le premier joueur (moteur S2-07, plateau S2-09) ;
+   - annonces réunies en une seule, son propre « prêt » non annoncé ; « Lancer » visible par tous, « Réservé à l'hôte » ;
+   - règle de validation `boolean` ajoutée à nyx-php.
 
-   Puis fusionner la PR de S2-04.
+   Puis fusionner la PR de S2-05.
 2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S2-05** (#42) : salle d'attente (prêt, lancer, quitter, transfert d'hôte, mise à jour en direct par le `Poller`), à partir de la page provisoire `/salle/:id`.
-4. **Points laissés par S1-01, S1-05, S2-02, S2-03 et S2-04** :
-   - commandes `rooms:expire` (S2-05), `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune ;
+3. **S2-06** (#43) : synchronisation de la partie : `/state` et le `Poller` sont livrés ; il reste le rythme adaptatif, la vérification de l'échéance et le réveil du client.
+4. **Points laissés par S1-01, S1-05 et S2-02 à S2-05** :
+   - commandes `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune (`rooms:expire` livrée par S2-05) ;
+   - quitter une partie lancée : 409 jusqu'à l'abandon (S3-04) ;
    - limite générale de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) : posée sur le profil et le salon ; à poser sur chaque nouvelle route ;
    - webhook « nouveau joueur » : l'événement `UserRegistered` existe, l'envoi signé vers n8n arrive avec S2-12 ;
    - secret HMAC côté n8n sans `$env` (S2-12) ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
-   - cas `CONC-` dans une tâche CI séparée (S2-08), dont `CONC-01` (deux joueurs pour la dernière place : les verrous sont déjà en place) ;
-   - S2-06 (#43) : le `Poller` est livré, il reste la route `/state` versionnée et l'écran de partie.
+   - cas `CONC-` dans une tâche CI séparée (S2-08), dont `CONC-01` (deux joueurs pour la dernière place : les verrous sont déjà en place).
 5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 25 — 29/12/2026 — Salle d'attente : prêt, lancement, départ, hôte (S2-05)
+**Fait** :
+- **Ouverture.** PR #126 fusionnée (#41 terminé), choix du salon validés ; #42 passé en cours, branche `feat/42-salle-attente`.
+- **API** ([apps/ludo/api/src/Lobby/](../../apps/ludo/api/src/Lobby/), [apps/ludo/api/src/Game/](../../apps/ludo/api/src/Game/)) : `POST /ready`, `/leave`, `/start` et `GET /state?since=` (304) sous `/api/games/{id}` ; transfert d'hôte ; tirages du lancement enregistrés dans `game_started` ; vue par joueur en un seul endroit (`GameViewBuilder`) ; commande `rooms:expire`.
+- **nyx-php** : règle de validation `boolean` (CHANGELOG, « Non publié »).
+- **Client** : `/salle/:id` en direct (maquette E3), interrogée toutes les 2 s : bascule « Je suis prêt », « Lancer la partie » avec sa raison, « Quitter la salle » confirmé, annonces, reprise après coupure, écran « La partie commence ».
+- **Défaut évité** : le verrou `FOR UPDATE` posé sur le joueur par S2-04 bloquait le transfert d'hôte (clé étrangère) ; remplacé par `FOR NO KEY UPDATE`, avec un test à deux connexions.
+- **Tests** : 15 tests d'API (INT-ROOM-04 et 05), 15 tests JS (JS-ROOM-01 à 04).
+- **Contre-épreuves** : 45 mutants (36 PHP, 9 client), 45 détectés ; une première série en laissait survivre 2 (rôle d'hôte redistribué à chaque départ, lancement annoncé deux fois), d'où 1 test ajouté et 1 complété.
+- **Vérifications** : 162 tests PHP sur PostgreSQL, 0 ignoré ; PHPStan niveau 9 ; 218 tests JS ; contrôles statiques 6 sur 6 ; contrat OpenAPI validé (Redocly) ; parcours dans Chrome (33 vérifications avec quatre comptes) ; cinq lancements simultanés : un seul accepté ; clone neuf avec la pile Docker.
+- **Documents mis à jour** : decisions.md, openapi.yaml, contrat-api.md, concurrence.md, synchronisation.md, docker.md, nyx-php.md, EXIGENCES (B4 salle d'attente), strategie-tests.md, integration-continue.md, registre RGPD (10 règles), CLAUDE.md (§ 9).
+
+**En cours** : PR de S2-05 en revue.
+
+**Prochaine étape** : valider les choix de S2-05, fusionner, puis S2-06 (synchronisation).
+
+**Blocages** : aucun. Réponse de S0-01 attendue avant le 31/12.
 
 ### Session 24 — 29/12/2026 — Salon : parties ouvertes, création, code d'invitation (S2-04)
 **Fait** :

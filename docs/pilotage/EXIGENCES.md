@@ -47,7 +47,7 @@
 | B1 Routeur (méthodes, params typés, groupes, 404/405) | idem ([nyx-php.md § 10.3](../architecture/nyx-php.md#103-routeur-s1-03-24), cas PHP-ROUT-01 à 06) | S1-03 | ☑ |
 | B1 Corps JSON, CORS, auth, rate limit | idem ([nyx-php.md § 10.5](../architecture/nyx-php.md#105-middlewares-et-événements-s1-05-26), cas PHP-MW-01 à 04) | S1-05 | ☑ |
 | B1 Conteneur DI autowiring (Reflection) | idem ([nyx-php.md § 10.4](../architecture/nyx-php.md#104-conteneur-dinjection-s1-04-25), cas PHP-DI-01 à 04) | S1-04 | ☑ |
-| B1 Exceptions centralisées, .env, validation ≥ 8 règles | idem (exceptions et `.env` en S1-02 ; validation : 9 règles, [nyx-php.md § 10.6](../architecture/nyx-php.md#106-validation-s1-06-27), cas PHP-VAL-01 à 04) | S1-02, S1-06 | ☑ |
+| B1 Exceptions centralisées, .env, validation ≥ 8 règles | idem (exceptions et `.env` en S1-02 ; validation : 10 règles, [nyx-php.md § 10.6](../architecture/nyx-php.md#106-validation-s1-06-27), cas PHP-VAL-01 à 04) | S1-02, S1-06 | ☑ |
 | B1 ≥ 4 patrons documentés dans le code | idem | S1-02…08 | ☐ |
 | B1 CLI ≥ 3 commandes | bin/nyx, 5 commandes ([nyx-php.md § 10.8](../architecture/nyx-php.md#108-console-et-migrations-s1-08-29), cas PHP-CLI-01 à 04) | S1-08 | ☑ |
 | B2 PDO, préparées, query builder, Repository, hydratation | nyx-php/Database ([nyx-php.md § 10.7](../architecture/nyx-php.md#107-accès-aux-données-s1-07-28), cas PHP-DAL-01 à 04) | S1-07 | ☑ |
@@ -65,7 +65,7 @@
 | B3 Mini-app < 300 lignes | apps/todo-demo | S2-11 | ☐ |
 | B4 Comptes, profil, hash, jetons à durée limitée | `Ludo\Account\` (inscription, connexion, déconnexion, jetons hachés à expiration glissante plafonnée à 24 h ; profil, statistiques par requête d'agrégation) et écrans `/connexion`, `/inscription`, `/profil` (avatar choisi au clavier) ; cas INT-AUTH-01 à 03, JS-AUTH-01 à 05 (S2-02), INT-PROFILE-01 à 03, JS-PROFILE-01 à 03 (S2-03) | S2-02 ☑, S2-03 ☑ | ☑ |
 | B4 Salon continu, filtres, public/privé, en ligne | `Ludo\Lobby\` (`GET` et `POST /api/games`, `POST /api/games/join` : `ETag`, code d'invitation, limite dédiée) ; `Poller` de nyx-js ; écrans `/salon` (filtres locaux, joueurs en ligne) et `/salle/:id` provisoire ; cas INT-ROOM-01 à 03, JS-LOBBY-01 à 03, JS-POLLER-01 à 03 | S2-04 ☑ | ☑ |
-| B4 Salle d'attente, prêt, hôte, transfert | jeu | S2-05 | ☐ |
+| B4 Salle d'attente, prêt, hôte, transfert | `Ludo\Lobby\RoomController` (`/ready`, `/start`, `/leave`, `/state?since=`), `Ludo\Game\` (tirages, vue par joueur), commande `rooms:expire` ; écran `/salle/:id` interrogé toutes les 2 s, annonces `aria-live` ; cas INT-ROOM-04 et 05, JS-ROOM-01 à 04 | S2-05 ☑ | ☑ |
 | B4 Serveur arbitre, actions illégales refusées et journalisées | jeu | S2-07, S2-08 | ☐ |
 | B4 ≥ 3 joueurs, minuteur, scores, annonces, déconnexion | jeu | S2-09, S3-04 | ☐ |
 | B4 Chat (rate limit, filtrage) | jeu | S3-05 | ☐ |

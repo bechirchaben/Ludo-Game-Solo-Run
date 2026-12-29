@@ -95,6 +95,7 @@
 | Données de démo (base neuve, juste après `migrate` ; comptes : `docs/comptes-test.md`) | `docker compose exec php php bin/nyx seed` |
 | Lister les routes | `docker compose exec php php bin/nyx routes:list` |
 | Tests PHP (framework et jeu) | `docker compose exec php php bin/nyx test [filtre]` |
+| Annuler les salles d'attente inactives depuis 30 min (lancée par le planificateur) | `docker compose exec php php bin/nyx rooms:expire` |
 | État des migrations | `docker compose exec php php bin/nyx migrate:status` |
 | Tests du framework PHP seul | `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php [filtre]` |
 | Tests JS (nyx-js et client du jeu) | `node --test "frameworks/nyx-js/tests/**/*.test.js" "apps/ludo/web/tests/**/*.test.js"` (Node 22 ; un dossier seul n'est pas accepté) |

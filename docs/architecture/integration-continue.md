@@ -31,7 +31,7 @@ Elles tournent **en parallèle** sur `ubuntu-latest`. La plus longue (pile Docke
 
 **Pourquoi deux versions de PHP.** `composer.json` annonce `php >= 8.2`, l'image Docker est en 8.3. La tâche PHP installe 8.2 (`shivammathur/setup-php`) : un fichier qui utiliserait une syntaxe de 8.3 échouerait au `php -l`. La tâche Docker, elle, prouve le fonctionnement dans l'environnement livré.
 
-**Pourquoi les tests PHP tournent deux fois.** Sans PostgreSQL, la tâche PHP ignore les tests d'intégration (5 au départ, 15 depuis S2-01, 24 depuis S2-02, 29 depuis S2-03, 40 depuis S2-04 : transactions, limite de débit en base, schéma et jeu de démonstration, comptes, profil, salon). La tâche Docker les exécute avec la vraie base et échoue si un seul test est ignoré : un `DB_HOST` manquant ne passerait pas inaperçu.
+**Pourquoi les tests PHP tournent deux fois.** Sans PostgreSQL, la tâche PHP ignore les tests d'intégration (5 au départ, 15 depuis S2-01, 24 depuis S2-02, 29 depuis S2-03, 40 depuis S2-04, 55 depuis S2-05 : transactions, limite de débit en base, schéma et jeu de démonstration, comptes, profil, salon, salle d'attente). La tâche Docker les exécute avec la vraie base et échoue si un seul test est ignoré : un `DB_HOST` manquant ne passerait pas inaperçu.
 
 ## 3. Les contrôles statiques (`STAT-01` à `STAT-06`)
 

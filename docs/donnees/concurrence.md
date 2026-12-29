@@ -58,6 +58,7 @@ Le client génère un **UUID par intention** (pas par requête) : un double clic
 |---|---|
 | **Un seul point d'entrée** pour modifier une partie : un service `GameCommandHandler` qui applique les étapes ① à ⑦ | Aucun contrôleur ne peut oublier le verrou |
 | **Ordre fixe des verrous** : d'abord `users` (si besoin), puis `games` | Deux transactions qui verrouillent dans le même ordre ne peuvent pas s'interbloquer (pas de *deadlock*) |
+| **Verrou du joueur en `FOR NO KEY UPDATE`**, pas en `FOR UPDATE` (S2-05) | Écrire `games.host_user_id` fait vérifier la clé étrangère : PostgreSQL pose un verrou `FOR KEY SHARE` sur la ligne du nouvel hôte. `FOR UPDATE` le bloquerait, à l'envers de l'ordre ci-dessus : un transfert d'hôte attendrait un joueur qui est en train de créer ou de rejoindre une partie. `FOR NO KEY UPDATE` bloque toujours les autres écritures sur ce joueur, mais pas cette vérification |
 | **Aucun appel réseau dans la transaction** (webhooks, IA, n8n) : ils partent **après** `COMMIT` | Un appel lent (5 s pour l'IA) bloquerait la partie pour tous les joueurs |
 | **Délai d'attente du verrou** : `SET LOCAL lock_timeout = '2s'` ; au-delà, **503 `GAME_BUSY`** avec `Retry-After: 1` | Ne jamais laisser une requête suspendue indéfiniment |
 | **Lectures sans verrou** : `GET /state` lit sans verrouiller (PostgreSQL ne bloque pas les lecteurs) | L'interrogation de 4 joueurs toutes les 1-2 s ne ralentit pas les coups |

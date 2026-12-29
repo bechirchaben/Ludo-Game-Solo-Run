@@ -53,8 +53,8 @@ Chaque critère d'acceptation d'une user story (format « Étant donné… quand
 | US-04 | Salon en direct | SYNC, JS, REC | `SYNC-` (`ETag`), `INT-ROOM-03` (liste, 304, en ligne ; S2-04), `JS-LOBBY` (filtre local sans appel), `JS-POLLER` (S2-04), `REC-01` ; « sans rechargement » vérifié dans Chrome au parcours de la session 24, hors CI |
 | US-05 | Créer une partie | INT | `INT-ROOM-01` (code de 6 caractères, collision, refus si déjà en partie ; S2-04) |
 | US-06 | Rejoindre par code | INT, CONC, A11Y | `INT-ROOM-02` (404, 409, idempotence ; S2-04), `INT-ROOM-03` (limite de 10 essais), `CONC-01` (dernière place, S2-08), `A11Y-ROOM` (focus sur le titre : vérifié dans Chrome, session 24) |
-| US-07 | Salle d'attente | SYNC, A11Y | `SYNC-`, `A11Y-ROOM` (« Prêt » en texte et icône, annonces) |
-| US-08 | Lancer la partie | INT, A11Y | `INT-ROOM` (409 `NOT_ENOUGH_PLAYERS`, transfert d'hôte), `A11Y-ROOM` (bouton expliqué) |
+| US-07 | Salle d'attente | INT, JS, SYNC, A11Y | `INT-ROOM-04` (prêt, départ, transfert d'hôte, 304 ; S2-05), `JS-ROOM-01` (annonces), `JS-ROOM-03` (une réponse ancienne n'écrase pas l'état), `A11Y-ROOM` (« Prêt » en texte et icône, annonces : vérifiés dans Chrome, session 25, hors CI) |
+| US-08 | Lancer la partie | INT, JS, A11Y | `INT-ROOM-05` (403, 409, tirages enregistrés, main privée ; S2-05), `JS-ROOM-02` (bouton et sa raison), `A11Y-ROOM` (bouton expliqué : vérifié dans Chrome, session 25, hors CI) |
 | US-09 | Carte ou capacité | RULE, INT | `RULE-` des cartes et capacités, `INT-X` (422 `CARD_ALREADY_PLAYED`, `INVALID_TARGET`, 409 `WRONG_PHASE`) |
 | US-10 | Lancer et voir les coups | RULE, JS, INT, A11Y | `RULE-T1` à `RULE-T7`, `JS-PREVIEW`, `INT-X`, `A11Y-GAME` |
 | US-11 | Déplacer souris ou clavier | A11Y, INT, SEC | `A11Y-GAME` (ordre de tabulation, focus conservé), `INT-X` (422 `ILLEGAL_MOVE` journalisé) |
@@ -141,7 +141,7 @@ Un identifiant n'est **jamais réutilisé** : un cas supprimé garde son numéro
 | Sprint | Familles de cas ajoutées |
 |---|---|
 | 1 | `STAT-`, `PHP-` (nyx-php), `JS-` (nyx-js) |
-| 2 | `RULE-T*`, `INT-AUTH`, `JS-AUTH`, `INT-PROFILE`, `JS-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `INT-X*`, `INT-HMAC`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
+| 2 | `RULE-T*`, `INT-AUTH`, `JS-AUTH`, `INT-PROFILE`, `JS-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `JS-ROOM`, `INT-X*`, `INT-HMAC`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
 | 3 | `RULE-` des cartes, capacités, passifs et de la nuit, `RULE-AUTO`, `INT-CHAT`, `INT-GAME`, `INT-REPLAY`, `INT-AI`, `INT-GDPR`, `REC-NC-01` et `REC-NC-02`, `PERF-SQL` |
 | 4 | Campagne complète, audits, `REC-` restants |
 

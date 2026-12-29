@@ -39,6 +39,8 @@ async function openWindow() {
   const chrome = await launchChrome();
   const { send, evaluate, waitFor } = chrome;
   await send('Page.enable');
+  // Sans cela, une fenêtre d'arrière-plan n'émet aucun événement de focus.
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   const resize = (width) => send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
   await resize(1280);
   const key = async (name) => {
@@ -94,14 +96,19 @@ async function signUp(tab, { nickname, email }) {
   await tab.until('location.pathname === "/salon"', 'salon après l\'inscription');
 }
 
-/** Joue un coup si c'est au joueur de cette fenêtre ; renvoie le type d'action, ou null. */
-async function playOnce(tab) {
+/**
+ * Joue si c'est au joueur de cette fenêtre ; renvoie le type d'action, ou null. Un coup se joue
+ * sur le plateau (Entrée choisit le personnage, Entrée valide la case d'arrivée) ou par la liste.
+ */
+async function playOnce(tab, onBoard) {
   const sentence = await tab.evaluate('document.querySelector(".ludo-actions__text")?.textContent ?? ""');
   const moving = sentence.includes('choisissez un coup');
   if (!moving && !/lancez le dé|relancez/.test(sentence)) return null;
   const before = await tab.evaluate(progress);
-  if (!(await tab.tabTo(moving ? 'a.closest(".ludo-moves")' : button('Lancer le dé'), 30))) return null;
+  const target = onBoard ? 'a.dataset.cell' : 'a.closest(".ludo-moves")';
+  if (!(await tab.tabTo(moving ? target : button('Lancer le dé'), 30))) return null;
   await tab.key('Enter');
+  if (moving && onBoard) await tab.key('Enter');
   await tab.until(`${over} || (document.querySelector(".ludo-actions[aria-busy]") === null && ${progress} !== ${JSON.stringify(before)})`, 'réponse du serveur');
   return moving ? 'move' : 'roll';
 }
@@ -172,12 +179,17 @@ try {
   while (!(await isOver())) {
     if (Date.now() > deadline) throw new Error('Partie non terminée dans le temps prévu');
     const played = [];
-    for (const tab of tabs) played.push(await playOnce(tab));
-    moves += played.filter((type) => type === 'move').length;
-    // Au départ, seul un 6 permet un coup : au bout de 20 s, on n'attend plus.
-    if (!near && (moves >= REAL_MOVES || Date.now() > deadline - LIMIT_MS + 20_000)) {
+    for (const tab of tabs) {
+      const type = await playOnce(tab, moves % 2 === 0);
+      if (type === 'move') moves += 1;
+      played.push(type);
+    }
+    // Au départ, seul un 6 permet un coup : au bout de 12 s, on n'attend plus.
+    if (!near && (moves >= REAL_MOVES || Date.now() > deadline - LIMIT_MS + 12_000)) {
       await fits(host, 'Partie');
       moveNearFinish(gameId);
+      // Jouer avant d'avoir reçu ce nouvel état serait refusé (409), à juste titre.
+      await Promise.all(tabs.map((tab) => tab.until('document.querySelector("[data-cell=home-1-5]").getAttribute("aria-label").includes("Chevalier")', 'personnages près de l\'arrivée')));
       near = true;
     }
     if (played.every((type) => type === null)) await host.sleep(200);
@@ -188,7 +200,7 @@ try {
   await fits(host, 'Fin de partie');
   const errors = tabs.flatMap((tab) => tab.errors);
   check(errors.length === 0, 'aucune erreur dans les consoles', errors.slice(0, 4));
-  console.log(`${moves} coup(s) joué(s) à l'écran, ${Math.round((Date.now() - started) / 1000)} s.`);
+  console.log(`${moves} coup(s) joué(s) à l'écran, dont ${Math.ceil(moves / 2)} sur le plateau, ${Math.round((Date.now() - started) / 1000)} s.`);
 } catch (error) {
   check(false, error.message, await Promise.all(tabs.map((tab) => tab.evaluate('location.pathname + " | " + (document.querySelector(".nyx-banner")?.textContent ?? "")'))));
 } finally {

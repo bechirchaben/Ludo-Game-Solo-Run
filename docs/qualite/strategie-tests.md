@@ -50,9 +50,9 @@ Chaque critère d'acceptation d'une user story (format « Étant donné… quand
 | US-01 | S'inscrire | INT, SEC, A11Y, JS | `INT-AUTH` (pseudonyme pris, erreur sous le champ), `JS-AUTH` (règles du formulaire, messages, session sans e-mail ; S2-02), `SEC-AUTH` (hash seul en base, jamais dans une réponse), `A11Y-FORM` |
 | US-02 | Se connecter, se déconnecter | INT, SEC, JS | `INT-AUTH` (401 au message unique, jeton expiré, jeton révoqué), `JS-AUTH` (paramètre `retour` limité aux chemins internes ; S2-02) |
 | US-03 | Profil et statistiques | INT, JS, A11Y | `INT-PROFILE` (agrégats), `JS-PROFILE` (formulaire, session), `A11Y-PROFILE` (choix de l'avatar au clavier : vérifié dans Chrome au parcours de la session 23, hors CI) |
-| US-04 | Salon en direct | SYNC, JS, REC | `SYNC-` (`ETag`), `JS-LOBBY` (filtre local sans appel), `REC-01` |
-| US-05 | Créer une partie | INT | `INT-ROOM` (code de 6 caractères, refus si déjà en partie) |
-| US-06 | Rejoindre par code | INT, CONC, A11Y | `INT-ROOM` (404, 409), `CONC-01` (dernière place), `A11Y-ROOM` (focus sur le titre) |
+| US-04 | Salon en direct | SYNC, JS, REC | `SYNC-` (`ETag`), `INT-ROOM-03` (liste, 304, en ligne ; S2-04), `JS-LOBBY` (filtre local sans appel), `JS-POLLER` (S2-04), `REC-01` ; « sans rechargement » vérifié dans Chrome au parcours de la session 24, hors CI |
+| US-05 | Créer une partie | INT | `INT-ROOM-01` (code de 6 caractères, collision, refus si déjà en partie ; S2-04) |
+| US-06 | Rejoindre par code | INT, CONC, A11Y | `INT-ROOM-02` (404, 409, idempotence ; S2-04), `INT-ROOM-03` (limite de 10 essais), `CONC-01` (dernière place, S2-08), `A11Y-ROOM` (focus sur le titre : vérifié dans Chrome, session 24) |
 | US-07 | Salle d'attente | SYNC, A11Y | `SYNC-`, `A11Y-ROOM` (« Prêt » en texte et icône, annonces) |
 | US-08 | Lancer la partie | INT, A11Y | `INT-ROOM` (409 `NOT_ENOUGH_PLAYERS`, transfert d'hôte), `A11Y-ROOM` (bouton expliqué) |
 | US-09 | Carte ou capacité | RULE, INT | `RULE-` des cartes et capacités, `INT-X` (422 `CARD_ALREADY_PLAYED`, `INVALID_TARGET`, 409 `WRONG_PHASE`) |

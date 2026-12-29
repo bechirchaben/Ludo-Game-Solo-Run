@@ -42,7 +42,7 @@ frameworks/nyx-js/
 │   ├── router/              Router (History), correspondance des chemins, gardes       S1-11
 │   ├── http/                HttpClient, HttpError                                      S1-12
 │   ├── types/               type_checker                                               S1-13
-│   ├── sync/                Poller (interrogation adaptative)                          S2-06
+│   ├── sync/                Poller (interrogation adaptative)                          S2-04
 │   ├── a11y/                Announcer (ARIA live), FocusManager, RovingGrid            S1-11, S3-09
 │   └── ui/                  Modal, Tabs, Toaster, Countdown, Disclosure (génériques)   S2-10
 ├── tests/                   tests Node (node --test) ; support/ : faux DOM ; browser/ : page de test (S1-09)
@@ -403,7 +403,7 @@ const router = new Router({
 | Jeton | Ajouté par une fonction `getToken()` fournie par l'application (le framework ne sait pas où il est rangé) |
 | Erreurs | Toujours une `HttpError` (`status`, `code`, `message`, `details`, `retryAfter`), construite à partir du format d'erreur unique de l'API |
 
-**`Poller` (S2-06).**
+**`Poller` (prévu en S2-06, livré en S2-04 pour le salon ; écarts au [§ 15.6](#156-poller-s2-04-41)).**
 - **Pas de chevauchement** : une boucle de `setTimeout` (et non `setInterval`) attend la fin d'une requête avant de programmer la suivante.
 - **Fréquence** : elle est fournie par l'application (par exemple 1 s pendant le tour d'un autre joueur, 3 s pendant le sien) et peut changer à tout moment avec `setInterval(ms)`, appliqué dès la requête suivante.
 - **Onglet masqué** : pause (`visibilitychange`), puis reprise **immédiate** au retour.
@@ -820,3 +820,17 @@ Le défaut `==` n'était pas détecté : aucun test ne comparait `'1'` à `1`. C
 **Vérifié sur un clone neuf** (`APP_DEBUG=0`) :
 - nginx sert le nouveau module (`types/`) en `application/javascript`, au contenu identique au dépôt ;
 - script de vérification sans échec (lancé 25 s après le démarrage) ; journal : 0 erreur. Projet supprimé ensuite.
+
+### 15.6 `Poller` (S2-04, #41)
+
+Prévu en S2-06 (#43), livré avec le salon, qui en a besoin le premier. S2-06 garde la route `/state` versionnée et l'écran de partie.
+
+| Conception (§ 10 et synchronisation.md § 7) | Code livré | Raison |
+|---|---|---|
+| `new Poller({ task, interval })`, `setInterval(ms)`, `now()`, pause onglet masqué, attente croissante plafonnée à 30 s, pause hors ligne | Identique. `maxBackoff` (30 000 ms par défaut), `onError`, `document`, `window` et `random` en options | Tout est injectable : les tests tournent sous Node avec une horloge factice, sans navigateur |
+| La tâche fait la requête | La tâche reçoit un `AbortSignal` ; `stop()` l'interrompt, et cette annulation n'est **pas** une erreur | Au démontage d'un écran, la réponse d'une requête abandonnée ne doit rien afficher ni déclencher d'attente |
+| `now()` : interroger tout de suite | Si une requête est en cours, l'interrogation part **juste après** elle | Jamais deux requêtes en même temps |
+| ±20 % d'aléa sur l'attente | Appliqué **après** le plafond : 24 à 36 s au plafond | Sans cela, tous les clients au plafond reviendraient ensemble toutes les 30 s |
+| Bandeau « Connexion perdue, nouvelle tentative dans 8 s » | Le `Poller` ne gère pas d'affichage : il appelle `onError`. Le salon compte les échecs (bandeau au 2ᵉ, ou sur `offline`) et n'affiche **pas** le compte à rebours | Le framework ne sait rien de l'interface ; le délai exact n'aide pas le joueur, qui n'a rien à faire (à valider) |
+
+**Contre-épreuves.** 11 défauts introduits dans le `Poller`, 11 détectés (attente sans recul, sans plafond, sans aléa, échecs jamais remis à zéro, interrogation pendant une requête, en arrière-plan ou hors ligne, annulation signalée, `now()` perdu, retour du réseau sans interrogation, option inconnue non signalée). Deux tests ont été ajoutés après une première série où deux mutants survivaient (coupure ou retour du réseau **pendant** une requête).

@@ -553,3 +553,26 @@
   - Le PATCH vide refusé avec `required` sur les deux champs, l'abandon compté comme défaite, le taux arrondi à 4 décimales, la mise en cache des avatars, l'initiale de l'animal en guise d'avatar et la limite générale de débit sont des choix de l'IA, marqués « à valider ».
   - L'écran s'écarte de la maquette : avatar dessiné par une initiale plutôt qu'une illustration, et l'historique des parties comme la page « Mes données » sont reportés à leurs tickets.
   - Un fichier `.env` temporaire a servi à la pile de développement ; il est ignoré par Git, vérifié non indexé, puis supprimé avant le dépôt de la PR.
+
+**Session 24 — Salon : parties ouvertes, création, code d'invitation (S2-04)** :
+- **Prompt** : « oui, fusionne la PR #125 et passe au ticket S2-04 ».
+- **Résultat** :
+  - API du salon : liste des parties publiques ouvertes et des joueurs en ligne (`ETag`, 304), création d'une partie publique ou privée (code de 6 caractères sans signes ambigus), rejoindre par identifiant ou par code (idempotent, limite dédiée de 10 essais par minute) ; transactions avec verrous ;
+  - `Poller` de nyx-js, avancé de S2-06 : interrogation sans chevauchement, pause, attente croissante avec aléa ;
+  - écrans `/salon` (mise à jour toutes les 3 s, filtres locaux, joueurs en ligne, bandeau de connexion perdue) et `/salle/:id` provisoire (marqueurs de siège forme + lettre, copie du code).
+- **Vérification** :
+  - 11 tests d'API (INT-ROOM-01 à 03), 13 tests JS du salon, 14 tests du `Poller` ; 147 tests PHP sur PostgreSQL, 0 ignoré ; 203 tests JS ; PHPStan niveau 9 ; contrôles statiques ; OpenAPI valide ;
+  - contre-épreuves : 54 mutants (31 PHP, 12 client, 11 `Poller`), 54 détectés ;
+  - parcours de 43 vérifications dans Chrome avec quatre comptes, relecture des captures sur ordinateur et mobile, en thèmes clair et sombre, et au clavier.
+- **Corrections** :
+  - `integer_between:1,PHP_INT_MAX` dépassait la limite de 18 chiffres du validateur (réponse 500) : borne ramenée à 2⁵³ − 1, le plus grand entier sûr en JavaScript ;
+  - le test des refus dépassait la limite de 10 essais par minute : l'horloge avance de 7 s entre deux essais ; deux codes de test contenaient la lettre O, interdite : renommés ;
+  - une constante concaténée dans une requête SQL a été remplacée par le texte littéral (aucune concaténation SQL) ;
+  - en relisant synchronisation.md, trois écarts ont été trouvés puis corrigés : pas d'aléa sur l'attente, bandeau affiché dès le premier échec, options du `Poller` non contrôlées par `checkArgs` ;
+  - la première série de mutants en laissait survivre 5 (tri des joueurs en ligne, `Cache-Control` du salon, « 60 min », coupure ou retour du réseau pendant une requête) : 4 tests complétés, puis 14 sur 14 détectés en seconde série ;
+  - corrections visuelles après les captures : bouton du code désaligné quand le libellé passe sur deux lignes, bandeau collé aux panneaux.
+- **Analyse critique** :
+  - L'avance du `Poller` sur S2-06, la limite dédiée pour rejoindre, le 404 des parties privées par identifiant, l'ordre des contrôles, la page unique de 50 parties, le bandeau sans compte à rebours et la salle d'attente provisoire sont des choix de l'IA, marqués « à valider ».
+  - L'écran s'écarte de la maquette E2 : pas de statut par joueur en ligne, pas d'invitations (S3-07).
+  - Le cas de concurrence `CONC-01` (dernière place prise à deux) n'est pas encore testé : les verrous sont en place, le test arrive avec S2-08.
+  - Un fichier `.env` temporaire a servi à la pile de développement ; il est ignoré par Git, vérifié non indexé, puis supprimé avant le dépôt de la PR.

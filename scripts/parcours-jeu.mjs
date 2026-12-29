@@ -1,0 +1,197 @@
+/**
+ * Parcours du jeu dans Chrome (REC-01 court, action C3 de la revue du Sprint 2) : trois joueurs,
+ * trois navigateurs, clavier seul, de l'inscription à la fin de partie.
+ *
+ *   node scripts/parcours-jeu.mjs [adresse]     (défaut : http://localhost:8080)
+ *
+ * À lancer depuis le dossier de la pile, sur une **base de test** : le script crée 3 comptes et
+ * une partie. Les pseudonymes ont 20 caractères larges : c'est ce qui avait caché l'anomalie #135.
+ *
+ * Une partie entière dure plusieurs minutes. Après quelques vrais tours, les personnages sont
+ * donc avancés dans la base (`docker compose exec db`), près de l'arrivée ; les derniers coups
+ * sont de nouveau joués à l'écran. Chrome : variable CHROME ; code de sortie 1 au premier écart.
+ */
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { launchChrome } from './lib/navigateur.mjs';
+
+const BASE = (process.argv[2] ?? 'http://localhost:8080').replace(/\/$/, '');
+const REAL_MOVES = 3; // coups joués avant d'avancer les personnages
+const LIMIT_MS = 120_000;
+const WAIT_MS = 15_000;
+
+const run = randomBytes(2).toString('hex');
+const password = randomBytes(16).toString('hex');
+const PLAYERS = ['W', 'M', 'Q'].map((letter, i) => ({ nickname: letter.repeat(16) + run, email: `parcours-${run}-${i}@exemple.test` }));
+const KEYS = { Tab: 9, Enter: 13, ArrowRight: 39 };
+
+let failures = 0;
+function check(condition, label, got = '') {
+  if (!condition) failures += 1;
+  console.log(condition ? `  OK    ${label}` : `  ÉCHEC ${label} ; obtenu : ${JSON.stringify(got)}`);
+}
+
+/** Requête sur la base de test, par le conteneur. */
+const sql = (query) => execFileSync('docker', ['compose', 'exec', '-T', 'db', 'sh', '-c', 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA'], { input: query, encoding: 'utf8' }).trim();
+
+/** Fenêtre d'un joueur : touches, tabulation, taille. */
+async function openWindow() {
+  const chrome = await launchChrome();
+  const { send, evaluate, waitFor } = chrome;
+  await send('Page.enable');
+  const resize = (width) => send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+  await resize(1280);
+  const key = async (name) => {
+    const event = { key: name, code: name, windowsVirtualKeyCode: KEYS[name] };
+    await send('Input.dispatchKeyEvent', { ...event, type: 'keyDown', text: name === 'Enter' ? '\r' : undefined });
+    await send('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
+  };
+  /** Tabule jusqu'à l'élément qui vérifie la condition (expression sur `a`, l'élément actif). */
+  const tabTo = async (condition, max = 80) => {
+    for (let i = 0; i < max; i += 1) {
+      await key('Tab');
+      if (await evaluate(`(() => { const a = document.activeElement; return Boolean(${condition}); })()`)) return true;
+    }
+    return false;
+  };
+  const press = async (condition) => {
+    if (!(await tabTo(condition))) throw new Error(`Élément jamais atteint au clavier : ${condition}`);
+    await key('Enter');
+  };
+  const until = async (expression, label) => {
+    if (!(await waitFor(expression, WAIT_MS))) throw new Error(`Attendu en vain : ${label}`);
+  };
+  return { ...chrome, resize, key, tabTo, press, until };
+}
+
+/** À 320 (équivalent d'un zoom de 400 %), ni défilement horizontal de la page, ni texte coupé. */
+async function fits(tab, screen) {
+  await tab.resize(320);
+  await tab.sleep(200);
+  const found = await tab.evaluate(`(() => {
+    const page = document.documentElement;
+    const cut = [...document.querySelectorAll('main *')].filter((e) => e.clientWidth > 2 && e.scrollWidth > e.clientWidth + 1
+      && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim() !== '') && !e.closest('.ludo-board-wrap, .nyx-u-visually-hidden, .ludo-skip'));
+    return { over: page.scrollWidth - page.clientWidth, cut: cut.map((e) => (e.className || e.tagName) + ' : ' + e.textContent.slice(0, 30)).slice(0, 4) };
+  })()`);
+  check(found.over <= 0 && found.cut.length === 0, `${screen} : rien ne déborde à 320`, found);
+  await tab.resize(1280);
+}
+
+const button = (text) => `a.textContent.trim() === ${JSON.stringify(text)} && a.getAttribute('aria-disabled') !== 'true'`;
+const over = 'document.querySelector("#titre-fin") !== null';
+/** Ce qui change à chaque action jouée : consigne et journal. */
+const progress = '(document.querySelector(".ludo-actions__text")?.textContent ?? "") + document.querySelectorAll(".ludo-log__item").length + (document.querySelector(".ludo-log__item:last-child")?.textContent ?? "")';
+
+async function signUp(tab, { nickname, email }) {
+  await tab.send('Page.navigate', { url: `${BASE}/inscription` });
+  await tab.until('document.querySelector("form.ludo-form") !== null', 'formulaire d\'inscription');
+  for (const [field, value] of [['email', email], ['nickname', nickname], ['password', password]]) {
+    if (!(await tab.tabTo(`a.id.endsWith('-${field}')`))) throw new Error(`Champ ${field} jamais atteint au clavier`);
+    await tab.send('Input.insertText', { text: value });
+  }
+  await tab.key('Enter');
+  await tab.until('location.pathname === "/salon"', 'salon après l\'inscription');
+}
+
+/** Joue un coup si c'est au joueur de cette fenêtre ; renvoie le type d'action, ou null. */
+async function playOnce(tab) {
+  const sentence = await tab.evaluate('document.querySelector(".ludo-actions__text")?.textContent ?? ""');
+  const moving = sentence.includes('choisissez un coup');
+  if (!moving && !/lancez le dé|relancez/.test(sentence)) return null;
+  const before = await tab.evaluate(progress);
+  if (!(await tab.tabTo(moving ? 'a.closest(".ludo-moves")' : button('Lancer le dé'), 30))) return null;
+  await tab.key('Enter');
+  await tab.until(`${over} || (document.querySelector(".ludo-actions[aria-busy]") === null && ${progress} !== ${JSON.stringify(before)})`, 'réponse du serveur');
+  return moving ? 'move' : 'roll';
+}
+
+/** Chaque joueur a un personnage arrivé et les autres à 1, 2 et 3 cases de l'arrivée. */
+function moveNearFinish(gameId) {
+  const state = JSON.parse(sql(`SELECT state FROM game_states WHERE game_id = ${gameId}`));
+  const places = { horse: 56, knight: 55, mage: 54, thief: 53 };
+  for (const piece of state.pieces) piece.progress = places[piece.character];
+  Object.assign(state.turn, { state: 'action', dice: null, consecutiveSixes: 0 });
+  sql(`BEGIN; UPDATE game_states SET state = $j$${JSON.stringify(state)}$j$::jsonb WHERE game_id = ${gameId}; UPDATE games SET version = version + 1 WHERE id = ${gameId}; COMMIT;`);
+}
+
+const started = Date.now();
+const tabs = await Promise.all(PLAYERS.map(openWindow));
+try {
+  console.log('Inscription et salon');
+  await Promise.all(tabs.map((tab, i) => signUp(tab, PLAYERS[i])));
+  check(true, '3 inscriptions au clavier');
+  const [host, ...guests] = tabs;
+  await host.press(button('Créer la partie'));
+  await host.until('location.pathname.startsWith("/salle/")', 'salle d\'attente');
+  const path = await host.evaluate('location.pathname');
+  const gameId = Number(path.split('/').pop());
+  if (!Number.isInteger(gameId)) throw new Error(`Adresse de salle inattendue : ${path}`);
+
+  const join = `a.getAttribute('aria-label') === 'Rejoindre la partie de ${PLAYERS[0].nickname}'`;
+  await guests[0].until(`[...document.querySelectorAll('button')].some((a) => ${join})`, 'partie listée dans le salon');
+  await fits(guests[0], 'Salon');
+  await Promise.all(guests.map(async (tab) => {
+    await tab.until(`[...document.querySelectorAll('button')].some((a) => ${join})`, 'partie listée dans le salon');
+    await tab.press(join);
+    await tab.until(`location.pathname === "${path}"`, 'salle rejointe');
+  }));
+
+  console.log('Salle d\'attente');
+  await Promise.all(tabs.map(async (tab) => {
+    await tab.until('document.querySelectorAll(".ludo-roster__item:not(.ludo-roster__item--free)").length === 3', '3 joueurs dans la salle');
+    await tab.press(button('Je suis prêt'));
+  }));
+  await host.until(`[...document.querySelectorAll('button')].some((a) => ${button('Lancer la partie')})`, 'bouton « Lancer la partie »');
+  await fits(host, 'Salle d\'attente');
+  await host.press(button('Lancer la partie'));
+  await Promise.all(tabs.map((tab) => tab.until('document.querySelector(".ludo-board") !== null', 'plateau')));
+  check(true, 'plateau affiché chez les 3 joueurs');
+
+  console.log('Passifs (US-24)');
+  const shown = 'document.querySelector(".ludo-passives").textContent';
+  if (!(await host.tabTo('a.dataset.cell'))) throw new Error('Plateau jamais atteint au clavier');
+  await host.evaluate('document.querySelector("[data-cell=base-1-horse]").focus()');
+  await host.key('ArrowRight');
+  await host.sleep(100);
+  const focused = await host.evaluate(`({ text: ${shown}, cell: document.activeElement.dataset.cell, described: document.getElementById(document.activeElement.getAttribute('aria-describedby'))?.textContent })`);
+  check(focused.cell === 'base-1-knight' && focused.text.includes('Chevalier rouge (R). Armure Lourde') && focused.described?.startsWith('Armure Lourde'), 'focus : nom et passif du Chevalier', focused);
+  await host.evaluate('document.querySelector("[data-cell=base-2-mage]").scrollIntoView({ block: "center" })');
+  const point = await host.evaluate('(() => { const r = document.querySelector("[data-cell=base-2-mage]").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()');
+  await host.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
+  await host.sleep(100);
+  const hovered = await host.evaluate(shown);
+  check(hovered.includes('Mage vert (V). Protection Arcanique'), 'survol : nom et passif du Mage', hovered);
+  await host.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+
+  console.log('Partie');
+  const deadline = Date.now() + LIMIT_MS;
+  const isOver = async () => (await Promise.all(tabs.map((tab) => tab.evaluate(over)))).some(Boolean);
+  let moves = 0;
+  let near = false;
+  while (!(await isOver())) {
+    if (Date.now() > deadline) throw new Error('Partie non terminée dans le temps prévu');
+    const played = [];
+    for (const tab of tabs) played.push(await playOnce(tab));
+    moves += played.filter((type) => type === 'move').length;
+    // Au départ, seul un 6 permet un coup : au bout de 20 s, on n'attend plus.
+    if (!near && (moves >= REAL_MOVES || Date.now() > deadline - LIMIT_MS + 20_000)) {
+      await fits(host, 'Partie');
+      moveNearFinish(gameId);
+      near = true;
+    }
+    if (played.every((type) => type === null)) await host.sleep(200);
+  }
+  await Promise.all(tabs.map((tab) => tab.until(over, 'fin de partie')));
+  const ends = await Promise.all(tabs.map((tab) => tab.evaluate('document.querySelector("#titre-fin").textContent')));
+  check(ends.filter((title) => title === 'Vous avez gagné !').length === 1, 'fin chez les 3 joueurs, un seul gagnant', ends);
+  await fits(host, 'Fin de partie');
+  const errors = tabs.flatMap((tab) => tab.errors);
+  check(errors.length === 0, 'aucune erreur dans les consoles', errors.slice(0, 4));
+  console.log(`${moves} coup(s) joué(s) à l'écran, ${Math.round((Date.now() - started) / 1000)} s.`);
+} catch (error) {
+  check(false, error.message, await Promise.all(tabs.map((tab) => tab.evaluate('location.pathname + " | " + (document.querySelector(".nyx-banner")?.textContent ?? "")'))));
+} finally {
+  tabs.forEach((tab) => tab.close());
+}
+process.exit(failures === 0 ? 0 : 1);

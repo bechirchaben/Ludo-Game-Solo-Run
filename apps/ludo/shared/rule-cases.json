@@ -71,6 +71,7 @@
     {"id":"RULE-PASSIVE-26","title":"Marche Ombragée : le Voleur ne déclenche aucun piège","kind":"trap","given":{"character":"thief"},"expected":{"springs":false}},
     {"id":"RULE-PASSIVE-27","title":"Le Cheval déclenche les pièges","kind":"trap","given":{"character":"horse"},"expected":{"springs":true}},
     {"id":"RULE-PASSIVE-28","title":"Le Chevalier déclenche les pièges : l'Armure n'y fait rien","kind":"trap","given":{"character":"knight"},"expected":{"springs":true}},
-    {"id":"RULE-PASSIVE-29","title":"Le Mage déclenche les pièges","kind":"trap","given":{"character":"mage"},"expected":{"springs":true}}
+    {"id":"RULE-PASSIVE-29","title":"Le Mage déclenche les pièges","kind":"trap","given":{"character":"mage"},"expected":{"springs":true}},
+    {"id":"RULE-PASSIVE-30","title":"Mage sur la case 00 : un allié en base n'est pas protégé","kind":"target","given":{"pieces":[{"seat":1,"character":"horse","progress":-1},{"seat":1,"character":"mage","progress":0}],"target":{"seat":1,"character":"horse","progress":-1},"night":false},"expected":{"protected":false,"targetable":false}}
   ]
 }

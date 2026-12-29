@@ -30,7 +30,7 @@ final class SharedRuleCasesTest extends TestCase
     /** Les 4 passifs, US-24 (S3-01). @case RULE-PASSIVE-01 RULE-PASSIVE-02 RULE-PASSIVE-03 RULE-PASSIVE-04 */
     public function testPassives(): void
     {
-        $this->assertSame(29, $this->check('RULE-PASSIVE'), 'Nombre de cas des passifs.');
+        $this->assertSame(30, $this->check('RULE-PASSIVE'), 'Nombre de cas des passifs.');
     }
 
     /** RULE-MOVE-21 : départs, boucle du circuit et hors circuit (règles § 2.3). @case RULE-MOVE-21 */

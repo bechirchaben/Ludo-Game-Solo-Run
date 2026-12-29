@@ -28,7 +28,8 @@ h1 { font-size: nyx.font-size(xl); @include nyx.breakpoint(lg) { font-size: nyx.
 }
 .ludo-brand__mark { inline-size: 1.75rem; block-size: 1.75rem; }
 .ludo-user { display: flex; align-items: center; gap: nyx.space(2); }
-.ludo-user__name { font-weight: var(--nyx-font-weight-medium); }
+// Un pseudonyme long passe à la ligne au lieu de faire défiler la page à 320 px (RGAA 10.11).
+.ludo-user__name { min-inline-size: 0; overflow-wrap: anywhere; font-weight: var(--nyx-font-weight-medium); }
 
 .ludo-main {
   max-inline-size: var(--nyx-container-max); margin-inline: auto;

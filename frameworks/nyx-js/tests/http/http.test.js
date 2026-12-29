@@ -331,6 +331,17 @@ describe('JS-HTTP-03 : nouveaux essais, seulement pour les requêtes idempotente
     assert.equal(calls.length, 1);
   });
 
+  test('maxAttempts se règle aussi par requête, sans changer les suivantes', async () => {
+    const http = client([reply(503), reply(503), reply(200, {})]);
+    const { error } = await finish(http.get('/items', { maxAttempts: 1 }));
+    assert.equal(error.status, 503);
+    assert.equal(calls.length, 1, 'un seul essai');
+
+    await finish(http.get('/items'));
+    assert.equal(calls.length, 3, 'la requête suivante est de nouveau réessayée');
+    await assert.rejects(http.get('/items', { maxAttempts: 0 }), /maxAttempts/);
+  });
+
   test('clé d\'idempotence invalide : refusée', async () => {
     const http = client([]);
     await assert.rejects(http.post('/actions', {}, { idempotencyKey: '' }), TypeError);

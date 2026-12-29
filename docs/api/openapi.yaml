@@ -509,8 +509,9 @@ paths:
         - Version inchangée → **304** sans corps (lecture d'un entier, sans verrou).
         - Sinon → **200** avec la **projection** de l'état **pour le joueur qui demande** : sa main seulement,
           le nombre de cartes des autres, jamais l'ordre des paquets (règles § 10, risque R08).
-        Avant de répondre, le serveur vérifie l'échéance du minuteur (« vérifiée deux fois », concurrence.md § 2.4) :
-        si elle est dépassée, il joue l'action automatique, ce qui crée une nouvelle version.
+        Avec le minuteur (S3-04, pas encore livré), le serveur vérifiera l'échéance avant de répondre
+        (« vérifiée deux fois », concurrence.md § 2.4) : si elle est dépassée, il jouera l'action automatique,
+        ce qui créera une nouvelle version.
         Réservée aux membres de la partie (`NOT_A_MEMBER`) ; une partie terminée reste lisible par ses membres.
       parameters:
         - $ref: '#/components/parameters/GameId'
@@ -1545,7 +1546,7 @@ components:
         serverTime:
           type: string
           format: date-time
-          description: Heure du serveur, pour afficher le minuteur sans dépendre de l'horloge du client.
+          description: Heure du serveur à la milliseconde, pour afficher le minuteur sans dépendre de l'horloge du client.
         turnDeadline: { type: [string, 'null'], format: date-time }
         players:
           type: array

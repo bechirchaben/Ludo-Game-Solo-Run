@@ -397,7 +397,7 @@ const router = new Router({
 | `HttpClient` | Comportement |
 |---|---|
 | Délai maximal | 8 s par défaut (`AbortController`) |
-| Nouveaux essais | Sur coupure réseau, 5xx, 429 et 503 seulement, **jamais** sur les autres 4xx. Attente croissante (0,5 s, 1 s, 2 s, avec une part aléatoire) ou `Retry-After` s'il est fourni ; 3 essais au plus |
+| Nouveaux essais | Sur coupure réseau, 5xx, 429 et 503 seulement, **jamais** sur les autres 4xx. Attente croissante (0,5 s, 1 s, 2 s, avec une part aléatoire) ou `Retry-After` s'il est fourni ; 3 essais au plus, réglables par client ou par requête (`maxAttempts`, S2-06) |
 | Idempotence | Un `POST` n'est réessayé **que** s'il porte une `Idempotency-Key`. La clé (`crypto.randomUUID()`) est créée **une fois par intention** par l'appelant, puis réutilisée telle quelle à chaque essai |
 | ETag | Avec `{ cache: 'etag' }`, le client mémorise l'`ETag` d'une adresse, envoie `If-None-Match`, et sur **304** renvoie la donnée déjà connue |
 | Jeton | Ajouté par une fonction `getToken()` fournie par l'application (le framework ne sait pas où il est rangé) |
@@ -823,7 +823,11 @@ Le défaut `==` n'était pas détecté : aucun test ne comparait `'1'` à `1`. C
 
 ### 15.6 `Poller` (S2-04, #41)
 
-Prévu en S2-06 (#43), livré avec le salon, qui en a besoin le premier. S2-06 garde la route `/state` versionnée et l'écran de partie.
+Prévu en S2-06 (#43), livré avec le salon, qui en a besoin le premier.
+
+**Complété en S2-06** (le rythme propre au jeu est dans l'application, pas ici) :
+- une erreur qui porte `retryAfter` (en secondes, comme `HttpError`) allonge l'attente suivante, sans dépasser `maxBackoff` ; elle ne vaut que pour cet échec ;
+- `HttpClient` accepte `maxAttempts` **par requête**. Avec un `Poller`, passer `maxAttempts: 1` : sinon deux mécanismes d'essais se superposent.
 
 | Conception (§ 10 et synchronisation.md § 7) | Code livré | Raison |
 |---|---|---|

@@ -91,7 +91,7 @@ Ce qui s'est passé entre deux états est fourni à part, dans `recentEvents` (l
 
 **Ce que coûte un 304.** Deux requêtes SQL indexées (le jeton, puis la ligne ci-dessus) et une réponse d'environ 200 octets d'en-têtes. Aucun verrou, aucune lecture de l'instantané, aucun JSON produit.
 
-**État de la livraison.** S2-05 a livré les étapes 1, 2, 4 et 5 pour la salle d'attente, à 2 s : la vue est construite depuis les tables `games`, `game_players` et `moves`, car l'instantané `game_states` n'existe pas encore. L'étape 3 (échéance) et le rythme adaptatif arrivent avec S2-06 et le minuteur (S3-04).
+**État de la livraison.** S2-05 a livré les étapes 1, 2, 4 et 5 pour la salle d'attente, à 2 s : la vue est construite depuis les tables `games`, `game_players` et `moves`, car l'instantané `game_states` n'existe pas encore. S2-06 a livré le rythme adaptatif, le réveil à l'échéance et la reprise côté client (`GameSync`, au-dessus du `Poller`). **L'étape 3 (échéance) n'est pas livrée** : elle joue l'action automatique, qui demande le moteur (S2-07) et le minuteur (S3-04).
 
 **La vérification d'appartenance vient avant le 304.** Sinon, n'importe quel joueur connecté pourrait sonder les parties des autres et savoir quand elles bougent.
 
@@ -105,8 +105,9 @@ Ce qui s'est passé entre deux états est fourni à part, dans `recentEvents` (l
 |---|---|---|
 | Partie en cours, **tour d'un autre joueur** | **1 s** | C'est là que l'état change : on veut voir le coup adverse au plus vite |
 | Partie en cours, **mon tour** | **3 s** + réveil à l'échéance (§ 5.2) | Mes propres actions me renvoient déjà le nouvel état ; seuls un abandon adverse ou l'expiration de mon minuteur peuvent changer l'état sans moi |
-| Salle d'attente | 2 s | Arrivées et « prêt » : peu fréquents, mais attendus |
-| Fin de partie | 3 s pendant 5 min, puis arrêt | Seule une proposition de revanche peut encore arriver |
+| Salle d'attente | 2 s, puis **5 s après 30 réponses inchangées** (environ 1 min) ; 2 s dès le premier changement | Arrivées et « prêt » : peu fréquents, mais attendus ; une salle où rien ne bouge n'a pas besoin de 30 requêtes par minute |
+| Fin de partie | 3 s pendant 100 réponses inchangées (environ 5 min), puis arrêt | Seule une proposition de revanche peut encore arriver |
+| Salle annulée, ou partie lancée sans tour en cours (avant S2-07) | arrêt | Rien ne peut plus changer |
 | Salon | 3 s (`ETag`) | Liste des parties ouvertes |
 | Invitations (salon) | 10 s (`ETag`) | Rare ; une revanche arrive surtout par l'écran de fin |
 | Chat (salle d'attente et partie) | 3 s (`ETag`) | Conversation, pas d'enjeu de jeu |
@@ -114,6 +115,8 @@ Ce qui s'est passé entre deux états est fourni à part, dans `recentEvents` (l
 | **Hors ligne** | **pause**, puis attente croissante (§ 7) | Inutile d'insister sur un réseau coupé |
 
 **Écart avec la description du ticket.** Le ticket proposait « 1 s pendant son tour, 2 s sinon ». En détaillant le protocole, on constate l'inverse : pendant **mon** tour, presque rien ne peut changer sans moi, et la réponse à chacune de mes actions contient déjà le nouvel état. C'est pendant le tour **des autres** qu'il faut interroger vite. Le contrat d'API (§ 6) et nyx-js.md sont mis à jour dans la même PR.
+
+**Des réponses, pas du temps** (S2-06). Les seuils de 30 et 100 comptent des réponses inchangées : un onglet masqué n'interroge pas, donc il ne ralentit pas et n'épuise pas le délai d'après-partie. Le salon reste à 3 s, car une partie créée doit y apparaître en moins de 3 s (US-04), et une partie en cours ne ralentit jamais.
 
 **Pas de chevauchement.** Le `Poller` (nyx-js § 10) attend la fin d'une requête avant de programmer la suivante (`setTimeout`, jamais `setInterval`). En 3G lente, l'intervalle réel devient donc « 1 s + temps de réponse », et les requêtes ne s'empilent jamais.
 
@@ -124,6 +127,8 @@ Ce qui s'est passé entre deux états est fourni à part, dans `recentEvents` (l
 Le client connaît l'échéance de la décision en cours (`turnDeadline`). Il programme une interrogation **0,5 s après** cette échéance (`poller.now()`), quel que soit le rythme courant. Deux effets :
 - l'action automatique est déclenchée par le serveur dès l'expiration (§ 6) ;
 - chaque joueur la voit tout de suite, au lieu d'attendre jusqu'à 3 s.
+
+**Livré en S2-06** côté client (`wakeDelay` et `GameSync`), corrigé de l'écart d'horloge et annulé à l'arrêt. Sans effet visible tant qu'aucune partie n'a d'échéance (S3-04).
 
 ### 5.3 Charge estimée
 
@@ -155,7 +160,7 @@ PHP ne tourne pas en continu : rien ne « se réveille » à la 30e seconde. L'�
 
 **La nouvelle échéance part de l'action automatique** (`now() + 30 s`), pas de l'ancienne échéance. Si personne n'a interrogé pendant 10 minutes, le retour d'un joueur ne déclenche donc pas 20 actions automatiques d'un coup : une seule, puis les suivantes à 30 s d'intervalle. *Règle déduite, cohérente avec « le minuteur repart à zéro à chaque nouvelle décision » (règles § 4.3).*
 
-**Affichage du compte à rebours.** Le client calcule le temps restant à partir de `turnDeadline`, **corrigé de l'écart d'horloge** : à chaque 200, il mesure `serverTime − heure locale de réception` et l'applique à l'échéance. Une horloge locale fausse de 2 minutes n'affecte donc pas le compte à rebours. Le compte à rebours est indicatif : c'est le serveur qui décide.
+**Affichage du compte à rebours.** Le client calcule le temps restant à partir de `turnDeadline`, **corrigé de l'écart d'horloge** : à chaque 200, il mesure `serverTime − heure locale de réception` et l'applique à l'échéance. `serverTime` est donné à la milliseconde : arrondi à la seconde, il pouvait fausser le réveil de plus que sa marge de 0,5 s. Une horloge locale fausse de 2 minutes n'affecte donc pas le compte à rebours. Le compte à rebours est indicatif : c'est le serveur qui décide.
 
 ## 7. Hors ligne et reconnexion
 
@@ -184,6 +189,10 @@ stateDiagram-v2
 | `horsLigne` | Le navigateur signale l'absence de réseau (`offline`) : aucune requête. Au retour du réseau (`online`), interrogation **immédiate** |
 
 `navigator.onLine` peut dire « en ligne » alors que le réseau ne passe pas (Wi-Fi sans Internet). L'état `enEchec` couvre ce cas : c'est l'échec réel des requêtes qui compte, l'événement `offline` n'est qu'un raccourci.
+
+**Un seul essai HTTP par interrogation** (S2-06). Le client HTTP n'ajoute pas ses propres essais (`maxAttempts: 1`) : le `Poller` est seul à décider quand réessayer. Sinon les essais se multiplient pendant une panne, peuvent partir d'un onglet qui vient d'être masqué, et retardent le bandeau.
+
+**429.** Le `Poller` attend au moins le délai de `Retry-After`, plafonné à 30 s. Le serveur a répondu : ce n'est pas une connexion perdue, donc pas de bandeau.
 
 ### 7.2 Ce que voit le joueur
 
@@ -323,6 +332,8 @@ sequenceDiagram
 | SYNC-10 | Coupure juste après l'envoi d'un coup, puis retour | Un seul coup en base ; l'intention en attente est abandonnée |
 | SYNC-11 | Profil « 3G lente » des outils du navigateur | Jouable ; aucune requête en parallèle sur `/state` |
 | SYNC-12 | Horloge du poste décalée de 2 minutes | Compte à rebours juste |
+
+**Automatisés en S2-06** : SYNC-01 à 03 dans [RoomTest.php](../../apps/ludo/api/tests/Lobby/RoomTest.php) ; SYNC-05, 06, 07 et 12 dans [game-sync.test.js](../../apps/ludo/web/tests/game-sync.test.js) (JS-SYNC-01 à 04, horloge factice). SYNC-06, 07 et 11 ont aussi été vérifiés dans Chrome (session 26, hors CI), **sur la salle d'attente** : l'écran de partie n'existe pas encore. Restent SYNC-04 (chat), 08 et 09 (minuteur), 10 (actions).
 
 ## 12. Vérification
 

@@ -1,22 +1,18 @@
-import { Component, Poller, h } from '../nyx.js';
-import { firstPlayerSentence, isNewer, roomChanges, roomError, startState } from '../lobby/room.js';
+import { Component, h } from '../nyx.js';
+import { firstPlayerSentence, roomChanges, roomError, startState } from '../lobby/room.js';
+import { GameSync } from '../sync/game-sync.js';
 import { avatarBadge } from '../ui/avatar.js';
 import { icon } from '../ui/icon.js';
 import { SEATS, seatMarker } from '../ui/seat-marker.js';
 
 const MAX_PLAYERS = 4;
 
-/** Rythme d'interrogation de la salle d'attente (synchronisation.md § 5.1). */
-const POLL_INTERVAL = 2000;
-
-/** Échecs consécutifs avant « Connexion perdue » (synchronisation.md § 7.2), comme au salon. */
-const FAILURES_BEFORE_BANNER = 2;
-
 /**
  * Page /salle/:id : salle d'attente en direct (S2-05, US-07 et US-08, maquette E3).
  *
- * - **État versionné** interrogé toutes les 2 s (`GET …/state?since=V`, 304 si rien n'a
- *   changé). Une vue n'est acceptée que si elle est plus récente que celle affichée.
+ * - **État versionné** tenu à jour par `GameSync` (`GET …/state?since=V`, 304 si rien n'a
+ *   changé) : toutes les 2 s, puis 5 s quand rien ne bouge. Une vue n'est acceptée que si
+ *   elle est plus récente que celle affichée.
  * - **Annonces** : les arrivées, départs, « prêt », le nouvel hôte et le lancement sont lus
  *   par une région polie toujours présente ; tout ce qui change dans une réponse forme une
  *   seule annonce (pas de rafale). L'`Announcer` de nyx-js la remplacera (S3-09).
@@ -46,7 +42,6 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
         pending: null,
         leaving: false,
       };
-      this.failures = 0;
       this.dialog = null;
       this.startedTitle = null;
       this.focusStarted = false;
@@ -59,17 +54,22 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
     }
 
     onMount() {
-      this.poller = new Poller({
-        task: (signal) => room.state(this.state.gameId, this.state.view?.version ?? null, signal).then((view) => this.polled(view)),
-        interval: POLL_INTERVAL,
+      this.sync = new GameSync({
+        load: (since, signal) => room.state(this.state.gameId, since, signal),
+        view: this.state.view,
+        onView: (view, known) => this.show(view, known),
         onError: (error) => this.pollFailed(error),
+        onLost: () => this.setState({ lost: true }),
+        onRestored: () => {
+          notices.push('Connexion rétablie.');
+          this.setState({ lost: false });
+        },
       });
-      this.poller.start();
-      this.listen(globalThis, 'offline', () => this.setState({ lost: true }));
+      this.sync.start();
     }
 
     onUnmount() {
-      this.poller?.stop();
+      this.sync?.stop();
     }
 
     /** Lancement : les boutons disparaissent, le focus va au titre qui les remplace. */
@@ -80,45 +80,33 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
       if (active === null || active === globalThis.document.body) this.startedTitle.focus();
     }
 
-    /** Réponse de l'interrogation ; null : rien n'a changé (304). */
-    polled(view) {
-      this.failures = 0;
-      if (this.state.lost) notices.push('Connexion rétablie.');
-      if (this.state.lost || this.state.failed) this.setState({ lost: false, failed: false });
-      if (view !== null) this.apply(view);
-    }
-
-    /** Affiche une vue plus récente et annonce ce qui a changé. */
-    apply(view) {
-      const known = this.state.view;
-      if (!isNewer(known, view)) return;
+    /** Affiche une vue plus récente (interrogation ou réponse à une action) et annonce ce qui a changé. */
+    show(view, known) {
       if (view.status === 'cancelled') {
         this.exit('Cette salle a été fermée : 30 minutes sans activité.');
         return;
       }
       const text = roomChanges(known, view).join(' ');
       if (view.status === 'in_progress' && known?.status !== 'in_progress') {
-        // Rien ne change plus tant que l'écran de partie (S2-09) n'existe pas.
-        this.poller?.stop();
         this.focusStarted = true;
         this.dialog?.close();
       }
       this.setState({
         view,
+        failed: false,
         announcement: text === '' ? this.state.announcement : { id: this.state.announcement.id + 1, text },
       });
     }
 
     pollFailed(error) {
       if (this.redirected(error)) return;
-      this.failures += 1;
-      this.setState({ lost: this.state.lost || this.failures >= FAILURES_BEFORE_BANNER, failed: this.state.view === null });
+      this.setState({ failed: this.state.view === null });
     }
 
     /** Session expirée, ou joueur qui n'est pas (ou plus) dans la partie : on ne reste pas ici. */
     redirected(error) {
       if (error?.status === 401) {
-        this.poller?.stop();
+        this.sync?.stop();
         session.close();
         notices.push('Votre session a expiré. Reconnectez-vous.');
         this.props.router.navigate(`/connexion?retour=${encodeURIComponent(`/salle/${this.state.gameId}`)}`, { replace: true });
@@ -136,7 +124,7 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
     }
 
     exit(message) {
-      this.poller?.stop();
+      this.sync?.stop();
       notices.push(message);
       this.props.router.navigate('/salon', { replace: true });
     }
@@ -148,11 +136,11 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
       try {
         const view = await this.request(call);
         this.setState({ pending: null });
-        this.apply(view);
+        this.sync.accept(view);
       } catch (error) {
         if (error?.code === 'ABORTED' || this.redirected(error)) return;
         this.setState({ pending: null, banner: roomError(error), attempt: this.state.attempt + 1 });
-        this.poller?.now();
+        this.sync?.now();
       }
     }
 
@@ -169,7 +157,7 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
       this.dialog?.close();
       if (this.state.pending !== null) return;
       // L'interrogation s'arrête d'abord : elle recevrait sinon un 403 juste après le départ.
-      this.poller?.stop();
+      this.sync?.stop();
       this.setState({ pending: 'leave', banner: null });
       try {
         await this.request((signal) => room.leave(this.state.gameId, signal));
@@ -177,7 +165,7 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
       } catch (error) {
         if (error?.code === 'ABORTED' || this.redirected(error)) return;
         this.setState({ pending: null, banner: roomError(error), attempt: this.state.attempt + 1 });
-        this.poller?.start();
+        this.sync?.start();
       }
     }
 

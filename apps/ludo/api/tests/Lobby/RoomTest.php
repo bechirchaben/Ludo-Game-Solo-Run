@@ -238,28 +238,55 @@ final class RoomTest extends ApiTestCase
     }
 
     /**
-     * INT-ROOM-04 : état versionné. 304 seulement si `since` est exactement la version
-     * courante, et seulement pour un membre (synchronisation.md § 4).
+     * SYNC-01 : `since` égal à la version courante → 304 sans corps, en salle comme en partie.
      *
-     * @case INT-ROOM-04
+     * @case SYNC-01
      */
-    public function testStateAnswers304OnlyForTheCurrentVersion(): void
+    public function testStateAnswers304ForTheCurrentVersion(): void
+    {
+        $game = $this->readyRoom('lina_3', 'sami_7', 'noe_4');
+        $this->assertNotModified($this->state('sami_7', $game, (string) $this->version($game)));
+
+        $this->start('lina_3', $game);
+        $this->assertNotModified($this->state('sami_7', $game, (string) $this->version($game)));
+    }
+
+    /**
+     * SYNC-02 : `since` plus petit, plus grand ou absent → état complet, avec l'heure du
+     * serveur à la milliseconde (le client en déduit l'écart d'horloge, SYNC-12).
+     *
+     * @case SYNC-02
+     */
+    public function testStateIsCompleteForAnyOtherVersion(): void
+    {
+        $game = $this->room('lina_3', 'sami_7');
+        $this->clock->advance('+250 milliseconds');
+
+        foreach ([null, '0', '2'] as $since) {
+            $full = $this->state('sami_7', $game, $since);
+            $label = 'since=' . ($since ?? 'absent');
+            $this->assertSame([200, 1, 2], [$full['status'], $this->path($full['json'], 'version'), $this->path($full['json'], 'me.seat')], $label);
+            $this->assertSame('2027-01-15T18:00:00.250+00:00', $this->path($full['json'], 'serverTime'), $label);
+            $this->assertSame('no-store', $full['headers']['cache-control'] ?? null, $label);
+        }
+        foreach (['-1', 'abc'] as $since) {
+            $this->assertSame(422, $this->state('sami_7', $game, $since)['status'], "since=$since");
+        }
+    }
+
+    /**
+     * SYNC-03 : un joueur qui n'est pas membre est refusé **avant** le 304, même avec la bonne
+     * version : il ne peut pas savoir quand la partie bouge.
+     *
+     * @case SYNC-03
+     */
+    public function testStateIsRefusedToStrangersEvenWithTheRightVersion(): void
     {
         $game = $this->room('lina_3', 'sami_7');
         $this->signUp('zoe_5');
 
-        $full = $this->state('sami_7', $game);
-        $this->assertSame([200, 1, 2], [$full['status'], $this->path($full['json'], 'version'), $this->path($full['json'], 'me.seat')]);
-        $this->assertSame('no-store', $full['headers']['cache-control'] ?? null);
-
-        $same = $this->state('sami_7', $game, '1');
-        $this->assertSame([304, ''], [$same['status'], $same['raw']]);
-        foreach (['0', '2'] as $since) {
-            $this->assertSame(200, $this->state('sami_7', $game, $since)['status'], "since=$since");
-        }
-        $this->assertSame(422, $this->state('sami_7', $game, '-1')['status']);
-
         $foreign = $this->state('zoe_5', $game, '1');
+
         $this->assertSame([403, 'NOT_A_MEMBER'], [$foreign['status'], $this->path($foreign['json'], 'error.code')]);
         $this->assertSame(404, $this->state('sami_7', $game + 1000)['status']);
         $this->assertSame(401, $this->call('GET', "/api/games/$game/state")['status']);
@@ -452,6 +479,12 @@ final class RoomTest extends ApiTestCase
         }
 
         return array_filter($count);
+    }
+
+    /** @param array{status: int, json: array<string, mixed>, headers: array<string, string>, raw: string} $response */
+    private function assertNotModified(array $response): void
+    {
+        $this->assertSame([304, '', 'no-store'], [$response['status'], $response['raw'], $response['headers']['cache-control'] ?? null]);
     }
 
     /** @param array{status: int, json: array<string, mixed>, headers: array<string, string>, raw: string} $response */

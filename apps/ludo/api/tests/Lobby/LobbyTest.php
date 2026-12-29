@@ -58,7 +58,7 @@ final class LobbyTest extends ApiTestCase
             'visibility' => 'public',
             'code' => null,
             'hostUserId' => $lina,
-            'serverTime' => '2027-01-15T18:00:00+00:00',
+            'serverTime' => '2027-01-15T18:00:00.000+00:00',
             'turnDeadline' => null,
             'players' => [$this->seat(1, 'red', $lina, 'lina_3', true)],
             'me' => ['seat' => 1, 'hand' => [], 'lastStolenCard' => null],

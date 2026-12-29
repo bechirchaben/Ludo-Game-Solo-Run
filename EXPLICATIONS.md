@@ -49,6 +49,7 @@
 | 28/12/2026 | 23 — Profil : pseudonyme, avatar, statistiques (S2-03) | Choix des comptes validés ; ajout de §4.26 « Le profil : pseudonyme, avatar, statistiques » ; §9 : questions 83 à 85 |
 | 29/12/2026 | 24 — Salon : parties ouvertes, création, code d'invitation (S2-04) | Choix du profil validés ; ajout de §4.27 « Le salon : parties ouvertes, création, code d'invitation » ; §5.16 complété (`Poller` livré) ; §9 : questions 86 à 88 |
 | 29/12/2026 | 25 — Salle d'attente : prêt, lancement, départ, hôte (S2-05) | Choix du salon validés ; ajout de §4.28 « La salle d'attente : prêt, lancement, départ, hôte » ; §5.16 complété (salle d'attente versionnée) ; 10 règles de validation ; §9 : questions 89 à 92 |
+| 29/12/2026 | 26 — Synchronisation : état versionné, interrogation adaptative (S2-06) | Choix de la salle d'attente validés ; ajout de §4.29 « La synchronisation : état versionné et interrogation adaptative » ; §5.16 complété (ralenti, un seul essai, 429) ; §9 : questions 93 à 95 |
 
 ## Sommaire
 
@@ -1959,6 +1960,53 @@ Le résultat complet est écrit dans l'événement `game_started` (table `moves`
 
 ---
 
+### 4.29 La synchronisation : état versionné et interrogation adaptative (S2-06)
+
+> Fichiers : [game-sync.js](apps/ludo/web/src/sync/game-sync.js) (jeu), [poller.js](frameworks/nyx-js/src/sync/poller.js) et [http-client.js](frameworks/nyx-js/src/http/http-client.js) (framework), [GameViewBuilder.php](apps/ludo/api/src/Game/GameViewBuilder.php). Tests : [game-sync.test.js](apps/ludo/web/tests/game-sync.test.js), [poller.test.js](frameworks/nyx-js/tests/sync/poller.test.js), [RoomTest.php](apps/ludo/api/tests/Lobby/RoomTest.php).
+
+**Le problème.** Chaque joueur doit voir ce que font les autres sans recharger la page, et sans WebSocket (interdit par le sujet, sauf en bonus). Le client redemande donc régulièrement l'état. Le ticket fixe trois critères : **aucune requête quand l'onglet est masqué**, **fréquence réduite quand rien ne change**, **reprise après une coupure du réseau**.
+
+**Qui fait quoi.** Trois couches, chacune avec un seul rôle :
+
+| Couche | Rôle | Connaît le jeu ? |
+|---|---|---|
+| `Poller` (nyx-js, livré en S2-04) | La boucle : une requête à la fois, pause, attente croissante | Non (règle d'or) |
+| `GameSync` (jeu, **nouveau**) | Le rythme selon la situation, les versions, le réveil à l'échéance, « connexion perdue » | Oui |
+| La page (`room-page.js`) | Affiche ce que `GameSync` lui donne (`onView`, `onLost`, `onRestored`) | Oui |
+
+L'écran de partie (S2-09) réutilisera `GameSync` tel quel. Avant, cette logique était écrite dans la page : il aurait fallu la recopier.
+
+**Le rythme.** Une fonction pure, `pollInterval(vue, inchangées)`, donne l'attente avant la prochaine requête :
+
+| Situation | Attente |
+|---|---|
+| Salle d'attente | 2 s, puis **5 s après 30 réponses inchangées** (environ 1 minute) |
+| Tour d'un autre joueur | 1 s |
+| Mon tour | 3 s, plus le réveil à l'échéance |
+| Partie terminée | 3 s, puis **arrêt après 100 réponses inchangées** (environ 5 minutes) |
+| Salle annulée, ou partie lancée sans tour en cours (avant le moteur, S2-07) | Arrêt : rien ne peut changer |
+
+Au moindre changement, la salle repasse à 2 s. On compte des **réponses** et non du temps : un onglet masqué n'interroge pas, donc il ne ralentit pas et n'épuise pas les 5 minutes d'après-partie. Pendant une partie, on ne ralentit jamais : un joueur peut réfléchir 25 s, et on veut voir son coup tout de suite.
+
+**Le réveil à l'échéance.** La vue contient `turnDeadline`. `GameSync` programme une interrogation 0,5 s après, sans attendre le rythme normal. L'horloge du joueur peut être fausse : à chaque vue reçue, on mesure `serverTime − heure locale` et on corrige. Pour que cette mesure soit précise, `serverTime` est désormais donné **à la milliseconde** ; à la seconde près, l'erreur pouvait dépasser la marge de 0,5 s. Ce réveil est testé, mais il ne servira qu'avec le minuteur : aucune partie n'a encore d'échéance.
+
+**Un seul essai HTTP par interrogation.** `HttpClient` réessaie jusqu'à 3 fois après un échec. C'est utile pour une action, mais pas ici, puisque le `Poller` réessaie déjà. Les deux ensemble multipliaient les requêtes pendant une panne, pouvaient en envoyer depuis un onglet qui venait d'être masqué, et retardaient le bandeau. Une requête accepte donc une option `maxAttempts` ; l'interrogation du salon et de la salle passe `1`.
+
+**Quand le serveur demande d'attendre (429).** Sa réponse contient `Retry-After`. Le `Poller` attend au moins ce délai, avec un plafond de 30 s. Un 429 n'est **pas** une connexion perdue : le serveur a répondu, donc pas de bandeau.
+
+**Connexion perdue.** Bandeau au 2ᵉ échec de suite, ou tout de suite si le navigateur signale `offline`. Une seule annonce à la perte, une seule au retour. Au retour, l'interrogation part immédiatement avec la dernière version connue ; le serveur répond avec l'état complet : rien à rejouer, pas de rechargement.
+
+**Ce qui n'est pas livré ici.** L'étape 3 du protocole, « si l'échéance est dépassée, le serveur joue l'action automatique », demande le moteur de règles (S2-07) et le minuteur (S3-04).
+
+**Un défaut ancien corrigé au passage.** Un pseudonyme long faisait déborder l'en-tête à 320 px de large (défilement horizontal, RGAA 10.11). Le parcours de la salle d'attente ne l'avait pas vu : les pseudonymes y sont tirés au hasard, et ceux de ce jour-là étaient un peu plus larges. Le nom passe maintenant à la ligne (`min-inline-size: 0; overflow-wrap: anywhere`), vérifié avec 20 caractères larges.
+
+**Comment c'est testé.**
+- **SYNC-01 à 03** (3 tests d'API) : 304 sans corps en salle et en partie, état complet si la version diffère, non-membre refusé **avant** le 304.
+- **JS-SYNC-01 à 04** (16 tests, avec une fausse horloge) : rythmes, versions et onglet masqué, réveil, connexion. Ils couvrent SYNC-05, 06, 07 et 12 de la conception.
+- **Chrome** (17 vérifications). Onglet réellement masqué : 0 requête en 7 s, reprise en 9 ms. Hors ligne : 0 requête en 5 s, reprise en 1,07 s sans rechargement. Serveur injoignable : bandeau après 5,5 s. 3G lente : jamais deux requêtes en parallèle. Repos : l'écart passe de 2 s à 5 s, puis revient à 2 s après un changement.
+
+**Contre-épreuves.** 41 défauts introduits exprès (38 côté JavaScript, 3 côté PHP), 41 détectés. La première série JavaScript en laissait survivre 4 : écart d'horloge jamais enregistré, réveil absent au démarrage, réveil non annulé à l'arrêt, salon revenu à 3 essais. Des tests ont été ajoutés.
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -2093,12 +2141,12 @@ Vérifie au lancement que les props d'un composant ont le bon type : `{ name: T.
 ### 5.16 Synchronisation : interrogation courte adaptative + version
 Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation courte, longue, ou SSE.
 - **Choix proposé** : interrogation courte avec numéro de version : `GET /games/42/state?since=17`. Si rien n'a changé → **304** (réponse vide, quasi gratuite). Sinon → nouvel état.
-> Document complet : [docs/architecture/synchronisation.md](docs/architecture/synchronisation.md) (ticket S0-15). Le `Poller` de nyx-js est livré depuis S2-04 pour le salon (§ 4.27) ; la salle d'attente utilise `/state?since=` depuis S2-05 (§ 4.28).
+> Document complet : [docs/architecture/synchronisation.md](docs/architecture/synchronisation.md) (ticket S0-15). Le `Poller` de nyx-js est livré depuis S2-04 pour le salon (§ 4.27) ; la salle d'attente utilise `/state?since=` depuis S2-05 (§ 4.28) ; le rythme adaptatif et la reprise sont livrés depuis S2-06 (§ 4.29).
 
-- **Adaptative** : on interroge vite là où l'état peut changer. Pendant le tour **d'un autre** joueur : 1 s. Pendant **mon** tour : 3 s seulement, car la réponse à chacune de mes actions contient déjà le nouvel état (le ticket disait l'inverse ; c'est corrigé). Salle d'attente : 2 s. **Arrêt quand l'onglet est masqué** (API Page Visibility), reprise immédiate au retour. C'est explicitement demandé par la matière JS (« sobriété des échanges »).
+- **Adaptative** : on interroge vite là où l'état peut changer. Pendant le tour **d'un autre** joueur : 1 s. Pendant **mon** tour : 3 s seulement, car la réponse à chacune de mes actions contient déjà le nouvel état (le ticket disait l'inverse ; c'est corrigé). Salle d'attente : 2 s, puis 5 s quand rien ne change depuis environ une minute. **Arrêt quand l'onglet est masqué** (API Page Visibility), reprise immédiate au retour. C'est explicitement demandé par la matière JS (« sobriété des échanges »).
 - **La règle de la version** : `games.version` augmente de 1, dans la même transaction, à **chaque** changement de ce que renvoie `/state`. Le serveur répond 304 **seulement** si `since` est exactement égal à la version actuelle. Toute autre valeur donne l'état complet : le client ne peut pas rester bloqué sur un état faux.
 - **Un état complet, pas des différences.** Un 200 contient tout ce que voit le joueur (3 à 5 ko). Avantage : après une coupure, il n'y a rien à rejouer, on reçoit simplement l'état actuel. Ce qui s'est passé entre deux états est dans `recentEvents`, pour les annonces.
-- **Le minuteur, trois déclencheurs.** L'échéance est en base ; elle est vérifiée (1) à chaque interrogation, (2) avant chaque commande, (3) toutes les 15 s par la commande `timers:tick`, lancée par un petit service `scheduler` de Docker Compose. Le troisième sert quand **plus personne ne regarde** : sans lui, la partie resterait figée. Le client, lui, s'auto-réveille 0,5 s après l'échéance pour voir l'action automatique tout de suite.
+- **Le minuteur, trois déclencheurs** (côté serveur : S3-04). L'échéance est en base ; elle est vérifiée (1) à chaque interrogation, (2) avant chaque commande, (3) toutes les 15 s par la commande `timers:tick`, lancée par un petit service `scheduler` de Docker Compose. Le troisième sert quand **plus personne ne regarde** : sans lui, la partie resterait figée. Le client, lui, s'auto-réveille 0,5 s après l'échéance pour voir l'action automatique tout de suite.
 - **Hors ligne.** Le `Poller` passe en attente croissante (2, 4, 8, 16, puis 30 s au plus, avec un peu d'aléatoire). Un bandeau « Connexion perdue » apparaît après 2 échecs (pas au premier : en 3G, un échec isolé est normal), avec **une seule** annonce vocale. Au retour, une interrogation immédiate redonne l'état complet.
 - **L'issue inconnue.** Si la connexion tombe juste après l'envoi d'un coup, on ne sait pas s'il a été joué. On ne crée **jamais** de nouvelle clé d'idempotence pour cette intention : on réessaie avec la même, et dès qu'un état plus récent arrive, l'intention est abandonnée (elle a été jouée, ou le minuteur l'a remplacée). C'est ce qui garantit « aucune action en double » (exigence B4).
 - **Salon et chat : `ETag`.** Ils n'ont pas de numéro de version. Le serveur calcule donc une **empreinte** du corps de la réponse (l'`ETag`). Le client la renvoie dans `If-None-Match` ; si elle n'a pas changé, la réponse est **304**, sans corps. Le chat n'incrémente **pas** la version de la partie : sinon un message rendrait le coup en préparation « périmé » (409).
@@ -2339,3 +2387,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 90. Pourquoi le serveur revérifie-t-il qu'il y a 3 joueurs prêts, alors que le bouton est désactivé ? (Le client n'est jamais une sécurité : on peut envoyer la requête à la main, et un joueur peut cesser d'être prêt entre l'affichage et le clic. Le serveur verrouille la partie, recompte, puis répond 409 `NOT_ENOUGH_PLAYERS` si besoin. Le verrou garantit aussi que cinq clics simultanés ne lancent la partie qu'une fois.)
 91. Comment empêches-tu un joueur de voir les cartes des autres ? (Une seule classe, `GameViewBuilder`, construit la réponse, pour un joueur donné : sa main, et le nombre de cartes des autres. Les tirages complets sont dans la colonne `randomness`, jamais renvoyée. Un test lance une partie, lit la réponse de chaque joueur et vérifie qu'aucun code de carte n'apparaît hors de sa propre main.)
 92. Quelle différence entre `FOR UPDATE` et `FOR NO KEY UPDATE`, et pourquoi avoir changé ? (Les deux empêchent une autre transaction de modifier la ligne. `FOR UPDATE` bloque en plus les vérifications de clé étrangère qui pointent vers elle. Or changer l'hôte d'une partie vérifie que le nouvel hôte existe dans `users` : cette vérification attendait un joueur en train de créer ou de rejoindre une partie, avec un risque d'interblocage. `FOR NO KEY UPDATE` suffit, puisqu'on ne modifie jamais l'identifiant du joueur.)
+93. Que se passe-t-il quand l'onglet est masqué, et comment l'as-tu vérifié ? (Le `Poller` écoute `visibilitychange` : il annule son minuteur et n'envoie plus rien, puis interroge immédiatement au retour. Vérifié dans Chrome en passant réellement sur un autre onglet : 0 requête en 7 s, reprise en 9 ms. Un test avec une fausse horloge simule aussi 10 minutes masquées.)
+94. Pourquoi l'interrogation ne fait-elle qu'un seul essai, alors que le client HTTP sait en faire trois ? (Parce que le `Poller` réessaie déjà, avec une attente qui double jusqu'à 30 s. Superposer les deux multiplie les requêtes pendant une panne, retarde le bandeau « Connexion perdue » et peut envoyer un essai depuis un onglet masqué. Les trois essais restent utiles pour une action du joueur, avec sa clé d'idempotence.)
+95. L'horloge du joueur est fausse de deux minutes : le minuteur est-il juste ? (Oui. Chaque vue contient l'heure du serveur à la milliseconde ; le client mesure l'écart avec son horloge et corrige l'échéance. Il reste l'erreur du trajet réseau, une fraction de seconde. De toute façon, le compte à rebours est indicatif : c'est le serveur qui décide.)

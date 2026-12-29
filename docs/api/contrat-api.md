@@ -166,7 +166,7 @@ Toute requête refusée avec un code 403, 409 ou 422 sur une action de jeu est *
 
 | Ressource | Mécanisme | Fréquence (S2-06) |
 |---|---|---|
-| État de la salle ou de la partie | `GET /state?since=<version>` → 304 si `games.version` n'a pas bougé. Le serveur lit un entier, sans verrou | Tour d'un autre joueur : 1 s ; mon tour : 3 s + réveil à l'échéance ; salle d'attente : 2 s ; fin de partie : 3 s pendant 5 min. Pause quand l'onglet est masqué |
+| État de la salle ou de la partie | `GET /state?since=<version>` → 304 si `games.version` n'a pas bougé. Le serveur lit un entier, sans verrou | Tour d'un autre joueur : 1 s ; mon tour : 3 s + réveil à l'échéance ; salle d'attente : 2 s, puis 5 s quand rien ne change ; fin de partie : 3 s pendant 5 min environ. Pause quand l'onglet est masqué |
 | Salon | `ETag` calculé sur le corps + `If-None-Match` → 304 | 3 s |
 | Chat | Même mécanisme (`ETag`) | 3 s en salle d'attente et en partie |
 | Invitations | Même mécanisme (`ETag`) | 10 s, dans le salon |

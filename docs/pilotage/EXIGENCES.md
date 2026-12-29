@@ -16,7 +16,7 @@
 | A2 PHP : cycle de requête + UML ≥ 15 classes | docs/architecture/nyx-php.md | S0-12 | ☑ |
 | A2 JS : cycle de rendu + flux de données | docs/architecture/nyx-js.md | S0-13 | ☑ |
 | A2 SASS : architecture, nommage, tokens | docs/architecture/nyx-sass.md | S0-14 | ☑ |
-| A2 Synchronisation (protocole, fréquence, versions, perte de connexion) | docs/architecture/synchronisation.md | S0-15 | ☑ |
+| A2 Synchronisation (protocole, fréquence, versions, perte de connexion) | docs/architecture/synchronisation.md ; code : `Poller` (nyx-js), `GameSync` (client du jeu), `GET /api/games/{id}/state?since=` ; cas SYNC-01 à 03, JS-SYNC-01 à 04, JS-POLLER-01 à 03 | S0-15 ; S2-06 ☑ (échéance vérifiée par le serveur : S3-04) | ☑ |
 | A2 ≥ 5 ADR (vDOM, synchro, auth, DI, SASS, no code) | docs/adr/ | S0-16 | ☑ |
 | A2 Blocs réutilisables + ajout sans refonte | [docs/conception/README.md](../conception/README.md) § 3 et § 4 | S0-21 | ☑ |
 | A2 Arborescence framework / jeu | README.md | — | ☑ |
@@ -65,7 +65,7 @@
 | B3 Mini-app < 300 lignes | apps/todo-demo | S2-11 | ☐ |
 | B4 Comptes, profil, hash, jetons à durée limitée | `Ludo\Account\` (inscription, connexion, déconnexion, jetons hachés à expiration glissante plafonnée à 24 h ; profil, statistiques par requête d'agrégation) et écrans `/connexion`, `/inscription`, `/profil` (avatar choisi au clavier) ; cas INT-AUTH-01 à 03, JS-AUTH-01 à 05 (S2-02), INT-PROFILE-01 à 03, JS-PROFILE-01 à 03 (S2-03) | S2-02 ☑, S2-03 ☑ | ☑ |
 | B4 Salon continu, filtres, public/privé, en ligne | `Ludo\Lobby\` (`GET` et `POST /api/games`, `POST /api/games/join` : `ETag`, code d'invitation, limite dédiée) ; `Poller` de nyx-js ; écrans `/salon` (filtres locaux, joueurs en ligne) et `/salle/:id` provisoire ; cas INT-ROOM-01 à 03, JS-LOBBY-01 à 03, JS-POLLER-01 à 03 | S2-04 ☑ | ☑ |
-| B4 Salle d'attente, prêt, hôte, transfert | `Ludo\Lobby\RoomController` (`/ready`, `/start`, `/leave`, `/state?since=`), `Ludo\Game\` (tirages, vue par joueur), commande `rooms:expire` ; écran `/salle/:id` interrogé toutes les 2 s, annonces `aria-live` ; cas INT-ROOM-04 et 05, JS-ROOM-01 à 04 | S2-05 ☑ | ☑ |
+| B4 Salle d'attente, prêt, hôte, transfert | `Ludo\Lobby\RoomController` (`/ready`, `/start`, `/leave`, `/state?since=`), `Ludo\Game\` (tirages, vue par joueur), commande `rooms:expire` ; écran `/salle/:id` interrogé toutes les 2 s (5 s au repos), annonces `aria-live` ; cas INT-ROOM-04 et 05, JS-ROOM-01 à 04 | S2-05 ☑ | ☑ |
 | B4 Serveur arbitre, actions illégales refusées et journalisées | jeu | S2-07, S2-08 | ☐ |
 | B4 ≥ 3 joueurs, minuteur, scores, annonces, déconnexion | jeu | S2-09, S3-04 | ☐ |
 | B4 Chat (rate limit, filtrage) | jeu | S3-05 | ☐ |

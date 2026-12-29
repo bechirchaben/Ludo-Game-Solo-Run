@@ -597,3 +597,21 @@
   - `rooms:expire` annule une salle inactive depuis 30 minutes même si un joueur a encore la page ouverte : être prêt et attendre ne compte pas comme un événement.
   - Les annonces ont été vérifiées dans le DOM par Chrome, pas encore avec un vrai lecteur d'écran.
   - Ces choix, l'ordre des contrôles et la livraison de `/state` avant S2-06 sont des choix de l'IA, marqués « à valider ».
+
+**Session 26 — Synchronisation : état versionné, interrogation adaptative (S2-06)** :
+- **Prompt** : « oui, fusionne la PR #127 et passe au ticket S2-06 ».
+- **Résultat** :
+  - `GameSync` : rythme selon la situation, ralenti quand rien ne change, réveil à l'échéance, connexion perdue et rétablie ;
+  - `Retry-After` respecté par le `Poller`, `maxAttempts` par requête, `serverTime` à la milliseconde.
+- **Vérification** :
+  - 3 tests d'API (SYNC-01 à 03), 16 tests JS (JS-SYNC-01 à 04) ; 164 tests PHP sur PostgreSQL, 0 ignoré ; 236 tests JS ; PHPStan niveau 9 ;
+  - contre-épreuves : 41 mutants, 41 détectés ; la première série JS en laissait survivre 4, d'où des tests ajoutés ;
+  - Chrome : 17 vérifications de synchronisation, dont un onglet réellement masqué et une 3G lente ; parcours de la salle et du salon rejoués.
+- **Corrections** :
+  - les essais du client HTTP s'ajoutaient à ceux du `Poller` (code de S2-04 et S2-05) : un seul essai par interrogation ;
+  - en-tête qui débordait à 320 px avec un pseudonyme long (code de S2-02), révélé par un pseudonyme tiré au hasard ;
+  - le parcours du salon échouait sur 4 points : ses attentes dataient de l'écran provisoire de S2-04, et il attendait trop peu pour voir un 304. C'était le script, pas la page ; attentes corrigées après avoir vérifié chaque cause.
+- **Analyse critique** :
+  - Le réveil à l'échéance n'est testé qu'avec une horloge factice : aucune partie n'a encore d'échéance.
+  - Les mesures dans Chrome portent sur la salle d'attente, seul écran qui utilise `/state` aujourd'hui.
+  - Les seuils (30 et 100 réponses, 5 s) sont des choix de l'IA, marqués « à valider ».

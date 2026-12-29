@@ -8,14 +8,15 @@
  * - Onglet masqué ou hors ligne : pause ; reprise immédiate au retour.
  * - Échec : l'attente double à chaque fois, jusqu'à maxBackoff, avec ±20 % d'aléa pour que
  *   plusieurs clients coupés en même temps ne reviennent pas à la même milliseconde ; elle
- *   revient à la normale après un succès.
+ *   revient à la normale après un succès. Une erreur qui porte `retryAfter` (secondes, en-tête
+ *   Retry-After lu par HttpClient) allonge cette attente si besoin, sans dépasser maxBackoff.
  * - now() : interroger tout de suite (après un 409, à l'échéance d'un minuteur…).
  *
  * La tâche reçoit un AbortSignal, déclenché par stop() : le client HTTP interrompt alors la
  * requête en cours.
  *
  * @example
- * const poller = new Poller({ task: (signal) => http.get('/items', { signal, cache: 'etag' }).then(show), interval: 3000 });
+ * const poller = new Poller({ task: (signal) => http.get('/items', { signal, cache: 'etag', maxAttempts: 1 }).then(show), interval: 3000 });
  * poller.start();
  * // au démontage : poller.stop();
  */
@@ -49,6 +50,8 @@ export class Poller {
   #pending = false;
   #offline = false;
   #failures = 0;
+  /** Attente minimale demandée par le serveur au dernier échec (ms). */
+  #retryAfter = 0;
   #timer = null;
   #controller = null;
   #onVisibility = () => this.#visibilityChanged();
@@ -153,6 +156,7 @@ export class Poller {
     } catch (error) {
       if (!controller.signal.aborted) {
         this.#failures += 1;
+        this.#retryAfter = Number.isFinite(error?.retryAfter) ? error.retryAfter * 1000 : 0;
         this.#onError?.(error);
       }
     } finally {
@@ -167,10 +171,14 @@ export class Poller {
     this.#schedule(this.#failures === 0 ? this.#interval : this.#backoff());
   }
 
-  /** Attente après des échecs consécutifs : doublée à chaque fois, plafonnée, puis ±20 % d'aléa. */
+  /**
+   * Attente après des échecs consécutifs : doublée à chaque fois, plafonnée, puis ±20 % d'aléa ;
+   * jamais plus courte que le délai demandé par le serveur (lui aussi plafonné).
+   */
   #backoff() {
     const ceiling = Math.min(this.#interval * 2 ** this.#failures, this.#maxBackoff);
-    return Math.round(ceiling * (1 - JITTER + 2 * JITTER * this.#random()));
+    const wait = Math.round(ceiling * (1 - JITTER + 2 * JITTER * this.#random()));
+    return Math.max(wait, Math.min(this.#retryAfter, this.#maxBackoff));
   }
 
   #schedule(delay) {

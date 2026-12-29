@@ -4,7 +4,8 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isNewer, roomChanges, roomError, startState } from '../src/lobby/room.js';
+import { roomChanges, roomError, startState } from '../src/lobby/room.js';
+import { isNewer } from '../src/sync/game-sync.js';
 import { createRoomApi } from '../src/lobby/room-api.js';
 
 const COLORS = ['red', 'green', 'yellow', 'blue'];
@@ -127,8 +128,8 @@ describe('JS-ROOM-03 : versions et appels de l\'API', () => {
     assert.equal(await createRoomApi(fresh).state(12, null, signal), view);
     assert.equal(await createRoomApi(fresh).state(12, 0, signal), view);
     assert.deepEqual(fresh.calls, [
-      ['GET', '/api/games/12/state', { signal }],
-      ['GET', '/api/games/12/state?since=0', { signal }],
+      ['GET', '/api/games/12/state', { signal, maxAttempts: 1 }],
+      ['GET', '/api/games/12/state?since=0', { signal, maxAttempts: 1 }],
     ]);
 
     const same = http(() => { throw Object.assign(new Error('304'), { status: 304 }); });

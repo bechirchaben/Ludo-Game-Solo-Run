@@ -41,7 +41,7 @@
 
 .ludo-online { display: flex; flex-direction: column; gap: nyx.space(3); > p { margin: 0; } }
 .ludo-online__list { display: flex; flex-wrap: wrap; gap: nyx.space(2) nyx.space(5); margin: 0; padding: 0; list-style: none; }
-.ludo-online__player { display: inline-flex; align-items: center; gap: nyx.space(2); font-weight: var(--nyx-font-weight-medium); }
+.ludo-online__player { display: inline-flex; align-items: center; gap: nyx.space(2); font-weight: var(--nyx-font-weight-medium); overflow-wrap: anywhere; }
 
 // Salle d'attente (S2-05) : joueurs et actions, invitation à côté.
 .ludo-room {

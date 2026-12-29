@@ -2,13 +2,13 @@
 // Usage : node scripts/contraste-tokens.mjs
 // Code de sortie 1 si au moins un couple est sous le seuil (utilisable en CI), 2 si les
 // sources SASS ne peuvent pas être lues.
-// La palette et les thèmes clair et sombre sont lus dans les sources de nyx-sass (S1-14) :
-// une couleur changée dans le SASS est revérifiée sans copie à tenir à jour. Le thème nuit
-// et les couleurs des sièges appartiennent au jeu : ils restent ici jusqu'à S2-10.
+// Tout est lu dans les sources SASS, sans copie à tenir à jour : palette et thèmes clair et
+// sombre de nyx-sass (S1-14), thème nuit et sièges du jeu (S2-10).
 
 import { readFileSync } from 'node:fs';
 
 const settings = new URL('../frameworks/nyx-sass/src/settings/', import.meta.url);
+const gameTokens = readFileSync(new URL('../apps/ludo/web/styles/_tokens.scss', import.meta.url), 'utf8');
 
 function fail(message) {
   console.error(`Lecture des sources SASS impossible : ${message}`);
@@ -44,42 +44,56 @@ function readThemes() {
   return result;
 }
 
+/** Lignes d'une map du jeu, de « $nom: ( » à « ) !default; ». */
+function gameMap(name) {
+  const start = gameTokens.indexOf(`$${name}: (`);
+  if (start === -1) fail(`$${name} introuvable dans les tokens du jeu`);
+  return gameTokens.slice(start, gameTokens.indexOf(') !default;', start));
+}
+
+const HEX = '#[0-9A-Fa-f]{6}';
+
+// $night : « rôle: #RRGGBB, ». Le thème nuit part du thème sombre et redéfinit ces rôles.
+function readNight() {
+  const night = Object.fromEntries([...gameMap('night').matchAll(new RegExp(`^ {2}([a-z-]+): (${HEX}),$`, 'gm'))].map(([, role, hex]) => [role, hex]));
+  if (Object.keys(night).length < 16) fail('thème nuit incomplet dans les tokens du jeu');
+  return night;
+}
+
+// $seats : « siège: (day: …, day-on: …, night: …, night-on: …), », et $seat-outline.
+function readSeats() {
+  const line = new RegExp(`^ {2}([a-z]+): \\(day: (${HEX}), day-on: (${HEX}), night: (${HEX}), night-on: (${HEX})\\),$`, 'gm');
+  const found = [...gameMap('seats').matchAll(line)];
+  if (found.length !== 4) fail(`${found.length} siège(s) lu(s) au lieu de 4 dans les tokens du jeu`);
+  return {
+    day: Object.fromEntries(found.map(([, seat, fill, letter]) => [seat, [fill, letter]])),
+    night: Object.fromEntries(found.map(([, seat, , , fill, letter]) => [seat, [fill, letter]])),
+  };
+}
+
+const palette = readPalette();
 const sassThemes = readThemes();
+const resolve = (roles) => Object.fromEntries(Object.entries(roles).map(([role, tone]) => {
+  if (!palette[tone]) fail(`couleur ${tone} absente de la palette (rôle ${role})`);
+  return [role, palette[tone]];
+}));
 
-const palette = {
-  ...readPalette(),
-  // Thème « nuit » du jeu (charte § 3.3) : encre violette et néons.
-  q0: '#0B0D1C', q1: '#141833', q2: '#1C2247', q3: '#2C335E', q4: '#7A82B8', q5: '#AEB4DA', q6: '#EEF0FF',
-  c3: '#8BE9F8', c4: '#3FD5F0', c8: '#0E3A4A', m4: '#F0A6FF',
-};
-
+// Couleur #RRGGBB de chaque rôle, par thème.
 const themes = {
-  light: sassThemes.light,
-  dark: sassThemes.dark,
+  light: resolve(sassThemes.light),
+  dark: resolve(sassThemes.dark),
   // Rôles redéfinis sur la zone de jeu pendant la nuit (.ludo-game[data-ludo-cycle='night']).
-  'nuit (jeu)': {
-    bg: 'q0', surface: 'q1', 'surface-raised': 'q2', 'surface-sunken': 'q0',
-    text: 'q6', 'text-muted': 'q5', 'text-inverse': 'q0',
-    border: 'q3', 'border-strong': 'q4',
-    primary: 'c4', 'primary-hover': 'c3', 'on-primary': 'q0', 'primary-soft': 'c8', focus: 'm4',
-    success: 's400', 'success-soft': 's900', warning: 'w400', 'warning-soft': 'w900',
-    danger: 'd400', 'danger-soft': 'd900', info: 'i400', 'info-soft': 'i900',
-    'disabled-bg': 'q2', 'disabled-text': 'q4',
-  },
+  'nuit (jeu)': { ...resolve(sassThemes.dark), ...readNight() },
 };
 
-// Couleurs des sièges (charte § 3.4) : [remplissage, lettre, contour] par thème, et fonds de case.
+const outline = gameTokens.match(new RegExp(`^\\$seat-outline: (${HEX}) !default;$`, 'm'))?.[1] ?? fail('contour des sièges introuvable');
+const readSeat = readSeats();
+const cellsOf = (theme, roles) => roles.map((role) => themes[theme][role]);
+
+// Sièges : [remplissage, lettre] par thème, contour des pions et fonds de case les plus courants.
 const seats = {
-  jour: {
-    cells: ['#FFFFFF', '#F6F7F9', '#ECEEF2'],
-    outline: '#181B22',
-    colors: { Rouge: ['#C24E00', '#FFFFFF'], Vert: ['#009E73', '#181B22'], Jaune: ['#F0E442', '#181B22'], Bleu: ['#0072B2', '#FFFFFF'] },
-  },
-  nuit: {
-    cells: ['#0B0D1C', '#141833', '#1C2247'],
-    outline: '#0B0D1C',
-    colors: { Rouge: ['#FF8A4C', '#0B0D1C'], Vert: ['#3DDBA5', '#0B0D1C'], Jaune: ['#F2E25C', '#0B0D1C'], Bleu: ['#5CB3FF', '#0B0D1C'] },
-  },
+  jour: { cells: cellsOf('light', ['surface', 'bg', 'surface-sunken']), outline, colors: readSeat.day },
+  nuit: { cells: cellsOf('nuit (jeu)', ['bg', 'surface', 'surface-raised']), colors: readSeat.night },
 };
 
 // [premier plan, fond, seuil]. 4.5 = texte (WCAG 1.4.3) ; 3 = focus et contours de contrôles (1.4.11).
@@ -95,6 +109,13 @@ const pairs = [
   ['focus', 'bg', 3], ['focus', 'surface', 3], ['focus', 'surface-raised', 3],
   ['border-strong', 'surface', 3], ['border-strong', 'bg', 3],
   ['text-inverse', 'text', 4.5],
+  // Couples des composants (S2-10) : texte d'un bandeau, survol d'un bouton, élément atténué.
+  ['text', 'info-soft', 4.5], ['text', 'success-soft', 4.5], ['text', 'warning-soft', 4.5], ['text', 'danger-soft', 4.5],
+  ['text-muted', 'surface-sunken', 4.5], ['text-muted', 'primary-soft', 4.5],
+  ['primary', 'surface-sunken', 4.5], ['danger', 'surface-sunken', 4.5],
+  // Contour d'une option cochée, d'une notification et jauge du compte à rebours : objets graphiques.
+  ['primary', 'primary-soft', 3], ['success', 'surface-raised', 3], ['warning', 'surface-raised', 3],
+  ['danger', 'surface-raised', 3], ['info', 'surface-raised', 3],
 ];
 
 // Luminance relative (définition WCAG) d'une couleur #RRGGBB.
@@ -116,8 +137,8 @@ let lowest = { ratio: Infinity, label: '' };
 for (const [themeName, roles] of Object.entries(themes)) {
   console.log(`\n## Thème ${themeName}`);
   for (const [fg, bg, min] of pairs) {
-    if (!palette[roles[fg]] || !palette[roles[bg]]) fail(`couleur inconnue pour ${themeName} : ${fg} / ${bg}`);
-    const ratio = contrastRatio(palette[roles[fg]], palette[roles[bg]]);
+    if (!roles[fg] || !roles[bg]) fail(`couleur inconnue pour ${themeName} : ${fg} / ${bg}`);
+    const ratio = contrastRatio(roles[fg], roles[bg]);
     const ok = ratio >= min;
     if (!ok) failures += 1;
     if (ratio < lowest.ratio) lowest = { ratio, label: `${themeName} : ${fg} / ${bg}` };
@@ -159,9 +180,9 @@ for (const [seatTheme, themeName] of Object.entries(zoneThemes)) {
   const roles = themes[themeName];
   console.log(`\n## Zones teintées des sièges, ${seatTheme}`);
   for (const [seat, [fill]] of Object.entries(seats[seatTheme].colors)) {
-    const zones = ['bg', 'surface'].map((role) => mix(fill, palette[roles[role]], 0.2));
+    const zones = ['bg', 'surface'].map((role) => mix(fill, roles[role], 0.2));
     for (const fg of ['text', 'text-muted']) {
-      const ratio = Math.min(...zones.map((zone) => contrastRatio(palette[roles[fg]], zone)));
+      const ratio = Math.min(...zones.map((zone) => contrastRatio(roles[fg], zone)));
       const label = `${fg} sur la zone ${seat}`;
       seatChecks += 1;
       const ok = ratio >= 4.5;

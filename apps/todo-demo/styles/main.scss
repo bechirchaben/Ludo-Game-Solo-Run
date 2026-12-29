@@ -1,0 +1,12 @@
+// Le framework tel quel, puis deux règles de mise en page propres à l'application.
+@use '../../../frameworks/nyx-sass/src/nyx';
+
+.todo-page {
+  max-inline-size: 40rem;
+  padding-block: nyx.space(8);
+}
+
+.todo-item__check {
+  flex: 1;
+  min-inline-size: 0;
+}

@@ -12,7 +12,7 @@ export const SEATS = {
 };
 
 /** Formes dans un carré de 24 : cercle, triangle (pointe en haut), carré, losange. */
-const SHAPES = {
+export const SHAPES = {
   rouge: () => h('circle', { class: 'ludo-seat__shape', cx: '12', cy: '12', r: '10.5' }),
   vert: () => h('path', { class: 'ludo-seat__shape', d: 'M12 1.5 L22.5 21.5 L1.5 21.5 Z' }),
   jaune: () => h('rect', { class: 'ludo-seat__shape', x: '2', y: '2', width: '20', height: '20' }),

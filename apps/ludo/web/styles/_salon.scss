@@ -29,10 +29,10 @@
   display: grid; gap: nyx.space(3); margin: 0; padding: 0; list-style: none;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
 }
-.ludo-game { display: flex; flex-direction: column; gap: nyx.space(3); }
-.ludo-game__head { display: flex; align-items: center; gap: nyx.space(3); p { margin: 0; } }
-.ludo-game__title { margin: 0; font-size: nyx.font-size(base); overflow-wrap: anywhere; }
-.ludo-game__foot { display: flex; align-items: center; justify-content: space-between; gap: nyx.space(2); flex-wrap: wrap; }
+.ludo-open-game { display: flex; flex-direction: column; gap: nyx.space(3); }
+.ludo-open-game__head { display: flex; align-items: center; gap: nyx.space(3); p { margin: 0; } }
+.ludo-open-game__title { margin: 0; font-size: nyx.font-size(base); overflow-wrap: anywhere; }
+.ludo-open-game__foot { display: flex; align-items: center; justify-content: space-between; gap: nyx.space(2); flex-wrap: wrap; }
 
 .ludo-empty {
   margin: 0; padding: nyx.space(5); border: var(--nyx-border-width-thin) dashed nyx.color(border-strong);
@@ -56,7 +56,6 @@
   > .nyx-button--primary[aria-disabled='true'] { cursor: not-allowed; }
 }
 .ludo-room__hint { flex-basis: 100%; margin: 0; }
-.ludo-room__started { border-color: nyx.color(primary); p { margin: 0 0 nyx.space(2); } }
 .ludo-roster__chips { display: inline-flex; flex-wrap: wrap; gap: nyx.space(1); margin-inline-start: auto; }
 .ludo-roster { display: flex; flex-direction: column; gap: nyx.space(2); margin: 0 0 nyx.space(3); padding: 0; list-style: none; }
 .ludo-roster__item {

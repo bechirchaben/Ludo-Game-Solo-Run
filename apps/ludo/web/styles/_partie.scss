@@ -1,0 +1,164 @@
+@use '../../../../frameworks/nyx-sass/src' as nyx;
+
+// Écran de partie (S2-09), d'après la maquette E4. Sur mobile : plateau, actions, main, joueurs,
+// journal. Sur grand écran : joueurs à gauche, plateau au centre, actions à droite.
+
+/// Côté d'une case ; 1.5rem au moins (cible de 24 par 24, WCAG 2.5.8).
+$cell: var(--ludo-cell-size);
+
+// Bandeaux (connexion perdue, refus) : séparés du jeu qui les suit.
+.nyx-banner + .ludo-game { margin-block-start: nyx.space(4); }
+
+// La page s'élargit pour les trois colonnes.
+.ludo-main:has(.ludo-game) { @include nyx.breakpoint(lg) { max-inline-size: 84rem; } }
+
+.ludo-game {
+  --ludo-cell-size: 1.5rem;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: nyx.space(4);
+  h2 { margin: 0 0 nyx.space(3); font-size: nyx.font-size(lg); }
+  @include nyx.breakpoint(md) { --ludo-cell-size: 2.125rem; }
+  @include nyx.breakpoint(lg) {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 22rem); align-items: start;
+    > .ludo-skip { grid-column: 1 / -1; }
+    > .ludo-game__players { grid-column: 1; grid-row: 2; }
+    > .ludo-game__center { grid-column: 2; grid-row: 2; }
+    > .ludo-game__side { grid-column: 3; grid-row: 2; }
+  }
+}
+.ludo-game__center, .ludo-game__side, .ludo-game__players { display: flex; flex-direction: column; gap: nyx.space(4); min-inline-size: 0; }
+.ludo-game__center { @include nyx.breakpoint(lg) { inline-size: calc(15 * #{$cell} + 0.25rem); } }
+.ludo-game__help { margin: 0; }
+
+.ludo-cycle {
+  display: flex; align-items: center; gap: nyx.space(2); margin: 0; padding: nyx.space(2) nyx.space(3);
+  background-color: nyx.color(surface); border: var(--nyx-border-width-thin) solid nyx.color(border); border-radius: nyx.radius(md);
+  font-weight: var(--nyx-font-weight-bold);
+  > .ludo-icon { color: var(--ludo-gold); }
+}
+
+// ---------------------------------------------------------------- Plateau
+// Couleur d'une place, posée sur une zone (base, départ, couloir, ligne d'un joueur).
+@each $seat in (rouge, vert, jaune, bleu) {
+  .ludo-zone--#{$seat} { --seat: var(--ludo-seat-#{$seat}); }
+}
+.ludo-zone { background-color: color-mix(in srgb, var(--seat) 20%, #{nyx.color(surface)}); }
+
+// Sur mobile, le plateau prend toute la largeur : 15 cases de 1.5rem tiennent dans 22.5rem (360).
+// Plus étroit, le plateau défile, pas la page.
+.ludo-board-wrap {
+  overflow-x: auto; margin-inline: calc(-1 * #{nyx.space(4)});
+  @include nyx.breakpoint(md) { padding: 0.25rem; margin: -0.25rem; }
+}
+.ludo-board {
+  position: relative; inline-size: max-content; background-color: nyx.color(surface-sunken);
+  border-block: var(--nyx-border-width-thick) solid nyx.color(border-strong);
+  @include nyx.breakpoint(md) { border-inline: var(--nyx-border-width-thick) solid nyx.color(border-strong); }
+}
+.ludo-board__grid, .ludo-board__backdrop { display: grid; grid-template: repeat(15, #{$cell}) / repeat(15, #{$cell}); }
+.ludo-board__backdrop { position: absolute; inset: 0; }
+.ludo-board__grid { position: relative; }
+// Les lignes ne servent qu'à la structure ARIA : les cases se placent sur la grille.
+.ludo-board__row { display: contents; }
+
+.ludo-board__cell {
+  grid-row: var(--row) / span var(--rows); grid-column: var(--col) / span var(--cols);
+  position: relative; display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center;
+  background-color: var(--ludo-cell); box-shadow: inset 0 0 0 0.03125rem nyx.color(border); cursor: default;
+  > .ludo-icon { inline-size: 64%; block-size: 64%; color: var(--ludo-gold); }
+  &:focus-visible { outline: var(--nyx-border-width-focus) solid nyx.color(focus); outline-offset: -0.125rem; z-index: 2; @include nyx.breakpoint(md) { outline-offset: 0.0625rem; } }
+  &.ludo-zone { background-color: color-mix(in srgb, var(--seat) 35%, #{nyx.color(surface)}); }
+}
+.ludo-board__cell--safe { background-color: var(--ludo-cell-safe); }
+.ludo-board__cell--base {
+  margin: 0.125rem; border-radius: 50%; border: var(--nyx-border-width-thin) dashed nyx.color(border-strong); box-shadow: none;
+  &.ludo-zone { background-color: nyx.color(surface); }
+}
+.ludo-board__cell--goal { background-color: transparent; box-shadow: none; }
+.ludo-board__cell--legal { box-shadow: inset 0 0 0 var(--nyx-border-width-focus) nyx.color(primary); cursor: pointer; }
+.ludo-board__cell--capture { box-shadow: inset 0 0 0 var(--nyx-border-width-focus) nyx.color(danger); cursor: pointer; }
+.ludo-board__cell[aria-selected='true'] { box-shadow: inset 0 0 0 var(--nyx-border-width-focus) nyx.color(text); }
+.ludo-board__cell[aria-selected] { cursor: pointer; }
+.ludo-board__cell > .ludo-board__sword {
+  position: absolute; inset-block-start: -0.125rem; inset-inline-start: -0.125rem; z-index: 1; padding: 0.0625rem;
+  inline-size: 0.875rem; block-size: 0.875rem; border-radius: nyx.radius(sm); background-color: nyx.color(surface); color: nyx.color(danger);
+}
+.ludo-board__num {
+  position: absolute; inset-block-start: 0.0625rem; inset-inline-start: 0.125rem;
+  font-size: nyx.font-size(xs); line-height: 1; color: nyx.color(text-muted); font-variant-numeric: tabular-nums;
+}
+
+.ludo-board__base { grid-row: var(--row) / span 6; grid-column: var(--col) / span 6; }
+.ludo-board__finish { grid-area: 7 / 7 / span 3 / span 3; position: relative; display: grid; place-items: start center; background-color: nyx.color(surface); }
+.ludo-board__wedge {
+  position: absolute; inset: 0;
+  &.ludo-zone--rouge { clip-path: polygon(0 0, 50% 50%, 0 100%); }
+  &.ludo-zone--vert { clip-path: polygon(0 0, 100% 0, 50% 50%); }
+  &.ludo-zone--jaune { clip-path: polygon(100% 0, 100% 100%, 50% 50%); }
+  &.ludo-zone--bleu { clip-path: polygon(0 100%, 100% 100%, 50% 50%); }
+}
+.ludo-board__goal { position: relative; margin-block-start: 0.125rem; font-size: nyx.font-size(xs); font-weight: var(--nyx-font-weight-bold); padding: 0.125rem nyx.space(1); border-radius: nyx.radius(sm); background-color: nyx.color(surface); }
+.ludo-board__arrows { position: absolute; inset: 0; z-index: 3; pointer-events: none; inline-size: 100%; block-size: 100%; overflow: visible; }
+.ludo-board__arrow { fill: none; stroke: nyx.color(primary); stroke-width: 0.12; stroke-linecap: round; }
+.ludo-board__tip { fill: nyx.color(primary); }
+
+// Personnage : forme et couleur de la place, icône, lettre dans une pastille.
+.ludo-piece { flex: none; inline-size: calc(#{$cell} * 0.88); block-size: calc(#{$cell} * 0.88); overflow: visible; }
+.ludo-board__cell--base > .ludo-piece { inline-size: calc(#{$cell} * 1.15); block-size: calc(#{$cell} * 1.15); }
+// Deux à quatre personnages se chevauchent un peu : lettre et couleur restent visibles.
+.ludo-board__cell--stack > .ludo-piece { inline-size: 64%; block-size: 64%; margin: -8%; }
+.ludo-board__cell--crowd > .ludo-piece { inline-size: 32%; block-size: 32%; }
+.ludo-board__cell--goal > .ludo-piece { inline-size: calc(#{$cell} * 0.7); block-size: calc(#{$cell} * 0.7); }
+.ludo-piece__icon { color: var(--piece-on); }
+.ludo-piece__badge { fill: nyx.color(surface); stroke: nyx.color(text); stroke-width: 1; }
+.ludo-piece__letter { font-size: 0.5625rem; font-weight: var(--nyx-font-weight-bold); text-anchor: middle; dominant-baseline: central; fill: nyx.color(text); }
+@each $seat in (rouge, vert, jaune, bleu) {
+  .ludo-piece.ludo-seat--#{$seat} { --piece-on: var(--ludo-seat-#{$seat}-on); }
+}
+// Jouable : anneau en pointillé autour du personnage (le nom de la case et la liste le disent aussi).
+.ludo-piece--movable { outline: var(--nyx-border-width-thick) dashed nyx.color(primary); outline-offset: 0.0625rem; border-radius: 50%; }
+
+.ludo-legend {
+  display: flex; flex-wrap: wrap; gap: nyx.space(1) nyx.space(4); margin: 0; padding: 0; list-style: none;
+  font-size: nyx.font-size(sm); color: nyx.color(text-muted);
+  > li { display: inline-flex; align-items: center; gap: nyx.space(1); }
+  .ludo-icon { color: var(--ludo-gold); }
+}
+
+// ---------------------------------------------------------------- Actions du tour
+.ludo-actions { display: flex; flex-direction: column; gap: nyx.space(3); > * { margin: 0; } }
+.ludo-actions__text { font-weight: var(--nyx-font-weight-bold); }
+.ludo-die-row { display: flex; align-items: center; gap: nyx.space(3); }
+.ludo-die {
+  display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); flex: none; box-sizing: border-box; padding: 0.375rem;
+  inline-size: 3rem; block-size: 3rem; border: var(--nyx-border-width-thick) solid nyx.color(text);
+  border-radius: nyx.radius(md); background-color: nyx.color(surface);
+  &--empty { grid-template: 1fr / 1fr; place-items: center; border-style: dashed; border-color: nyx.color(border-strong); color: nyx.color(text-muted); font-weight: var(--nyx-font-weight-bold); }
+}
+.ludo-die__pip { place-self: center; inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background-color: nyx.color(text); }
+.ludo-moves { display: flex; flex-direction: column; gap: nyx.space(2); padding: 0; list-style: none; }
+.ludo-moves__button { justify-content: flex-start; padding-block: nyx.space(2); text-align: start; white-space: normal; }
+.ludo-ranking { padding-inline-start: nyx.space(5); }
+
+.ludo-hand { display: grid; gap: nyx.space(3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); margin: nyx.space(3) 0 0; padding: 0; list-style: none; }
+.ludo-card {
+  display: flex; flex-direction: column; gap: nyx.space(1); padding: nyx.space(3);
+  border: var(--nyx-border-width-thin) solid nyx.color(border); border-radius: nyx.radius(lg); background-color: nyx.color(surface-raised);
+  > * { margin: 0; }
+}
+.ludo-card__name { font-size: nyx.font-size(base); }
+.ludo-card__meta { display: flex; align-items: center; gap: nyx.space(1); color: nyx.color(text-muted); font-size: nyx.font-size(sm); > .ludo-icon { color: var(--ludo-gold); } }
+.ludo-card__effect { font-size: nyx.font-size(sm); }
+
+// ---------------------------------------------------------------- Joueurs et journal
+.ludo-seats { display: flex; flex-direction: column; gap: nyx.space(2); margin: 0; padding: 0; list-style: none; }
+.ludo-seats__item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: nyx.space(1) nyx.space(2); padding: nyx.space(2) nyx.space(3);
+  border: var(--nyx-border-width-thin) solid nyx.color(border); border-radius: nyx.radius(md); background-color: nyx.color(surface);
+  &--turn { padding-inline-start: nyx.space(4); border-color: var(--seat); box-shadow: inset 0.375rem 0 0 var(--seat); background-color: color-mix(in srgb, var(--seat) 20%, #{nyx.color(surface)}); }
+  &--turn .ludo-muted { color: nyx.color(text); }
+}
+.ludo-seats__name { min-inline-size: 0; overflow-wrap: anywhere; font-weight: var(--nyx-font-weight-bold); }
+.ludo-seats__chips { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: nyx.space(1); }
+.ludo-log { max-block-size: 18rem; overflow-y: auto; }
+.ludo-log__list { display: flex; flex-direction: column; gap: nyx.space(2); margin: 0; padding: 0; list-style: none; font-size: nyx.font-size(sm); }
+.ludo-log__item { padding-inline-start: nyx.space(3); border-inline-start: var(--nyx-border-width-thick) solid nyx.color(border); }

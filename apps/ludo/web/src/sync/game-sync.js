@@ -42,7 +42,7 @@ export function pollInterval(view, unchanged = 0) {
     case 'finished':
       return unchanged < STOP_AFTER ? FINISHED : null;
     case 'in_progress':
-      // Pas de tour en cours avant le moteur de règles (S2-07) : rien ne peut encore bouger.
+      // Partie sans tour en cours (données de démo antérieures au moteur) : rien ne peut bouger.
       if (view.turn === null) return null;
       return view.turn.seat === view.me.seat ? MY_TURN : OTHER_TURN;
     default:

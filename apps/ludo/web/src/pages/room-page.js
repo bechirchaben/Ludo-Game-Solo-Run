@@ -1,9 +1,12 @@
-import { Component, h } from '../nyx.js';
-import { firstPlayerSentence, roomChanges, roomError, startState } from '../lobby/room.js';
+import { Component, createIdempotencyKey, h } from '../nyx.js';
+import { createIntents, isUnknownOutcome } from '../game/intents.js';
+import { gameChanges, gameError } from '../game/story.js';
+import { roomChanges, roomError, startState } from '../lobby/room.js';
 import { GameSync } from '../sync/game-sync.js';
 import { avatarBadge } from '../ui/avatar.js';
 import { icon } from '../ui/icon.js';
 import { SEATS, seatMarker } from '../ui/seat-marker.js';
+import { GameScreen } from './game-screen.js';
 
 const MAX_PLAYERS = 4;
 
@@ -22,11 +25,12 @@ const MAX_PLAYERS = 4;
  * - Une simple visite de l'adresse ne fait jamais rejoindre une salle : un joueur qui n'en
  *   est pas membre (403) retourne au salon.
  *
- * Partie lancée, la page annonce le premier joueur ; l'écran de partie arrive avec S2-09.
+ * Partie lancée (S2-09), la même adresse montre l'écran de partie (`GameScreen`) : la page garde
+ * la synchronisation, les annonces et l'envoi ; une action à la fois, une clé par intention.
  *
- * @param {{ session: object, notices: object, room: object, rooms: object, layout: Function, fragment: Function, memberHeader: Function }} services
+ * @param {{ session: object, notices: object, room: object, game: object, rooms: object, layout: Function, fragment: Function, memberHeader: Function }} services
  */
-export function createRoomPage({ session, notices, room, rooms, layout, fragment, memberHeader }) {
+export function createRoomPage({ session, notices, room, game, rooms, layout, fragment, memberHeader }) {
   return class RoomPage extends Component {
     constructor(props) {
       super(props);
@@ -42,14 +46,12 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
         pending: null,
         leaving: false,
       };
+      this.intents = createIntents(createIdempotencyKey);
+      this.play = (action) => this.act(action);
       this.dialog = null;
-      this.startedTitle = null;
-      this.focusStarted = false;
+      this.launched = false;
       this.setDialog = (element) => {
         this.dialog = element;
-      };
-      this.setStartedTitle = (element) => {
-        this.startedTitle = element;
       };
     }
 
@@ -72,23 +74,16 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
       this.sync?.stop();
     }
 
-    /** Lancement : les boutons disparaissent, le focus va au titre qui les remplace. */
-    onUpdate() {
-      if (!this.focusStarted || this.startedTitle === null) return;
-      this.focusStarted = false;
-      const active = globalThis.document.activeElement;
-      if (active === null || active === globalThis.document.body) this.startedTitle.focus();
-    }
-
     /** Affiche une vue plus récente (interrogation ou réponse à une action) et annonce ce qui a changé. */
     show(view, known) {
       if (view.status === 'cancelled') {
         this.exit('Cette salle a été fermée : 30 minutes sans activité.');
         return;
       }
-      const text = roomChanges(known, view).join(' ');
-      if (view.status === 'in_progress' && known?.status !== 'in_progress') {
-        this.focusStarted = true;
+      const playing = known !== null && ['in_progress', 'finished'].includes(known.status);
+      const text = (playing ? gameChanges(known, view) : roomChanges(known, view)).join(' ');
+      if (view.status === 'in_progress' && known !== null && !playing) {
+        this.launched = true;
         this.dialog?.close();
       }
       this.setState({
@@ -130,7 +125,7 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
     }
 
     /** Une seule demande à la fois ; un refus s'affiche dans le bandeau et recharge l'état. */
-    async run(pending, call) {
+    async run(pending, call, explain = roomError) {
       if (this.state.pending !== null) return;
       this.setState({ pending, banner: null });
       try {
@@ -139,9 +134,24 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
         this.sync.accept(view);
       } catch (error) {
         if (error?.code === 'ABORTED' || this.redirected(error)) return;
-        this.setState({ pending: null, banner: roomError(error), attempt: this.state.attempt + 1 });
+        this.setState({ pending: null, banner: explain(error), attempt: this.state.attempt + 1 });
         this.sync?.now();
       }
+    }
+
+    /** Action de jeu : décidée sur la version affichée, la clé ne change pas si l'on redemande la même. */
+    act(action) {
+      return this.run(action.type, async (signal) => {
+        const { key, body } = this.intents.prepare(action, this.state.view.version);
+        try {
+          const view = await game.act(this.state.gameId, body, key, signal);
+          this.intents.settle();
+          return view;
+        } catch (error) {
+          if (!isUnknownOutcome(error)) this.intents.settle();
+          throw error;
+        }
+      }, gameError);
     }
 
     toggleReady(isReady) {
@@ -190,7 +200,6 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
     }
 
     players(view) {
-      const waiting = view.status !== 'in_progress';
       const items = view.players.map((player) => {
         const seat = SEATS[player.color];
         const isMe = player.seat === view.me.seat;
@@ -201,10 +210,10 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
           h('span', { class: 'ludo-muted' }, `${seat.label} (${seat.letter})`),
           h('span', { class: 'ludo-roster__chips' },
             player.isHost ? h('span', { class: 'nyx-chip' }, icon('crown'), 'Hôte') : null,
-            waiting ? h('span', { class: `nyx-chip nyx-chip--${player.isReady ? 'success' : 'muted'}` },
-              player.isReady ? icon('check') : null, player.isReady ? 'Prêt' : 'Pas prêt') : null));
+            h('span', { class: `nyx-chip nyx-chip--${player.isReady ? 'success' : 'muted'}` },
+              player.isReady ? icon('check') : null, player.isReady ? 'Prêt' : 'Pas prêt')));
       });
-      for (let seat = view.players.length; waiting && seat < MAX_PLAYERS; seat += 1) {
+      for (let seat = view.players.length; seat < MAX_PLAYERS; seat += 1) {
         items.push(h('li', { key: `libre-${seat}`, class: 'ludo-roster__item ludo-roster__item--free' }, 'Place libre : en attente d\'un joueur'));
       }
       return h('ul', { class: 'ludo-roster' }, items);
@@ -253,13 +262,6 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
           h('button', { type: 'button', class: 'nyx-button nyx-button--danger', onClick: () => this.leave() }, 'Quitter')));
     }
 
-    started(view) {
-      return h('section', { class: 'nyx-tile ludo-room__started', 'aria-labelledby': 'titre-lancee' },
-        h('h2', { id: 'titre-lancee', tabindex: '-1', ref: this.setStartedTitle }, 'La partie commence'),
-        h('p', null, h('strong', null, firstPlayerSentence(view)), ' Premier joueur tiré au sort.'),
-        h('p', { class: 'ludo-muted' }, 'Le plateau de jeu n\'est pas encore disponible dans cette version.'));
-    }
-
     content() {
       const { view, failed } = this.state;
       if (view === null) {
@@ -267,18 +269,19 @@ export function createRoomPage({ session, notices, room, rooms, layout, fragment
           ? h('p', { class: 'ludo-muted' }, 'La salle n\'a pas pu être chargée : nouvelle tentative en cours.')
           : h('p', { class: 'ludo-muted', role: 'status' }, 'Chargement de la salle…');
       }
-      const inProgress = view.status === 'in_progress';
-      return h('div', { class: 'ludo-room' },
+      if (view.status === 'in_progress' || view.status === 'finished') {
+        return h(GameScreen, { key: 'partie', view, pending: this.state.pending, launched: this.launched, onAct: this.play });
+      }
+      return h('div', { key: 'salle', class: 'ludo-room' },
         h('div', { class: 'ludo-room__main' },
-          inProgress ? this.started(view) : null,
           h('section', { class: 'nyx-tile', 'aria-labelledby': 'titre-joueurs' },
-            h('h2', { id: 'titre-joueurs' }, inProgress ? `Joueurs (${view.players.length})` : `Joueurs (${view.players.length} sur ${MAX_PLAYERS})`),
+            h('h2', { id: 'titre-joueurs' }, `Joueurs (${view.players.length} sur ${MAX_PLAYERS})`),
             this.players(view)),
-          inProgress ? null : this.actions(view)),
-        inProgress ? null : h('section', { class: 'nyx-tile', 'aria-labelledby': 'titre-invitation' },
+          this.actions(view)),
+        h('section', { class: 'nyx-tile', 'aria-labelledby': 'titre-invitation' },
           h('h2', { id: 'titre-invitation' }, 'Inviter des joueurs'),
           this.invitation(view)),
-        inProgress ? null : this.confirmation(view));
+        this.confirmation(view));
     }
 
     render() {

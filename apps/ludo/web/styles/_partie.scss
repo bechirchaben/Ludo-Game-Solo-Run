@@ -104,7 +104,8 @@ $cell: var(--ludo-cell-size);
 // Nom et passif des personnages de la case survolée ou focalisée. La hauteur réservée évite que la
 // page bouge à chaque case.
 .ludo-passives {
-  min-block-size: 4.5rem; margin-block-start: nyx.space(2); font-size: nyx.font-size(sm);
+  min-block-size: 5.5rem; margin-block-start: nyx.space(2); font-size: nyx.font-size(sm);
+  @include nyx.breakpoint(md) { min-block-size: 4.5rem; }
   > p { margin: 0 0 nyx.space(1); }
 }
 

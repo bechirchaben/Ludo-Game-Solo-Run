@@ -1,0 +1,107 @@
+/**
+ * Cas de concurrence CONC-01 à CONC-03 (S2-08, docs/architecture/concurrence.md) : de vraies
+ * requêtes simultanées contre une pile démarrée, ce que les tests PHP (un seul processus) ne
+ * peuvent pas faire.
+ *
+ *   node scripts/cas-concurrence.mjs [adresse]     (défaut : http://localhost:8080)
+ *
+ * À lancer sur une base de test : le script crée 5 comptes au nom tiré au hasard et une partie
+ * qui reste en cours. Aucune dépendance ; code de sortie 1 au premier écart.
+ */
+import { randomBytes, randomUUID } from 'node:crypto';
+
+const BASE = (process.argv[2] ?? 'http://localhost:8080').replace(/\/$/, '');
+const JOIN_ROUNDS = 5; // rejoindre une salle est limité à 10 essais par minute et par compte
+const ACTION_ROUNDS = 30;
+const PARALLEL_KEYS = 4; // copies simultanées de la même requête (CONC-03)
+
+const run = randomBytes(3).toString('hex');
+const password = randomBytes(16).toString('hex');
+
+/** Appel de l'API ; attend et recommence si la limite de débit est atteinte. */
+async function call(method, path, { token, body, key } = {}) {
+  const headers = { Accept: 'application/json' };
+  if (token !== undefined) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (key !== undefined) headers['Idempotency-Key'] = key;
+  const response = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await response.text();
+  if (response.status === 429) {
+    const seconds = Number(response.headers.get('retry-after') ?? 60);
+    console.log(`  (limite de débit : reprise dans ${seconds} s)`);
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    return call(method, path, { token, body, key });
+  }
+  return { status: response.status, json: text === '' ? null : JSON.parse(text) };
+}
+
+function check(condition, label, got) {
+  if (!condition) throw new Error(`${label} ; obtenu : ${JSON.stringify(got)}`);
+}
+
+/** Réponses résumées et triées : l'ordre d'arrivée des requêtes simultanées est libre. */
+const outcomes = (responses) => responses.map(({ status, json }) => (status === 200 ? '200' : `${status} ${json?.error?.code}`)).sort();
+
+function same(actual, expected, label) {
+  check(JSON.stringify(actual) === JSON.stringify(expected), `${label} : attendu ${JSON.stringify(expected)}`, actual);
+}
+
+async function ok(promise, label) {
+  const response = await promise;
+  check(response.status >= 200 && response.status < 300, label, response);
+  return response.json;
+}
+
+async function register(name) {
+  const nickname = `conc_${run}_${name}`;
+  const { token, user } = await ok(call('POST', '/api/auth/register', { body: { email: `${nickname}@exemple.test`, nickname, password } }), `inscription de ${nickname}`);
+  return { name, token, id: user.id };
+}
+
+const [host, second, third, ...rivals] = await Promise.all(['a', 'b', 'c', 'd', 'e'].map(register));
+const { gameId } = await ok(call('POST', '/api/games', { token: host.token, body: { visibility: 'public' } }), 'création');
+const join = (player) => call('POST', '/api/games/join', { token: player.token, body: { gameId } });
+await ok(join(second), 'deuxième joueur');
+await ok(join(third), 'troisième joueur');
+
+// CONC-01 : deux joueurs pour la quatrième et dernière place.
+for (let round = 1; round <= JOIN_ROUNDS; round += 1) {
+  const responses = await Promise.all(rivals.map(join));
+  same(outcomes(responses), ['200', '409 GAME_FULL'], `CONC-01, manche ${round}`);
+  const { players } = await ok(call('GET', `/api/games/${gameId}/state`, { token: host.token }), 'salle');
+  check(players.length === 4, `CONC-01, manche ${round} : 4 joueurs`, players.length);
+  await ok(call('POST', `/api/games/${gameId}/leave`, { token: rivals[responses.findIndex(({ status }) => status === 200)].token }), 'départ');
+}
+console.log(`CONC-01 : dernière place, ${JOIN_ROUNDS} manches, une seule arrivée à chaque fois.`);
+
+for (const player of [host, second, third]) {
+  await ok(call('POST', `/api/games/${gameId}/ready`, { token: player.token, body: { isReady: true } }), 'prêt');
+}
+let view = await ok(call('POST', `/api/games/${gameId}/start`, { token: host.token }), 'lancement');
+const tokenOfSeat = new Map(view.players.map(({ seat, user }) => [seat, [host, second, third].find(({ id }) => id === user.id).token]));
+
+// CONC-02 (clés différentes) et CONC-03 (même clé), une manche sur deux.
+const applied = { dice_rolled: 0, piece_moved: 0 };
+for (let round = 1; round <= ACTION_ROUNDS && view.status === 'in_progress'; round += 1) {
+  const token = tokenOfSeat.get(view.turn.seat);
+  const { version } = view;
+  const lastSeq = Math.max(...view.recentEvents.map(({ seq }) => seq));
+  const move = view.turn.state === 'move';
+  const body = { type: move ? 'move' : 'roll', expectedVersion: version, ...(move ? { character: view.turn.legalMoves[0].character } : {}) };
+  const sameKey = round % 2 === 0;
+  const key = randomUUID();
+  const keys = sameKey ? Array(PARALLEL_KEYS).fill(key) : [key, randomUUID()];
+  const label = `${sameKey ? 'CONC-03' : 'CONC-02'}, manche ${round} (${body.type})`;
+
+  const responses = await Promise.all(keys.map((value) => call('POST', `/api/games/${gameId}/actions`, { token, body, key: value })));
+
+  same(outcomes(responses), sameKey ? Array(PARALLEL_KEYS).fill('200') : ['200', '409 STALE_VERSION'], label);
+  view = await ok(call('GET', `/api/games/${gameId}/state`, { token }), 'état');
+  check(view.version === version + 1, `${label} : version ${version + 1}`, view.version);
+  const type = move ? 'piece_moved' : 'dice_rolled';
+  const events = view.recentEvents.filter((event) => event.seq > lastSeq && event.type === type);
+  check(events.length === 1, `${label} : un seul événement ${type}`, events);
+  applied[type] += 1;
+}
+check(applied.dice_rolled >= 2, 'au moins un lancer par cas', applied);
+console.log(`CONC-02 et CONC-03 : ${applied.dice_rolled} lancers et ${applied.piece_moved} déplacements en double, chacun appliqué une seule fois.`);

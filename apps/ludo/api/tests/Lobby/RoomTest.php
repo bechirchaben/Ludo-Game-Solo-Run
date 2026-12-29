@@ -7,7 +7,7 @@ namespace Ludo\Tests\Lobby;
 use Ludo\Game\InitialDealer;
 use Ludo\Lobby\DatabaseGameRoomRepository;
 use Ludo\Lobby\ExpireRoomsCommand;
-use Ludo\Tests\Support\ApiTestCase;
+use Ludo\Tests\Support\RoomTestCase;
 use Nyx\Config\Config;
 use Nyx\Console\ConsoleInput;
 use Nyx\Console\ConsoleOutput;
@@ -24,16 +24,8 @@ use Random\Randomizer;
  * transitions P3 à P6 : docs/conception/machines-a-etats.md. Horloge figée au 15/01/2027
  * 18:00 UTC ; hasard à graine fixe, donc tirages reproductibles.
  */
-final class RoomTest extends ApiTestCase
+final class RoomTest extends RoomTestCase
 {
-    private const PASSWORD = 'Un-Mot-De-Passe-27';
-
-    /** @var array<string, int> pseudonyme → identifiant */
-    private array $ids = [];
-
-    /** @var array<string, string> pseudonyme → jeton */
-    private array $tokens = [];
-
     protected function configure(Container $container): void
     {
         parent::configure($container);
@@ -319,7 +311,7 @@ final class RoomTest extends ApiTestCase
 
         $this->assertSame(200, $this->start('lina_3', $game)['status']);
         $this->assertRefused(409, 'GAME_ALREADY_STARTED', $this->start('lina_3', $game), 'déjà lancée');
-        $this->assertSame(1, $this->scalar('SELECT COUNT(*) FROM moves'));
+        $this->assertSame(1, $this->scalar('SELECT COUNT(*) FROM moves WHERE type = \'game_started\''));
     }
 
     /**
@@ -344,8 +336,9 @@ final class RoomTest extends ApiTestCase
         $row = $this->db->selectOne('SELECT started_at, turn_deadline FROM games WHERE id = ?', [$game]);
         $this->assertSame(['started_at' => '2027-01-15 18:00:00+00', 'turn_deadline' => null], $row);
 
-        $moves = $this->db->select('SELECT seq, round, type, user_id, is_automatic, params, randomness FROM moves WHERE game_id = ?', [$game]);
-        $this->assertCount(1, $moves);
+        $moves = $this->db->select('SELECT seq, round, type, user_id, is_automatic, params, randomness FROM moves WHERE game_id = ? ORDER BY seq', [$game]);
+        // Le premier joueur pioche aussitôt (règles § 4.1) : deuxième événement.
+        $this->assertSame(['game_started', 'card_drawn'], array_column($moves, 'type'));
         $this->assertSame([1, 0, 'game_started', null, false], [$moves[0]['seq'], $moves[0]['round'], $moves[0]['type'], $moves[0]['user_id'], $moves[0]['is_automatic']]);
         $draw = json_decode((string) $moves[0]['randomness'], true, 16, JSON_THROW_ON_ERROR);
         $this->assertTrue(is_array($draw));
@@ -376,7 +369,7 @@ final class RoomTest extends ApiTestCase
     {
         $game = $this->readyRoom('lina_3', 'sami_7', 'noe_4');
         $started = $this->start('lina_3', $game);
-        $row = $this->db->selectOne('SELECT randomness FROM moves WHERE game_id = ?', [$game]);
+        $row = $this->db->selectOne('SELECT randomness FROM moves WHERE game_id = ? AND seq = 1', [$game]);
         $draw = json_decode((string) ($row['randomness'] ?? ''), true, 16, JSON_THROW_ON_ERROR);
         $this->assertTrue(is_array($draw));
 
@@ -384,8 +377,10 @@ final class RoomTest extends ApiTestCase
         $seat = 0;
         foreach ($views as $name => $view) {
             ++$seat;
-            $this->assertSame($draw['hands'][$seat], $this->path($view['json'], 'me.hand'), "main de $name");
-            $this->assertSame([2, 2, 2], array_column((array) $this->path($view['json'], 'players'), 'cardCount'));
+            // Le premier joueur a pioché la carte du dessus en plus de ses deux cartes.
+            $drawn = $seat === $draw['firstSeat'] ? [$draw['decks']['day'][0]] : [];
+            $this->assertSame([...$draw['hands'][$seat], ...$drawn], $this->path($view['json'], 'me.hand'), "main de $name");
+            $this->assertSame(array_map(static fn (int $s): int => $s === $draw['firstSeat'] ? 3 : 2, [1, 2, 3]), array_column((array) $this->path($view['json'], 'players'), 'cardCount'));
             $this->assertSame([[
                 'seq' => 1,
                 'round' => 0,
@@ -393,9 +388,17 @@ final class RoomTest extends ApiTestCase
                 'type' => 'game_started',
                 'isAutomatic' => false,
                 'params' => ['firstSeat' => $draw['firstSeat']],
+            ], [
+                'seq' => 2,
+                'round' => 1,
+                'seat' => $draw['firstSeat'],
+                'type' => 'card_drawn',
+                'isAutomatic' => false,
+                'params' => [],
             ]], $this->path($view['json'], 'recentEvents'));
             $this->assertStringNotContainsString('randomness', $view['raw']);
-            $this->assertStringNotContainsString('decks', $view['raw']);
+            // Les paquets : leur nombre de cartes, jamais leur ordre (vérifié carte par carte ci-dessous).
+            $this->assertSame(['day' => ['drawCount' => count($draw['decks']['day']) - 1, 'discardCount' => 0], 'dark' => ['drawCount' => 12, 'discardCount' => 0]], $this->path($view['json'], 'board.decks'));
             // Aucun code de carte ailleurs que dans sa propre main.
             $rest = $view['json'];
             unset($rest['me']);
@@ -485,104 +488,5 @@ final class RoomTest extends ApiTestCase
     private function assertNotModified(array $response): void
     {
         $this->assertSame([304, '', 'no-store'], [$response['status'], $response['raw'], $response['headers']['cache-control'] ?? null]);
-    }
-
-    /** @param array{status: int, json: array<string, mixed>, headers: array<string, string>, raw: string} $response */
-    private function assertRefused(int $status, string $code, array $response, string $label): void
-    {
-        $this->assertSame([$status, $code], [$response['status'], $this->path($response['json'], 'error.code')], $label);
-    }
-
-    /** Salle publique créée par le premier joueur ; les autres arrivent dans l'ordre. */
-    private function room(string $host, string ...$others): int
-    {
-        $this->signUp($host);
-        $created = $this->call('POST', '/api/games', ['visibility' => 'public'], $this->as($host));
-        $this->assertSame(201, $created['status']);
-        $id = $this->path($created['json'], 'gameId');
-        $game = is_int($id) ? $id : 0;
-        foreach ($others as $name) {
-            $this->join($name, $game);
-        }
-
-        return $game;
-    }
-
-    private function readyRoom(string $host, string ...$others): int
-    {
-        $game = $this->room($host, ...$others);
-        foreach ([$host, ...$others] as $name) {
-            $this->ready($name, $game);
-        }
-
-        return $game;
-    }
-
-    private function join(string $name, int $game): void
-    {
-        $this->signUp($name);
-        $this->assertSame(200, $this->call('POST', '/api/games/join', ['gameId' => $game], $this->as($name))['status'], $name . ' arrive');
-    }
-
-    /** @return array{status: int, json: array<string, mixed>, headers: array<string, string>, raw: string} */
-    private function ready(string $name, int $game, bool $isReady = true): array
-    {
-        return $this->call('POST', "/api/games/$game/ready", ['isReady' => $isReady], $this->as($name));
-    }
-
-    /** @return array{status: int, json: array<string, mixed>, headers: array<string, string>, raw: string} */
-    private function start(string $name, int $game): array
-    {
-        return $this->call('POST', "/api/games/$game/start", null, $this->as($name));
-    }
-
-    /** @return array{status: int, json: array<string, mixed>, headers: array<string, string>, raw: string} */
-    private function leave(string $name, int $game): array
-    {
-        return $this->call('POST', "/api/games/$game/leave", null, $this->as($name));
-    }
-
-    /** @return array{status: int, json: array<string, mixed>, headers: array<string, string>, raw: string} */
-    private function state(string $name, int $game, ?string $since = null): array
-    {
-        return $this->call('GET', "/api/games/$game/state" . ($since === null ? '' : '?since=' . $since), null, $this->as($name));
-    }
-
-    /** @return array<string, string> */
-    private function as(string $name): array
-    {
-        return $this->bearer($this->tokens[$name] ?? throw new \LogicException('Compte inconnu : ' . $name));
-    }
-
-    private function signUp(string $name): void
-    {
-        if (isset($this->tokens[$name])) {
-            return;
-        }
-        // Une IP par compte : le compteur d'inscriptions (10 par minute) ne gêne pas le test.
-        $this->ip = sprintf('203.0.113.%d', 20 + count($this->tokens));
-        $response = $this->call('POST', '/api/auth/register', ['email' => $name . '@exemple.test', 'nickname' => $name, 'password' => self::PASSWORD]);
-        $this->assertSame(201, $response['status'], 'Inscription de ' . $name);
-        $id = $this->path($response['json'], 'user.id');
-        $token = $this->path($response['json'], 'token');
-        $this->ids[$name] = is_int($id) ? $id : 0;
-        $this->tokens[$name] = is_string($token) ? $token : '';
-    }
-
-    private function status(int $game): string
-    {
-        $status = $this->db->selectOne('SELECT status FROM games WHERE id = ?', [$game])['status'] ?? null;
-
-        return is_string($status) ? $status : '';
-    }
-
-    private function version(int $game): int
-    {
-        return $this->scalar('SELECT version FROM games WHERE id = ?', [$game]);
-    }
-
-    private function host(int $game): int
-    {
-        return $this->scalar('SELECT host_user_id FROM games WHERE id = ?', [$game]);
     }
 }

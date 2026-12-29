@@ -143,12 +143,12 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
 
     public function lockById(int $gameId): ?array
     {
-        return self::lockedRoom($this->db->selectOne('SELECT id, status, visibility, host_user_id FROM games WHERE id = :id FOR UPDATE', ['id' => $gameId]));
+        return self::lockedRoom($this->db->selectOne('SELECT id, version, status, visibility, host_user_id FROM games WHERE id = :id FOR UPDATE', ['id' => $gameId]));
     }
 
     public function lockByCode(string $code): ?array
     {
-        return self::lockedRoom($this->db->selectOne('SELECT id, status, visibility, host_user_id FROM games WHERE code = :code FOR UPDATE', ['code' => $code]));
+        return self::lockedRoom($this->db->selectOne('SELECT id, version, status, visibility, host_user_id FROM games WHERE code = :code FOR UPDATE', ['code' => $code]));
     }
 
     public function isActiveMember(int $gameId, int $userId): bool
@@ -299,6 +299,7 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
     {
         return $row === null ? null : [
             'id' => self::int($row['id'] ?? null),
+            'version' => self::int($row['version'] ?? null),
             'status' => self::string($row['status'] ?? null),
             'visibility' => self::string($row['visibility'] ?? null),
             'hostUserId' => self::int($row['host_user_id'] ?? null),

@@ -6,23 +6,20 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 29/12/2026 (session 27) |
-| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-06 terminés, S2-07 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 29/12/2026 (session 28) |
+| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-07 terminés, S2-08 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | v0.2.0 des frameworks et revue du Sprint 2 le 06/01 (v0.1.0 publiée le 27/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S2-07** (#44) : valider les choix du moteur de règles et **trancher la condition de victoire**, voir [decisions.md](decisions.md) :
-   - `game_finished` remplace `turn_ended` en fin de partie ; coups légaux recalculés, jamais enregistrés ;
-   - « trois 6 » compté après la malédiction ; tours de table comptés depuis la place du premier joueur, même parti ;
-   - passifs du Mage et du Voleur laissés à S3-01 et S3-08 ;
-   - **victoire** : avec 4 personnages, aucune des 6 000 parties simulées ne finit avant le 40e tour ; recommandation : 2 personnages.
-
-   Puis fusionner la PR de S2-07.
+1. **S2-08** (#45) : valider les choix des actions de jeu, voir [decisions.md](decisions.md), puis fusionner la PR :
+   - clé d'idempotence obligatoire, vérifiée avant la version ; refus 403, 409 et 422 journalisés ;
+   - le premier joueur pioche dès le lancement ;
+   - cas `CONC-` en script Node, dans la tâche Docker de la CI.
 2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S2-08** (#45) : brancher le moteur à la base et à l'API (`POST /actions`, `game_states`, `board` et `turn` de la vue).
+3. **S2-09** (#46) : écran de jeu : plateau, aperçu des coups, lancer et déplacer.
 4. **Points laissés par S1-01, S1-05 et S2-02 à S2-06** :
    - étape 3 de `/state` (échéance dépassée : action automatique) avec S3-04 ; le réveil du client à l'échéance est prêt et testé, mais sans effet d'ici là ;
    - commandes `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune (`rooms:expire` livrée par S2-05) ;
@@ -31,10 +28,27 @@
    - webhook « nouveau joueur » : l'événement `UserRegistered` existe, l'envoi signé vers n8n arrive avec S2-12 ;
    - secret HMAC côté n8n sans `$env` (S2-12) ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
-   - cas `CONC-` dans une tâche CI séparée (S2-08), dont `CONC-01` (deux joueurs pour la dernière place : les verrous sont déjà en place).
+   - durée des parties : à mesurer de nouveau avec les cartes (Sprint 3).
 5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 28 — 29/12/2026 — Actions de jeu par l'API, victoire à 2 personnages (S2-08)
+**Fait** :
+- **Ouverture.** PR #129 fusionnée (#44 terminé), choix du moteur validés ; #45 passé en cours, branche `feat/45-actions-partie`.
+- **Règle changée** : victoire à **2 personnages** arrivés (règles v1.1), dans le moteur, le jeu de démonstration, le contrat et les maquettes de fin de partie.
+- **API** ([GameCommandHandler.php](../../apps/ludo/api/src/Game/GameCommandHandler.php)) : `POST /api/games/{id}/actions` (lancer, déplacer) ; verrou, version, clé d'idempotence ; événements, état et version écrits ensemble.
+- **Journal des refus** (`action_logs`), écrit après l'annulation de la transaction.
+- **Vue** : `board`, `turn` et `result` remplis ; une partie jouée par l'API se rejoue à l'identique depuis la base.
+- **Concurrence** : [cas-concurrence.mjs](../../scripts/cas-concurrence.mjs), CONC-01 à 03, ajouté à la CI.
+- **Tests** : 10 tests PHP (INT-ACTION-01 à 07, INT-X1-01, INT-X2-01, INT-X17-01) ; 195 tests PHP sur PostgreSQL, 0 ignoré ; PHPStan niveau 9.
+- **Contre-épreuves** : 45 mutants de S2-08, 43 détectés, 2 sans effet observable ; 71 mutants du moteur, 71 détectés après le changement de règle.
+
+**En cours** : PR de S2-08 en revue.
+
+**Prochaine étape** : valider les choix de S2-08, fusionner, puis S2-09.
+
+**Blocages** : aucun. Réponse de S0-01 attendue avant le 31/12.
 
 ### Session 27 — 29/12/2026 — Moteur de règles : Ludo classique (S2-07)
 **Fait** :

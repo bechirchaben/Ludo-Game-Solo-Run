@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace Ludo\Game;
 
+use Ludo\Rules\GameEvent;
+use Ludo\Rules\GameState;
+use Ludo\Rules\Transition;
+
 /**
- * Partie lancée : cartes, lancement et événements (S2-05). Les actions (S2-08) écriront les
- * événements du moteur (`Ludo\Rules`) dans le même historique `moves`.
+ * Partie lancée : cartes, état courant et historique (S2-05, S2-08).
+ *
+ * `moves` est la source de vérité ; `game_states` n'en est qu'un résumé, réécrit dans la même
+ * transaction et supprimé à la fin de la partie (ADR 006).
  *
  * @phpstan-import-type Decks from InitialDealer
- * @phpstan-import-type InitialDeal from InitialDealer
+ * @phpstan-type FinalRank array{rank: int, seat: int, piecesArrived: int, finalProgress: int}
  * @phpstan-type PublicEvent array{seq: int, round: int, seat: int|null, type: string, isAutomatic: bool, params: object}
  *
  * @pattern Repository
@@ -24,20 +30,44 @@ interface GameRepositoryInterface
     public function decks(): array;
 
     /**
-     * Passe la partie `in_progress` (version + 1) et écrit `game_started`, premier événement
-     * de l'historique. À appeler sous le verrou de la partie.
-     *
-     * @param InitialDeal $deal
+     * Passe la partie `in_progress` et enregistre ses premiers événements. À appeler sous le
+     * verrou de la partie, comme `record`.
      */
-    public function start(int $gameId, array $deal, \DateTimeImmutable $now): void;
+    public function start(int $gameId, Transition $opening, \DateTimeImmutable $now): void;
 
     /**
-     * Mains distribuées au lancement, par place. **Donnée privée** : ne jamais renvoyer la
-     * main d'un autre joueur que celui qui demande.
+     * Enregistre une action : événements, nouvel état et version + 1. Si la partie est finie,
+     * fige aussi le classement et supprime l'état courant.
      *
-     * @return array<int, list<string>> vide si la partie n'est pas lancée
+     * @param string|null $idempotencyKey clé de l'intention, portée par le premier événement
      */
-    public function startingHands(int $gameId): array;
+    public function record(int $gameId, Transition $transition, ?string $idempotencyKey, \DateTimeImmutable $now): void;
+
+    /**
+     * État complet, ou null si la partie n'est pas en cours. **Contient les mains et l'ordre
+     * des paquets** : seul `GameViewBuilder` décide de ce qui en sort.
+     */
+    public function state(int $gameId): ?GameState;
+
+    /** Place du joueur dans la partie, même s'il l'a quittée ; null s'il n'en est pas membre. */
+    public function seatOf(int $gameId, int $userId): ?int;
+
+    /** Événement déjà enregistré avec cette clé d'idempotence. */
+    public function eventByKey(int $gameId, string $idempotencyKey): ?GameEvent;
+
+    /**
+     * Historique complet, tirages compris, à donner à `GameReducer::replay`. **Donnée privée.**
+     *
+     * @return list<GameEvent>
+     */
+    public function history(int $gameId): array;
+
+    /**
+     * Motif de fin et classement figé ; null si la partie n'est pas terminée.
+     *
+     * @return array{endReason: string, ranking: list<FinalRank>}|null
+     */
+    public function result(int $gameId): ?array;
 
     /**
      * Derniers événements, du plus ancien au plus récent, sans leurs tirages (`randomness`).

@@ -17,6 +17,9 @@ namespace Ludo\Rules;
  */
 final class GameReducer
 {
+    /** Personnages à amener à l'arrivée pour gagner (règles § 9.3, changé de 4 à 2 le 29/12/2026). */
+    public const PIECES_TO_WIN = 2;
+
     public function __construct(private readonly MoveRules $rules)
     {
     }
@@ -111,7 +114,7 @@ final class GameReducer
         if ($captured !== null) {
             $this->place($state, $captured->int('seat'), $captured->string('character'), Track::BASE);
         }
-        // Si c'était le 4e personnage arrivé, `game_finished` suit et ferme le tour.
+        // Si ce coup donne la victoire, `game_finished` suit et ferme le tour.
         $state->turn['state'] = $this->rules->grantsExtraRoll($state->turn['dice']['value'] ?? 0, $captured !== null) ? 'bonus_roll' : 'end';
         $state->turn['decided'] = $state->turn['decided'] || !$isAutomatic;
     }
@@ -173,7 +176,7 @@ final class GameReducer
 
     public function hasWon(GameState $state, int $seat): bool
     {
-        return $this->score($state, $seat)['piecesArrived'] === count(MoveRules::CHARACTERS);
+        return $this->score($state, $seat)['piecesArrived'] >= self::PIECES_TO_WIN;
     }
 
     /**

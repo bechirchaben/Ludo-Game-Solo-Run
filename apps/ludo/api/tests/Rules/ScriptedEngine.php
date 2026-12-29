@@ -15,6 +15,11 @@ final class ScriptedEngine implements Engine
     /** @var list<int> */
     private array $dice = [];
 
+    /** @param Engine|null $fallback hasard des tirages non prévus (mélanges) ; null : ils sont une erreur */
+    public function __construct(private readonly ?Engine $fallback = null)
+    {
+    }
+
     public function willRoll(int ...$values): void
     {
         $this->dice = array_values($values);
@@ -22,7 +27,10 @@ final class ScriptedEngine implements Engine
 
     public function generate(): string
     {
-        $value = array_shift($this->dice) ?? throw new \LogicException('Tirage non prévu par le test.');
+        $value = array_shift($this->dice);
+        if ($value === null) {
+            return $this->fallback?->generate() ?? throw new \LogicException('Tirage non prévu par le test.');
+        }
 
         return pack('V', $value - 1);
     }

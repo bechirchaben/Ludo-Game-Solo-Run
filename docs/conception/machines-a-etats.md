@@ -44,7 +44,7 @@ stateDiagram-v2
 | P4 | `waiting`, `ready` | `leave` | 👤 | Joueur membre de la salle | `waiting`, ou `cancelled` s'il ne reste personne | Si l'hôte part, le rôle passe au joueur arrivé le plus tôt |
 | P5 | `ready` | `start` | 👤 | Demandeur = hôte, 3-4 joueurs tous prêts | `in_progress` | Tirage du premier joueur, mélange des 2 paquets, 2 cartes Jour par joueur, tour de table 1, phase Jour, début du premier tour (§ 2) |
 | P6 | `waiting`, `ready` | `expire` | ⚙ (commande planifiée) | 30 min sans événement | `cancelled` | — |
-| P7 | `in_progress` | `finish` | ⚙ | Un joueur a ses 4 personnages arrivés, **ou** fin du 40e tour de table, **ou** un seul joueur actif restant | `finished` | Classement figé (règles § 9.3), statistiques, webhook `game.finished` |
+| P7 | `in_progress` | `finish` | ⚙ | Un joueur a 2 personnages arrivés, **ou** fin du 40e tour de table, **ou** un seul joueur actif restant | `finished` | Classement figé (règles § 9.3), statistiques, webhook `game.finished` |
 
 La **revanche** ne fait pas revivre une partie terminée : elle crée une **nouvelle** partie `waiting` avec les mêmes joueurs (transition P1).
 
@@ -101,7 +101,7 @@ L'abandon du joueur actif (`abandon`) est possible depuis **tout état stable** 
 | T13 | `rolling` | — | ⚙ | Au moins un coup légal | `move` | Valeur du dé enregistrée (règles § 4.4) ; échéance = maintenant + 30 s |
 | T14 | `move` | `move` | 👤 | Son tour ; coup dans la liste des coups légaux | `resolve` | Déplacement ; « a décidé » = vrai |
 | T15 | `move` | `timeout` | ⏱ | Échéance dépassée | `resolve` | Coup du personnage le plus avancé (règles § 8) |
-| T16 | `resolve` | — | ⚙ | 4e personnage arrivé | `end` | La partie passe en `finished` (P7) |
+| T16 | `resolve` | — | ⚙ | 2e personnage arrivé | `end` | La partie passe en `finished` (P7) |
 | T17 | `resolve` | — | ⚙ | Valeur du dé 6 (hors *Dé Pipé*) **ou** capture par déplacement, et partie non gagnée | `bonus_roll` | Bonus de capture : +1 carte si main < 4 ; échéance = maintenant + 30 s |
 | T18 | `resolve` | — | ⚙ | Sinon | `end` | — |
 | T19 | `action`, `move`, `bonus_roll` | `abandon` | 👤 | Joueur actif de la partie | `end` | Le joueur passe `abandoned` (§ 3) |
@@ -217,7 +217,7 @@ Chaque transition qui modifie la partie produit **un événement** enregistré d
 | `piece_moved` | `character`, `to`, `captured` (place et personnage, ou `null`) | — |
 | `turn_ended` | `reason` : `moved`, `no_move`, `three_sixes` ou `left` | — |
 | `player_abandoned`, `player_excluded` | vide | — |
-| `game_finished` | `endReason` : `all_pieces_arrived`, `round_limit` ou `last_player_standing` | — |
+| `game_finished` | `endReason` : `pieces_arrived`, `round_limit` ou `last_player_standing` | — |
 
 Quand la partie s'arrête, `game_finished` **remplace** `turn_ended` : il n'y a pas de joueur suivant.
 

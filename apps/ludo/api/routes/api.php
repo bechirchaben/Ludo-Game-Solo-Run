@@ -15,17 +15,21 @@ declare(strict_types=1);
  *   limite générale (RATE_LIMIT_PER_MINUTE), comptée par compte, ou par IP sans jeton ;
  *   rejoindre une salle a aussi son compteur, par compte (RATE_LIMIT_JOIN_PER_MINUTE), contre
  *   les essais de codes d'invitation au hasard ;
+ * - ApiKeyMiddleware (🛡) remplace AuthMiddleware sur les routes d'administration ; le débit y
+ *   est compté avant, par IP, pour que les essais de clés soient limités eux aussi ;
  * - ETagMiddleware en dernier, au plus près du contrôleur : 304 si la réponse n'a pas changé.
  */
 
 use Ludo\Account\AuthController;
 use Ludo\Account\ProfileController;
+use Ludo\Admin\AdminController;
 use Ludo\Game\ActionController;
 use Ludo\Game\RefusalLogMiddleware;
 use Ludo\Health\HealthController;
 use Ludo\Lobby\LobbyController;
 use Ludo\Lobby\RoomController;
 use Nyx\Config\Config;
+use Nyx\Middleware\ApiKeyMiddleware;
 use Nyx\Middleware\AuthMiddleware;
 use Nyx\Middleware\ETagMiddleware;
 use Nyx\Middleware\RateLimitMiddleware;
@@ -61,5 +65,13 @@ return static function (Router $router, Config $config): void {
 
         // Partie (S2-08) : opération 20, seul point d'entrée des actions ; chaque refus est journalisé.
         $r->post('/games/{gameId:int}/actions', [ActionController::class, 'submit'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class, RefusalLogMiddleware::class);
+
+        // Administration (S2-12) : opérations 27 à 30, réservées à n8n (X-Admin-Key).
+        $r->group('/admin', [RateLimitMiddleware::class, ApiKeyMiddleware::class], static function (Router $admin): void {
+            $admin->get('/reports', [AdminController::class, 'reports']);
+            $admin->post('/messages/{messageId:int}/hide', [AdminController::class, 'hide']);
+            $admin->post('/messages/{messageId:int}/restore', [AdminController::class, 'restore']);
+            $admin->get('/stats', [AdminController::class, 'stats']);
+        });
     });
 };

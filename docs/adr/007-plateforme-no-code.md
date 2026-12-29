@@ -70,6 +70,20 @@ Calcul : somme des notes × poids. Par exemple, n8n obtient 5×3 + 4×2 + 4×3 +
 - ⚠️ n8n n'a pas de vérification HMAC intégrée au nœud Webhook. La vérification se fait par un nœud Crypto ou Code, en **comparaison à temps constant** dans le nœud Code (`crypto.timingSafeEqual`). Un test de recette (S4-02) envoie une signature fausse et vérifie que le scénario s'arrête.
 - ⚠️ La licence peut évoluer. C'est suivi par la veille ci-dessous ; la sortie serait Node-RED (deuxième de la grille, à un point), car les workflows n'appellent que des webhooks et l'API HTTP.
 
+## Mise en œuvre (S2-12, 29/12/2026)
+
+Ces points précisent la décision, qui ne change pas.
+
+| Prévu | Livré | Raison |
+|---|---|---|
+| Secret HMAC côté n8n : emplacement non fixé | Identifiant n8n **chiffré**, lu par le nœud Crypto | `$env` est bloqué par défaut depuis n8n 2.0 ; le secret n'apparaît ni dans l'export JSON, ni dans l'environnement de n8n |
+| `crypto.timingSafeEqual` dans le nœud Code | Boucle qui compare tous les caractères (OU exclusif) | n8n interdit `require('crypto')` par défaut ; la boucle ne s'arrête pas au premier caractère faux |
+| Signature fausse : scénario arrêté | Réponse **401**, puis arrêt ; aucun champ du corps n'est transmis | Le refus est visible dans `webhook_logs` |
+| Jusqu'à 5 tentatives | 1re après la réponse au joueur ; les suivantes par le planificateur (`webhooks:retry`), après 1, 5, 15 et 60 min | Attendre dans PHP occuperait des processus pendant une panne de n8n |
+| Doublon ignoré par n8n | Nœud *Remove Duplicates* sur `X-Nyx-Delivery`, après la réponse 200 | L'API ne renvoie pas un envoi déjà traité |
+
+Workflow : [evenements-verifies.json](../../nocode/evenements-verifies.json). Les automatisations de S3-10 se branchent après son dernier nœud, « Événement vérifié ».
+
 ## Veille et sources (consultées le 22/12/2026)
 
 | Source | Ce qu'elle établit |

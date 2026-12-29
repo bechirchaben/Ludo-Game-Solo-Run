@@ -96,6 +96,9 @@
 | Lister les routes | `docker compose exec php php bin/nyx routes:list` |
 | Tests PHP (framework et jeu) | `docker compose exec php php bin/nyx test [filtre]` |
 | Annuler les salles d'attente inactives depuis 30 min (lancée par le planificateur) | `docker compose exec php php bin/nyx rooms:expire` |
+| Renvoyer les webhooks en échec (lancée chaque minute par le planificateur) | `docker compose exec php php bin/nyx webhooks:retry` |
+| Installer dans n8n le secret des webhooks et les workflows de `nocode/` (relançable) | `sh scripts/installer-n8n.sh` |
+| Webhooks et clé d'administration sur la vraie pile, contre une **base de test** (crée un compte) | `sh scripts/installer-n8n.sh && node scripts/cas-webhooks.mjs` |
 | État des migrations | `docker compose exec php php bin/nyx migrate:status` |
 | Tests du framework PHP seul | `docker compose exec php php /var/www/frameworks/nyx-php/bin/run-tests.php [filtre]` |
 | Tests JS (nyx-js, client du jeu, mini-application) | `node --test "frameworks/nyx-js/tests/**/*.test.js" "apps/ludo/web/tests/**/*.test.js" "apps/todo-demo/tests/**/*.test.js"` (Node 22 ; un dossier seul n'est pas accepté) |

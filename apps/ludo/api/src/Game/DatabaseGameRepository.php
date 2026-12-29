@@ -113,7 +113,12 @@ final class DatabaseGameRepository implements GameRepositoryInterface
 
     public function result(int $gameId): ?array
     {
-        $end = $this->db->selectOne('SELECT params->>\'endReason\' AS reason FROM moves WHERE game_id = :game AND type = \'game_finished\'', ['game' => $gameId]);
+        $end = $this->db->selectOne(
+            'SELECT m.params->>\'endReason\' AS reason, m.round, EXTRACT(EPOCH FROM g.finished_at - g.started_at) AS seconds
+               FROM moves m JOIN games g ON g.id = m.game_id
+              WHERE m.game_id = :game AND m.type = \'game_finished\'',
+            ['game' => $gameId],
+        );
         if ($end === null) {
             return null;
         }
@@ -122,7 +127,7 @@ final class DatabaseGameRepository implements GameRepositoryInterface
             ['game' => $gameId],
         );
 
-        return ['endReason' => self::string($end['reason'] ?? null), 'ranking' => array_map(static fn (array $row): array => [
+        return ['endReason' => self::string($end['reason'] ?? null), 'rounds' => self::int($end['round'] ?? null), 'durationSeconds' => self::int($end['seconds'] ?? null), 'ranking' => array_map(static fn (array $row): array => [
             'rank' => self::int($row['final_rank'] ?? null),
             'seat' => self::int($row['seat'] ?? null),
             'piecesArrived' => self::int($row['pieces_arrived'] ?? null),

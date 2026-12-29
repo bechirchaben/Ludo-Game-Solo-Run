@@ -62,7 +62,7 @@ jobs:
         run: composer install --no-interaction --no-progress --prefer-dist
       - name: PHPStan (niveau 9)
         run: vendor/bin/phpstan analyse --no-progress --error-format=github
-      # Sans PostgreSQL, les 5 tests d'intégration sont ignorés ici : ils passent dans la tâche docker.
+      # Sans PostgreSQL, les tests d'intégration sont ignorés ici : ils passent dans la tâche docker.
       - name: Tests PHP (framework et jeu)
         working-directory: apps/ludo/api
         run: php bin/nyx test
@@ -154,6 +154,8 @@ jobs:
           [ "$ok" = t ] || { echo "::error::jeu de démonstration incomplet (≥ 50 joueurs, ≥ 1 000 parties terminées)"; exit 1; }
       - name: Requêtes simultanées contre la vraie pile (CONC-01 à 03, S2-08)
         run: node scripts/cas-concurrence.mjs http://localhost:8080
+      - name: Webhooks signés vérifiés par n8n, clé d'administration (INT-HMAC, INT-ADMIN, S2-12)
+        run: sh scripts/installer-n8n.sh && node scripts/cas-webhooks.mjs
       - name: Aucune erreur PHP dans les journaux
         run: |
           if docker compose logs php scheduler | grep -iE 'PHP (Fatal|Warning|Parse|Deprecated)'; then exit 1; fi

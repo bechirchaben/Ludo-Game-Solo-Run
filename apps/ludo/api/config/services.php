@@ -18,6 +18,8 @@ use Ludo\Account\AccountRepositoryInterface;
 use Ludo\Account\DatabaseAccountRepository;
 use Ludo\Account\DatabaseSessionTokens;
 use Ludo\Account\SessionTokensInterface;
+use Ludo\Admin\DatabaseModerationRepository;
+use Ludo\Admin\ModerationRepositoryInterface;
 use Ludo\Game\DatabaseGameRepository;
 use Ludo\Game\GameRepositoryInterface;
 use Ludo\Health\DatabaseProbeInterface;
@@ -26,6 +28,10 @@ use Ludo\Lobby\DatabaseGameRoomRepository;
 use Ludo\Lobby\GameRoomRepositoryInterface;
 use Ludo\Lobby\InviteCodeGeneratorInterface;
 use Ludo\Lobby\RandomInviteCodeGenerator;
+use Ludo\Webhook\DatabaseWebhookLog;
+use Ludo\Webhook\WebhookListener;
+use Ludo\Webhook\WebhookLogInterface;
+use Ludo\Webhook\WebhookSender;
 use Nyx\Config\Config;
 use Nyx\Container\Container;
 use Nyx\Container\ContainerInterface;
@@ -39,6 +45,7 @@ use Nyx\Http\DeferredTaskQueue;
 use Nyx\Http\ExceptionHandlerInterface;
 use Nyx\Http\JsonExceptionHandler;
 use Nyx\Http\Kernel;
+use Nyx\Middleware\ApiKeyMiddleware;
 use Nyx\Middleware\CorsMiddleware;
 use Nyx\Middleware\ErrorHandlerMiddleware;
 use Nyx\Middleware\JsonBodyMiddleware;
@@ -51,6 +58,9 @@ use Nyx\Routing\ControllerInvoker;
 use Nyx\Routing\Router;
 use Nyx\Routing\RoutingHandler;
 use Nyx\Support\ClockInterface;
+use Nyx\Support\CurlHttpClient;
+use Nyx\Support\HmacSigner;
+use Nyx\Support\HttpClientInterface;
 use Nyx\Support\LoggerInterface;
 use Nyx\Support\SystemClock;
 use Nyx\Validation\RuleFactory;
@@ -118,10 +128,37 @@ return static function (Container $container): void {
     // Règles de validation partagées : celles que l'application enregistre (register()) servent partout.
     $container->singleton(RuleFactory::class);
 
-    // Écouteurs créés par le conteneur au moment de l'envoi (webhooks : S2, #49).
-    $container->singleton(EventDispatcherInterface::class, static fn (ContainerInterface $c): EventDispatcher => new EventDispatcher(
-        static fn (string $class): object => $c->get($class),
+    // Routes d'administration (S2-12) : clé dédiée à n8n. Absente ou trop courte, elle fait
+    // échouer ces routes seulement (500), jamais les ouvrir.
+    $container->singleton(ApiKeyMiddleware::class, static fn (ContainerInterface $c): ApiKeyMiddleware => new ApiKeyMiddleware(
+        'X-Admin-Key',
+        $c->get(Config::class)->string('ADMIN_API_KEY'),
     ));
+    $container->bind(ModerationRepositoryInterface::class, DatabaseModerationRepository::class);
+
+    // Webhooks signés vers n8n (S2-12).
+    $container->singleton(HttpClientInterface::class, CurlHttpClient::class);
+    $container->bind(WebhookLogInterface::class, DatabaseWebhookLog::class);
+    $container->singleton(WebhookSender::class, static fn (ContainerInterface $c): WebhookSender => new WebhookSender(
+        $c->get(HttpClientInterface::class),
+        new HmacSigner($c->get(Config::class)->string('WEBHOOK_SECRET'), $c->get(ClockInterface::class)),
+        $c->get(WebhookLogInterface::class),
+        $c->get(ClockInterface::class),
+        $c->get(Config::class)->string('WEBHOOK_URL'),
+    ));
+
+    // Les webhooks partent après la réponse (DeferredTaskQueue). L'écouteur n'est créé qu'à ce
+    // moment : une configuration incomplète est journalisée, elle ne gêne jamais le joueur.
+    $container->singleton(EventDispatcherInterface::class, static function (ContainerInterface $c): EventDispatcher {
+        $dispatcher = new EventDispatcher(static fn (string $class): object => $c->get($class));
+        foreach (WebhookListener::EVENTS as $type) {
+            $dispatcher->listen($type, static fn (object $event) => $c->get(DeferredTaskQueue::class)->defer(
+                static fn () => $c->get(WebhookListener::class)($event),
+            ));
+        }
+
+        return $dispatcher;
+    });
 
     // Les routes lisent la configuration (limites de débit propres à une route).
     $container->singleton(Router::class, static function (ContainerInterface $c): Router {

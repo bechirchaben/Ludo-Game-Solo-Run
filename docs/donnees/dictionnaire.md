@@ -178,9 +178,9 @@ Les autres codes du jeu ne sont pas des tables, mais des valeurs fixes du moteur
 |---|---|---|---|---|
 | `id` | `bigint` | PK | identité | — |
 | `event` | `varchar(30)` | NOT NULL, `CHECK (event IN ('game.finished','message.reported','user.registered'))` | — | Liste à compléter par migration |
-| `payload` | `jsonb` | NOT NULL | — | Corps signé. **Données minimales** : identifiants et pseudonymes, jamais d'e-mail |
+| `payload` | `jsonb` | NOT NULL | — | Contenu envoyé, **sans le texte d'un message signalé** : il est relu dans `messages` à chaque envoi (S2-12). **Données minimales** : identifiants et pseudonymes, jamais d'e-mail |
 | `http_status` | `smallint` | — | — | Réponse de n8n ; NULL si n8n est injoignable |
-| `attempt` | `smallint` | NOT NULL, `CHECK (attempt BETWEEN 1 AND 5)` | 1 | Nouvel essai en cas d'échec |
+| `attempt` | `smallint` | NOT NULL, `CHECK (attempt BETWEEN 1 AND 5)` | 1 | Une ligne par tentative ; nouvel essai après 1, 5, 15 puis 60 min |
 | `duration_ms` | `integer` | `CHECK (duration_ms >= 0)` | — | — |
 | `error` | `text` | — | — | Message d'erreur technique |
 | `sent_at` | `timestamptz` | NOT NULL | `now()` | — |

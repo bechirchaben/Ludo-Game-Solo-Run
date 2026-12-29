@@ -87,11 +87,11 @@
 | B6 Contrastes, pas la couleur seule, formulaires | jeu | S0-17, S2-02 | ☐ (conception faite : 149 contrastes vérifiés, composants compris, couleur + forme + lettre ; reste l'implémentation S2-02) |
 | B6 Audit RGAA 5 écrans + NVDA + taux + plan | docs/accessibilite | S4-04 | ☐ |
 | B7 Grille de choix no code (≥ 5 critères, ≥ 2 plateformes) + ADR | docs/adr/007 | S0-16 | ☑ |
-| B7 Webhooks HMAC ≥ 3 événements + routes admin à clé dédiée | API | S2-12 | ☐ |
+| B7 Webhooks HMAC ≥ 3 événements + routes admin à clé dédiée | `apps/ludo/api/src/Webhook/`, `src/Admin/` ; cas INT-HMAC-01 à 03, INT-ADMIN-01 à 05 | S2-12 | ☑ (`message.reported` est prêt et testé ; le jeu l'émettra avec le signalement, S3-05) |
 | B7 ≥ 2 automatisations (déclencheur, condition, action) | nocode/ | S3-10, S3-11 | ☐ |
 | B7 Outil interne + note d'amélioration | nocode/, docs/nocode | S3-12 | ☐ |
 | B7 Mesure de sobriété | docs/nocode | S3-11 | ☐ |
-| B7 ≥ 2 mécanismes de sécurité de l'intégration | API + n8n | S2-12 | ☐ |
+| B7 ≥ 2 mécanismes de sécurité de l'intégration | Signature HMAC horodatée, clé d'administration à portée limitée, journal des envois ; vérifiés avec le vrai n8n (`scripts/cas-webhooks.mjs`) | S2-12 | ☑ |
 | B8 Brique d'IA utile + fonctionnement démontré | API | S3-13 | ☐ |
 | B8 Erreur / lenteur / indisponibilité + coût mesuré | docs | S3-13 | ☐ |
 | B8 Service tiers, aucun secret côté client | API | S3-13 | ☐ |

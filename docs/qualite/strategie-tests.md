@@ -65,8 +65,8 @@ Chaque critère d'acceptation d'une user story (format « Étant donné… quand
 | US-16 | Signaler un message | INT, SEC | `INT-CHAT` (signalement compté une fois), `INT-HMAC` (webhook émis, signé et journalisé) |
 | US-17 | Classement et revanche | INT, A11Y, REC | `RULE-END-01` à `03` (victoire, limite, départs ; S2-07), `INT-GAME` (§ 9.3 sans égalité, invitations), `A11Y-END` (tableau), `REC-02` |
 | US-18 | Rejeu pas à pas | INT, RULE, A11Y | `RULE-REPLAY-01` et `02` (60 parties rejouées, état identique après chaque événement ; S2-07), `INT-REPLAY` (état final reconstruit identique, sans tirage), `A11Y-REPLAY` (pause, annonces) |
-| US-19 | Modération sans tout lire | REC-NC, INT, SEC | `REC-NC-01` (signalé 3 fois → masqué), `INT-AI` (repli si l'IA ne répond pas en 5 s), `SEC-HMAC` |
-| US-20 | Récapitulatif hebdomadaire | REC-NC | `REC-NC-02` (déclenchement du lundi, route d'administration à clé) |
+| US-19 | Modération sans tout lire | REC-NC, INT, SEC | `REC-NC-01` (signalé 3 fois → masqué), `INT-AI` (repli si l'IA ne répond pas en 5 s), `INT-HMAC-01` à `03`, `INT-ADMIN-01` à `04` (S2-12) |
+| US-20 | Récapitulatif hebdomadaire | REC-NC | `REC-NC-02` (déclenchement du lundi, route d'administration à clé), `INT-ADMIN-05` (statistiques ; S2-12) |
 | US-21 | Export et suppression | INT, SEC | `INT-GDPR` (export sans données d'autrui, anonymisation), `SEC-AUTHZ` |
 | US-22 | Tour Nocturne | RULE, A11Y | `RULE-NIGHT` (déclenchement, pièges tirés et enregistrés), `A11Y-GAME` (thème nuit, contraste) |
 | US-23 | Classement général | INT, PERF, A11Y | `INT-RANKING` (pagination, vue SQL), `PERF-SQL`, `A11Y-RANKING` (vrai tableau) |
@@ -89,7 +89,7 @@ Chaque risque de [risques.md](../conception/risques.md) a au moins un type de te
 | R09 XSS | 9 | JS, SEC, REC | `JS-H` : une chaîne `<img onerror>` devient un nœud texte ; recette : chat et pseudonyme affichés en texte brut ; en-tête CSP présent |
 | R10 Injection SQL | 6 | INT, STAT | Code `' OR 1=1 --` : 404 normal ; `grep` : aucune requête par concaténation |
 | R11 Vol de session, force brute | 6 | INT, SEC | Jeton expiré ou révoqué : 401 ; 10 échecs rapides : 429 |
-| R12 Webhook falsifié ou rejoué | 3 | INT, REC-NC | L'API signe chaque webhook sortant (`INT-HMAC` : signature recalculée identique, horodatage présent) ; signature modifiée ou horodatage de plus de 5 min : refusé par n8n (`REC-NC-01`, scénario arrêté) ; clé d'administration sur une route de jeu : 403 (`INT-ADMIN`) |
+| R12 Webhook falsifié ou rejoué | 3 | INT, REC-NC | L'API signe chaque webhook sortant (`INT-HMAC` : signature recalculée identique, horodatage présent ; S2-12) ; signature modifiée ou horodatage de plus de 5 min : refusé par n8n (401, vérifié dans la CI par [cas-webhooks.mjs](../../scripts/cas-webhooks.mjs)) ; clé d'administration sur une route de jeu : **401**, car elle vaut une absence de jeton (`INT-ADMIN-01`) |
 | R13 Fuite d'un secret | 3 | STAT, SEC | Recherche de clés dans le dépôt et dans le JS servi ; audit Strix |
 | R14 IA indisponible ou lente | 4 | INT, REC | IA simulée injoignable : message mis en file humaine ; coût mesuré |
 | R15 Réseau instable | 4 | JS, REC | `JS-POLLER` (temporisation croissante) ; réseau coupé 10 s : bandeau, puis reprise sans rechargement |
@@ -141,7 +141,7 @@ Un identifiant n'est **jamais réutilisé** : un cas supprimé garde son numéro
 | Sprint | Familles de cas ajoutées |
 |---|---|
 | 1 | `STAT-`, `PHP-` (nyx-php), `JS-` (nyx-js) |
-| 2 | `RULE-T*`, `INT-AUTH`, `JS-AUTH`, `INT-PROFILE`, `JS-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `JS-ROOM`, `JS-SYNC`, `JS-GAME`, `JS-GRID`, `JS-UI`, `JS-TODO`, `INT-X*`, `INT-HMAC`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
+| 2 | `RULE-T*`, `INT-AUTH`, `JS-AUTH`, `INT-PROFILE`, `JS-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `JS-ROOM`, `JS-SYNC`, `JS-GAME`, `JS-GRID`, `JS-UI`, `JS-TODO`, `INT-X*`, `INT-HMAC`, `INT-ADMIN`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
 | 3 | `RULE-` des cartes, capacités, passifs et de la nuit, `RULE-AUTO`, `INT-CHAT`, `INT-GAME`, `INT-REPLAY`, `INT-AI`, `INT-GDPR`, `REC-NC-01` et `REC-NC-02`, `PERF-SQL` |
 | 4 | Campagne complète, audits, `REC-` restants |
 

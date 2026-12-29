@@ -843,7 +843,7 @@ paths:
       tags: [Administration]
       operationId: adminHideMessage
       summary: Masquer un message pour tous
-      description: Idempotente (déjà masqué → 200). `by` = `auto` pour l'automatisation, `moderator` pour une décision humaine.
+      description: Idempotente (déjà masqué → 200). `by` = `auto` pour l'automatisation, `moderator` pour une décision humaine. La première décision est gardée. Un message jamais signalé répond 404.
       security:
         - adminKey: []
       parameters:
@@ -865,6 +865,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /api/admin/messages/{messageId}/restore:
@@ -872,7 +873,7 @@ paths:
       tags: [Administration]
       operationId: adminRestoreMessage
       summary: Rétablir un message masqué
-      description: Idempotente (déjà visible → 200).
+      description: Idempotente (déjà visible → 200). Un message jamais signalé répond 404.
       security:
         - adminKey: []
       parameters:
@@ -886,6 +887,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /api/admin/stats:
@@ -915,6 +917,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   # ───────────────────────── Technique ─────────────────────────
@@ -998,7 +1001,7 @@ webhooks:
                       properties:
                         messageId: { type: integer, format: int64 }
                         gameId: { type: integer, format: int64 }
-                        body: { type: string, maxLength: 280, description: "Texte du message, pour l'alerte de modération." }
+                        body: { type: string, maxLength: 280, description: "Texte du message, pour l'alerte de modération ; vide s'il a été supprimé entre-temps. Jamais écrit dans webhook_logs." }
                         reportCount: { type: integer, minimum: 1 }
                         aiVerdict: { $ref: '#/components/schemas/AiVerdict' }
       responses:

@@ -8,6 +8,9 @@ Tags Git : `php-vX.Y.Z`.
 
 ### Ajouté
 - **Règle de validation `boolean`** (S2-05, #42) : vrai booléen JSON seulement (`true` ou `false`), sans conversion de `"true"`, `1` ou `0`. Le composant compte 10 règles.
+- **`HmacSigner`** (S2-12, #49) : signe `"<horodatage>.<corps>"` en HMAC-SHA256 et vérifie une signature (temps constant, écart d'horodatage toléré). Refuse un secret de moins de 32 caractères.
+- **`HttpClientInterface`** et **`CurlHttpClient`** (S2-12, #49) : client HTTP sortant, délai obligatoire, HTTP et HTTPS seulement, redirections non suivies, retours à la ligne refusés dans les en-têtes. Une absence de réponse lève `HttpClientException`. Demande l'extension PHP `curl`.
+- **`ApiKeyMiddleware`** (S2-12, #49) : protège un groupe de routes par une clé d'au moins 32 caractères, lue dans un en-tête. 401 si elle manque ou est fausse, 403 si un jeton Bearer est présenté à la place.
 
 ### Modifié
 - **`SlidingWindowRateLimiter`** (S2-02, #39) : le constructeur reçoit une `Connection` au lieu d'un objet `PDO`. Les requêtes restent préparées, et la transaction devient un point de sauvegarde si l'appelant en a déjà ouvert une. Changement incompatible pour qui construisait le limiteur à la main ; aucune application publiée n'est concernée (version 0.x).

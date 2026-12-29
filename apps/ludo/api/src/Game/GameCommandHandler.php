@@ -10,6 +10,7 @@ use Ludo\Rules\GameEngine;
 use Ludo\Rules\GameState;
 use Ludo\Rules\IllegalActionException;
 use Ludo\Rules\Transition;
+use Nyx\Event\EventDispatcherInterface;
 use Nyx\Http\HttpException;
 use Nyx\Support\ClockInterface;
 
@@ -22,7 +23,8 @@ use Nyx\Support\ClockInterface;
  * 3. (échéance du minuteur : S3-04) ;
  * 4. la partie est en cours et la version attendue est la version courante ;
  * 5. le moteur de règles accepte l'action ;
- * 6. événements, état et version sont écrits ensemble.
+ * 6. événements, état et version sont écrits ensemble ;
+ * 7. après le COMMIT seulement, une partie finie est annoncée (GameFinished).
  *
  * Un refus lève une HttpException : la transaction est annulée, rien n'est écrit. Le journal
  * des refus est tenu par `RefusalLogMiddleware`, hors de cette transaction.
@@ -41,6 +43,7 @@ final class GameCommandHandler
         private readonly GameEngine $engine,
         private readonly RoomTransaction $transaction,
         private readonly ClockInterface $clock,
+        private readonly EventDispatcherInterface $events,
     ) {
     }
 
@@ -70,7 +73,12 @@ final class GameCommandHandler
                 throw HttpException::conflict('STALE_VERSION', 'L\'état de la partie a changé.', ['expectedVersion' => $expectedVersion, 'currentVersion' => $room['version']]);
             }
 
-            $this->games->record($gameId, $this->play($state, $seat, $character), $idempotencyKey, $this->clock->now());
+            $transition = $this->play($state, $seat, $character);
+            $now = $this->clock->now();
+            $this->games->record($gameId, $transition, $idempotencyKey, $now);
+            if ($transition->state->result !== null) {
+                $this->transaction->afterCommit(fn (): object => $this->events->dispatch(new GameFinished($gameId, $now)));
+            }
         });
     }
 

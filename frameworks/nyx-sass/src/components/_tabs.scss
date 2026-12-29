@@ -1,0 +1,67 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+@use '../tools/mixins';
+
+// G10 : onglets (comportement : Tabs de nyx-js). L'onglet actif est souligné et en gras.
+$p: config.$prefix;
+
+// Dans une grille ou une boîte flexible, la liste défile au lieu d'élargir la page.
+.#{$p}-tabs {
+  min-inline-size: 0;
+}
+
+.#{$p}-tabs__list {
+  display: flex;
+  overflow-x: auto;
+  border-block-end: var(--#{$p}-border-width-thin) solid fn.color(border);
+}
+
+.#{$p}-tabs__tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: fn.space(2);
+  min-block-size: var(--#{$p}-touch-target);
+  padding-block: 0;
+  padding-inline: fn.space(4);
+  border: 0;
+  border-block-end: var(--#{$p}-border-width-focus) solid transparent;
+  background-color: transparent;
+  color: fn.color(text-muted);
+  font-weight: var(--#{$p}-font-weight-medium);
+  cursor: pointer;
+
+  &:hover {
+    color: fn.color(text);
+  }
+
+  &[aria-selected='true'] {
+    border-block-end-color: fn.color(primary);
+    color: fn.color(text);
+    font-weight: var(--#{$p}-font-weight-bold);
+  }
+
+  // La liste défile : un anneau vers l'extérieur y serait coupé.
+  @include mixins.focus-ring(-0.1875rem);
+}
+
+.#{$p}-tabs--fill .#{$p}-tabs__tab {
+  flex: 1;
+  padding-inline: fn.space(2);
+}
+
+.#{$p}-tabs__panel {
+  padding-block: fn.space(4);
+}
+
+// Couleurs forcées : le contour transparent y devient visible sur tous les onglets.
+@include mixins.forced-colors {
+  .#{$p}-tabs__tab {
+    border-block-end-color: Canvas;
+
+    &[aria-selected='true'] {
+      border-block-end-color: Highlight;
+    }
+  }
+}

@@ -94,7 +94,7 @@ export class AccountForm extends Component {
     return h('form', { class: 'ludo-form', id, novalidate: '', onSubmit: (event) => this.submit(event) },
       // Clé liée à l'essai : le même message, après un nouvel échec, est annoncé à nouveau.
       banner ? h('div', { key: `bandeau-${attempt}`, class: 'nyx-banner nyx-banner--danger', role: 'alert' },
-        icon('circle-alert'), h('p', null, banner)) : null,
+        icon('circle-alert', 'nyx-banner__icon'), h('p', { class: 'nyx-banner__text' }, banner)) : null,
       fields.map((field) => h(FormField, {
         key: field.name,
         id: `${id}-${field.name}`,

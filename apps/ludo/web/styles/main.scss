@@ -2,8 +2,7 @@
 // « sass » de Docker Compose (docs/architecture/nyx-sass.md § 9).
 @use 'socle';
 
-// Composants génériques provisoires (remplacés par ceux de nyx-sass en S2-10), puis écrans.
-@use 'composants-provisoires';
+// Écrans du jeu. Les composants génériques (.nyx-…) viennent de nyx-sass, par le socle.
 @use 'comptes';
 @use 'profil';
 @use 'salon';

@@ -1,0 +1,61 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+
+// G4 : tuile, conteneur encadré. Interactive, elle est elle-même un <button> ou un <a>, et ne
+// contient alors aucun autre élément interactif.
+// Réglage : --nyx-tile-padding (l'application l'agrandit sur grand écran si elle le souhaite).
+$p: config.$prefix;
+
+.#{$p}-tile {
+  padding: var(--#{$p}-tile-padding, #{fn.space(4)});
+  border: var(--#{$p}-border-width-thin) solid fn.color(border);
+  border-radius: fn.radius(lg);
+  background-color: fn.color(surface);
+  color: fn.color(text);
+}
+
+.#{$p}-tile--sunken {
+  background-color: fn.color(surface-sunken);
+}
+
+.#{$p}-tile--interactive {
+  display: block;
+  inline-size: 100%;
+  min-block-size: var(--#{$p}-touch-target);
+  border-color: fn.color(border-strong);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    color: fn.color(text);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled, [aria-disabled='true']) {
+      border-color: fn.color(primary);
+    }
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    cursor: default;
+  }
+}
+
+// Atténuée : fond en creux et contour pointillé ; le texte reste au-dessus de 4,5:1.
+.#{$p}-tile--muted {
+  border-style: dashed;
+  background-color: fn.color(surface-sunken);
+  color: fn.color(text-muted);
+}
+
+// Choisie : le contour s'épaissit vers l'intérieur, la taille ne change donc pas.
+.#{$p}-tile--selected,
+.#{$p}-tile[aria-pressed='true'],
+.#{$p}-tile[aria-selected='true'] {
+  border-color: fn.color(primary);
+  background-color: fn.color(primary-soft);
+  box-shadow: inset 0 0 0 var(--#{$p}-border-width-thick) fn.color(primary);
+  color: fn.color(text);
+}

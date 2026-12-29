@@ -31,6 +31,9 @@ h1 { font-size: nyx.font-size(xl); @include nyx.breakpoint(lg) { font-size: nyx.
 // Un pseudonyme long passe à la ligne au lieu de faire défiler la page à 320 px (RGAA 10.11).
 .ludo-user__name { min-inline-size: 0; overflow-wrap: anywhere; font-weight: var(--nyx-font-weight-medium); }
 
+// Tuiles de nyx-sass : un peu plus aérées sur grand écran.
+@include nyx.breakpoint(lg) { :root { --nyx-tile-padding: #{nyx.space(5)}; } }
+
 .ludo-main {
   max-inline-size: var(--nyx-container-max); margin-inline: auto;
   padding: nyx.space(6) nyx.space(4) nyx.space(10);
@@ -48,13 +51,6 @@ h1 { font-size: nyx.font-size(xl); @include nyx.breakpoint(lg) { font-size: nyx.
   list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: nyx.space(2);
   > li { display: flex; align-items: flex-start; gap: nyx.space(2); }
   .ludo-icon { margin-block-start: 0.125rem; color: var(--ludo-gold); }
-}
-
-// Notifications : en bas de l'écran, au-dessus du contenu, sans masquer la barre du navigateur.
-.ludo-toasts {
-  position: fixed; inset-inline-end: nyx.space(4); inset-block-end: nyx.space(4); z-index: 10;
-  display: flex; flex-direction: column; align-items: flex-end; gap: nyx.space(2);
-  inline-size: min(calc(100% - #{nyx.space(8)}), 24rem);
 }
 
 // Navigation principale (S2-03) : la page courante est soulignée et en gras (aria-current).

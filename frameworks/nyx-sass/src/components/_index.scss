@@ -1,0 +1,16 @@
+// Composants (nyx-sass.md § 8, couche 6) : un fichier par bloc, dans l'ordre de l'inventaire
+// (docs/maquettes/composants.md, G1 à G14). Uniquement des classes : ni balise, ni identifiant.
+@use 'button';
+@use 'field';
+@use 'choice';
+@use 'tile';
+@use 'modal';
+@use 'toast';
+@use 'banner';
+@use 'badge';
+@use 'avatar';
+@use 'tabs';
+@use 'list';
+@use 'countdown';
+@use 'table';
+@use 'panel';

@@ -1,4 +1,4 @@
-import { Component, createIdempotencyKey, h } from '../nyx.js';
+import { Component, Modal, createIdempotencyKey, h } from '../nyx.js';
 import { createIntents, isUnknownOutcome } from '../game/intents.js';
 import { gameChanges, gameError } from '../game/story.js';
 import { roomChanges, roomError, startState } from '../lobby/room.js';
@@ -21,7 +21,7 @@ const MAX_PLAYERS = 4;
  *   seule annonce (pas de rafale). L'`Announcer` de nyx-js la remplacera (S3-09).
  * - **« Je suis prêt »** est une bascule (`aria-pressed`) ; **« Lancer la partie »** reste
  *   atteignable au clavier quand il est désactivé, avec sa raison reliée (`aria-describedby`) ;
- *   **« Quitter la salle »** demande confirmation (`<dialog>` natif, focus sur « Rester »).
+ *   **« Quitter la salle »** demande confirmation (`Modal` de nyx-js, focus sur « Rester »).
  * - Une simple visite de l'adresse ne fait jamais rejoindre une salle : un joueur qui n'en
  *   est pas membre (403) retourne au salon.
  *
@@ -45,14 +45,11 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
         attempt: 0,
         pending: null,
         leaving: false,
+        confirming: false,
       };
       this.intents = createIntents(createIdempotencyKey);
       this.play = (action) => this.act(action);
-      this.dialog = null;
       this.launched = false;
-      this.setDialog = (element) => {
-        this.dialog = element;
-      };
     }
 
     onMount() {
@@ -63,7 +60,7 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
         onError: (error) => this.pollFailed(error),
         onLost: () => this.setState({ lost: true }),
         onRestored: () => {
-          notices.push('Connexion rétablie.');
+          notices.push('Connexion rétablie.', 'success');
           this.setState({ lost: false });
         },
       });
@@ -84,7 +81,6 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
       const text = (playing ? gameChanges(known, view) : roomChanges(known, view)).join(' ');
       if (view.status === 'in_progress' && known !== null && !playing) {
         this.launched = true;
-        this.dialog?.close();
       }
       this.setState({
         view,
@@ -164,7 +160,7 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
     }
 
     async leave() {
-      this.dialog?.close();
+      this.setState({ confirming: false });
       if (this.state.pending !== null) return;
       // L'interrogation s'arrête d'abord : elle recevrait sinon un 403 juste après le départ.
       this.sync?.stop();
@@ -182,9 +178,9 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
     async copy(code) {
       try {
         await globalThis.navigator.clipboard.writeText(code);
-        notices.push(`Code ${code} copié.`);
+        notices.push(`Code ${code} copié.`, 'success');
       } catch {
-        notices.push(`La copie a échoué : notez le code ${code}.`);
+        notices.push(`La copie a échoué : notez le code ${code}.`, 'danger');
       }
     }
 
@@ -209,9 +205,9 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
           h('span', { class: 'ludo-roster__name' }, player.user.nickname, isMe ? ' (vous)' : ''),
           h('span', { class: 'ludo-muted' }, `${seat.label} (${seat.letter})`),
           h('span', { class: 'ludo-roster__chips' },
-            player.isHost ? h('span', { class: 'nyx-chip' }, icon('crown'), 'Hôte') : null,
-            h('span', { class: `nyx-chip nyx-chip--${player.isReady ? 'success' : 'muted'}` },
-              player.isReady ? icon('check') : null, player.isReady ? 'Prêt' : 'Pas prêt')));
+            player.isHost ? h('span', { class: 'nyx-badge' }, icon('crown', 'ludo-icon--sm nyx-badge__icon'), 'Hôte') : null,
+            h('span', { class: `nyx-badge nyx-badge--${player.isReady ? 'success' : 'neutral'}` },
+              player.isReady ? icon('check', 'ludo-icon--sm nyx-badge__icon') : null, player.isReady ? 'Prêt' : 'Pas prêt')));
       });
       for (let seat = view.players.length; seat < MAX_PLAYERS; seat += 1) {
         items.push(h('li', { key: `libre-${seat}`, class: 'ludo-roster__item ludo-roster__item--free' }, 'Place libre : en attente d\'un joueur'));
@@ -244,22 +240,28 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
           class: 'nyx-button',
           'aria-haspopup': 'dialog',
           'aria-disabled': busy ? 'true' : null,
-          onClick: () => { if (this.state.pending === null) this.dialog?.showModal(); },
+          onClick: () => { if (this.state.pending === null) this.setState({ confirming: true }); },
         }, 'Quitter la salle'),
         h('p', { id: 'raison-lancer', class: 'ludo-muted ludo-room__hint' }, hint));
     }
 
-    /** <dialog> natif : focus gardé à l'intérieur, Échap ferme, retour du focus sur le bouton. */
+    /** Modal de nyx-js : focus sur « Rester » (premier), Échap ferme, retour du focus sur le bouton. */
     confirmation(view) {
       const alone = view.players.length === 1;
-      return h('dialog', { class: 'nyx-modal', 'aria-labelledby': 'titre-quitter', 'aria-describedby': 'texte-quitter', ref: this.setDialog },
-        h('h2', { id: 'titre-quitter' }, 'Quitter la salle ?'),
-        h('p', { id: 'texte-quitter' }, alone
-          ? 'Il n\'y a personne d\'autre dans la salle : elle sera fermée.'
-          : 'Votre place sera libérée pour un autre joueur.'),
-        h('div', { class: 'nyx-modal__actions' },
-          h('button', { type: 'button', class: 'nyx-button', onClick: () => this.dialog?.close() }, 'Rester'),
-          h('button', { type: 'button', class: 'nyx-button nyx-button--danger', onClick: () => this.leave() }, 'Quitter')));
+      const close = () => this.setState({ confirming: false });
+      return h(Modal, {
+        id: 'quitter',
+        title: 'Quitter la salle ?',
+        size: 'sm',
+        open: this.state.confirming,
+        onClose: close,
+        actions: [
+          h('button', { type: 'button', class: 'nyx-button', onClick: close }, 'Rester'),
+          h('button', { type: 'button', class: 'nyx-button nyx-button--danger', onClick: () => this.leave() }, 'Quitter'),
+        ],
+      }, alone
+        ? 'Il n\'y a personne d\'autre dans la salle : elle sera fermée.'
+        : 'Votre place sera libérée pour un autre joueur.');
     }
 
     content() {
@@ -293,9 +295,9 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
         h('div', { class: 'nyx-u-visually-hidden ludo-room__live', 'aria-live': 'polite' },
           announcement.text === '' ? null : h('p', { key: `annonce-${announcement.id}` }, announcement.text)),
         lost ? h('div', { class: 'nyx-banner nyx-banner--warning', role: 'status' },
-          icon('wifi-off'), h('p', null, 'Connexion perdue, nouvelle tentative…')) : null,
+          icon('wifi-off', 'nyx-banner__icon'), h('p', { class: 'nyx-banner__text' }, 'Connexion perdue, nouvelle tentative…')) : null,
         banner === null ? null : h('div', { key: `refus-${attempt}`, class: 'nyx-banner nyx-banner--danger', role: 'alert' },
-          icon('circle-alert'), h('p', null, banner)),
+          icon('circle-alert', 'nyx-banner__icon'), h('p', { class: 'nyx-banner__text' }, banner)),
         this.content()));
     }
   };

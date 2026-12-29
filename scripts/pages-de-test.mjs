@@ -3,7 +3,7 @@
 // écrivent leur verdict dans <html data-result="ok|echec">. Ce script les ouvre dans Chrome
 // sans interface, sous la politique de sécurité de nginx, et lit ce verdict.
 //
-//   node scripts/pages-de-test.mjs            # les deux pages
+//   node scripts/pages-de-test.mjs            # toutes les pages
 //   node scripts/pages-de-test.mjs themes     # filtre sur le nom de la page
 //
 // Prérequis : frameworks/nyx-sass/dist/nyx.css compilé (tests SASS) ; Chrome (variable CHROME).
@@ -16,7 +16,7 @@ import { serveRepository, launchChrome } from './lib/navigateur.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const filter = process.argv[2] ?? '';
 
-// Combinaisons de préférences média : [libellé, préférences émulées, paramètre d'URL].
+// Combinaisons : [libellé, préférences média émulées, paramètre d'URL, largeur d'écran (facultative)].
 // ?racine= simule le choix explicite d'un thème (data-nyx-theme) contre le système.
 const MEDIA = [
   ['aucune préférence', [], ''],
@@ -30,6 +30,16 @@ const MEDIA = [
   ['mouvement réduit', [['prefers-reduced-motion', 'reduce']], ''],
 ];
 
+// Composants : du plus petit écran exigé (320, RGAA 10.11) à l'ordinateur, dans les deux thèmes.
+const SCREENS = [
+  ['320 de large, clair', [], '?racine=light', 320],
+  ['320 de large, sombre', [], '?racine=dark', 320],
+  ['1280 de large, clair', [], '?racine=light', 1280],
+  ['1280 de large, sombre', [], '?racine=dark', 1280],
+  ['320 de large, couleurs forcées', [['forced-colors', 'active']], '', 320],
+  ['mouvement réduit', [['prefers-reduced-motion', 'reduce']], '', 768],
+];
+
 // expected : erreurs provoquées exprès par la page (sondes), qui ne comptent pas comme échecs.
 // La page vdom vérifie que la CSP bloque un attribut style écrit en texte (vérification « CSP »)
 // et que le client HTTP signale une ressource absente (/absent.json, réponse 404).
@@ -41,6 +51,7 @@ const PAGES = [
     expected: { errors: [/Applying inline style violates .*'style-src 'self''/, /status of 404/], missing: ['/frameworks/nyx-js/tests/browser/absent.json'] },
   },
   { name: 'themes', file: 'frameworks/nyx-sass/tests/browser/themes.html', combos: MEDIA, needs: 'frameworks/nyx-sass/dist/nyx.css' },
+  { name: 'ui', file: 'frameworks/nyx-js/tests/browser/ui.html', combos: SCREENS, needs: 'frameworks/nyx-sass/dist/nyx.css' },
 ].filter((page) => page.name.includes(filter));
 
 for (const page of PAGES) {
@@ -58,10 +69,12 @@ let failed = 0;
 try {
   for (const page of PAGES) {
     console.log(`\n${page.file}`);
-    for (const [label, features, query] of page.combos) {
+    for (const [label, features, query, width] of page.combos) {
       total++;
       chrome.errors.length = 0;
       await chrome.send('Emulation.setEmulatedMedia', { features: features.map(([name, value]) => ({ name, value })) });
+      if (width) await chrome.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+      else await chrome.send('Emulation.clearDeviceMetricsOverride');
       await chrome.send('Page.navigate', { url: `${server.base}/${page.file}${query}` });
       // La page vdom attend 300 ms avant de conclure (onerror asynchrone) : 10 s laissent de la marge.
       const result = await chrome.waitFor(`document.readyState === 'complete' && document.documentElement.dataset.result`);

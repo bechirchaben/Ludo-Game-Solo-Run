@@ -161,10 +161,10 @@ export class GameScreen extends Component {
           h('span', { class: 'ludo-seats__name' }, player.user.nickname, player.seat === view.me.seat ? ' (vous)' : ''),
           h('span', { class: 'ludo-muted' }, `${label} (${letter})`),
           h('span', { class: 'ludo-seats__chips' },
-            left ? h('span', { class: 'nyx-chip nyx-chip--muted' }, left)
-              : view.turn && h('span', { class: 'nyx-chip nyx-chip--muted' }, `${player.cardCount} carte${player.cardCount > 1 ? 's' : ''}`),
-            playing ? h('span', { class: 'nyx-chip' }, 'À son tour') : null,
-            player.isCursed ? h('span', { class: 'nyx-chip' }, 'Maudit') : null));
+            left ? h('span', { class: 'nyx-badge nyx-badge--neutral' }, left)
+              : view.turn && h('span', { class: 'nyx-badge nyx-badge--neutral' }, `${player.cardCount} carte${player.cardCount > 1 ? 's' : ''}`),
+            playing ? h('span', { class: 'nyx-badge' }, 'À son tour') : null,
+            player.isCursed ? h('span', { class: 'nyx-badge' }, 'Maudit') : null));
       })));
   }
 

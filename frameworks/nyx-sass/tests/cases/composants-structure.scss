@@ -1,0 +1,22 @@
+// Composants de structure (S2-10) : onglets, liste, compte à rebours, tableau, panneau.
+// Les états sont stylés par l'attribut ARIA, jamais par une classe en double (§ 3.1).
+// attendu: .nyx-tabs__tab[aria-selected=true] {
+// attendu: .nyx-tabs--fill .nyx-tabs__tab {
+// attendu: .nyx-list--divided .nyx-list__item + .nyx-list__item {
+// attendu: .nyx-list--interactive .nyx-list__item:hover {
+// attendu: .nyx-list__item[aria-current] {
+// attendu: font-variant-numeric: tabular-nums;
+// attendu: .nyx-countdown--warning {
+// attendu: .nyx-countdown--ring .nyx-countdown__gauge {
+// attendu: .nyx-countdown--bar .nyx-countdown__gauge {
+// attendu: conic-gradient(
+// attendu: .nyx-table-scroll {
+// attendu: .nyx-table--compact {
+// attendu: .nyx-table--striped {
+// attendu: .nyx-table__head[aria-sort=ascending] .nyx-table__sort::after {
+// attendu: .nyx-table__head[aria-sort=descending] .nyx-table__sort::after {
+// attendu: .nyx-table__row[aria-current] {
+// attendu: .nyx-panel--side {
+// attendu: .nyx-panel--collapsible .nyx-panel__title {
+// attendu: .nyx-panel__toggle[aria-expanded=true] .nyx-panel__marker {
+@use '../../src/nyx';

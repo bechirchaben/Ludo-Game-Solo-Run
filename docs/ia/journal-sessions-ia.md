@@ -672,3 +672,22 @@
   - Les parcours Chrome ne sont pas dans la CI : une régression d'affichage ne serait vue qu'au prochain parcours.
   - Aucun lecteur d'écran réel n'a été utilisé : l'arbre d'accessibilité est vérifié, pas l'écoute avec NVDA (A11Y-GAME-01, S4-04).
   - L'ordre des blocs sur mobile s'écarte de la maquette validée : c'est un choix à confirmer.
+
+**Session 30 — Composants de nyx-sass et de nyx-js (S2-10)** :
+- **Prompt** : « oui, fusionne la PR #131 et passe au ticket S2-10 ».
+- **Résultat** :
+  - 14 blocs dans nyx-sass ; styles d'attente du jeu supprimés ;
+  - `Modal`, `Tabs`, `Toaster`, `Countdown` et `Disclosure` dans nyx-js ;
+  - page de test qui affiche et contrôle tous les composants.
+- **Vérification** :
+  - 357 tests JS, 32 contrôles SASS, 149 contrastes, 16 combinaisons de pages de test ;
+  - 70 mutants, 70 détectés ;
+  - parcours Chrome du jeu rejoués, dont une partie complète à 3 navigateurs.
+- **Corrections** :
+  - pastille neutre invisible en sombre, en-tête de tableau trop haut, bouton en chargement vide en couleurs forcées : vus sur les captures ;
+  - première série de mutants : 6 survivants, 5 tests renforcés et une condition inutile retirée ;
+  - une première série interrompue, sans doute par un mutant en boucle infinie : délai et plafond de mémoire ajoutés au script.
+- **Analyse critique** :
+  - Trois composants sur cinq ne servent encore à aucun écran : leur interface pourra bouger au Sprint 3.
+  - La pile de notifications est sa propre région live, contrairement à la décision D4 : à reprendre en S3-09.
+  - Toujours aucune écoute avec un vrai lecteur d'écran (S4-04).

@@ -76,15 +76,15 @@
 | Angle A aperçu client revérifié serveur | `apps/ludo/web/src/game/preview.js` et `rules.js` : calcul local sans requête ; serveur : `Ludo\Rules\` ; mêmes 42 cas en PHP et en JS (cas JS-GAME-02, RULE-MOVE) | S2-07 ☑, S2-09 ☑ | ☑ |
 | Angle A délai par tour + action auto | jeu | S3-04 | ☐ |
 | Angle A rejeu pas à pas depuis la BDD | jeu | S3-07 | ☐ |
-| B5 SASS maison, tokens en maps → CSS custom props | frameworks/nyx-sass ([nyx-sass.md § 11](../architecture/nyx-sass.md#11-écarts-entre-la-conception-et-le-code-s1-14-35), 26 contrôles de compilation) | S1-14 | ☑ |
+| B5 SASS maison, tokens en maps → CSS custom props | frameworks/nyx-sass ([nyx-sass.md § 11](../architecture/nyx-sass.md#11-écarts-entre-la-conception-et-le-code-s1-14-35), 32 contrôles de compilation) | S1-14 | ☑ |
 | B5 ≥ 5 mixins (dont breakpoints), ≥ 3 fonctions, utilitaires en boucles | idem (9 mixins, 7 fonctions, 94 classes utilitaires) | S1-14 | ☑ |
-| B5 Grille responsive + ≥ 12 composants BEM | idem | S1-14, S2-10 | ☐ (grille responsive livrée en S1-14 ; composants en S2-10) |
+| B5 Grille responsive + ≥ 12 composants BEM | 14 blocs dans `frameworks/nyx-sass/src/components/` ([nyx-sass.md § 12](../architecture/nyx-sass.md#12-écarts-entre-la-conception-et-le-code-des-composants-s2-10-47)) ; comportement dans `frameworks/nyx-js/src/ui/` | S1-14, S2-10 | ☑ |
 | B5 Thèmes clair/sombre, reduced motion, 2 supports | idem (page de test SASS-NAV-01 à 07 ; maquettes HF auditées en clair et en sombre) | S1-14, S4-04 | ☐ (thèmes et mouvement réduit livrés en S1-14 ; 2 supports en S4-04) |
 | B5 Guide de style | page de doc | S4-05 | ☐ |
 | B6 Clavier, focus visible, ordre logique | Plateau en grille ARIA (un seul arrêt, flèches), choix en deux temps, focus rendu à la consigne du tour ; `gridTarget` de nyx-js ; cas JS-GRID-01, JS-GAME-03 et 04 ; partie complète au clavier dans 3 navigateurs (session 29) | S2-09 ☑ | ☑ (audit complet en S4-04) |
 | B6 ARIA live sans rafale | nyx-js | S3-09 | ☐ |
 | B6 Gestion du focus par le framework | nyx-js | S1-11, S3-09 | ☐ (focus après changement de page fait en S1-11, cas JS-ROUT-04 ; reste le `FocusManager` : nœud disparu, fenêtre modale, S3-09) |
-| B6 Contrastes, pas la couleur seule, formulaires | jeu | S0-17, S2-02 | ☐ (conception faite : 110 contrastes vérifiés, couleur + forme + lettre ; reste l'implémentation S2-02) |
+| B6 Contrastes, pas la couleur seule, formulaires | jeu | S0-17, S2-02 | ☐ (conception faite : 149 contrastes vérifiés, composants compris, couleur + forme + lettre ; reste l'implémentation S2-02) |
 | B6 Audit RGAA 5 écrans + NVDA + taux + plan | docs/accessibilite | S4-04 | ☐ |
 | B7 Grille de choix no code (≥ 5 critères, ≥ 2 plateformes) + ADR | docs/adr/007 | S0-16 | ☑ |
 | B7 Webhooks HMAC ≥ 3 événements + routes admin à clé dédiée | API | S2-12 | ☐ |

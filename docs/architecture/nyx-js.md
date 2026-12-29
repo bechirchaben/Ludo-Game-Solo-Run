@@ -45,7 +45,7 @@ frameworks/nyx-js/
 │   ├── sync/                Poller (interrogation adaptative)                          S2-04
 │   ├── a11y/                gridTarget (S2-09), Announcer (ARIA live), FocusManager    S2-09, S3-09
 │   └── ui/                  Modal, Tabs, Toaster, Countdown, Disclosure (génériques)   S2-10
-├── tests/                   tests Node (node --test) ; support/ : faux DOM ; browser/ : page de test (S1-09)
+├── tests/                   tests Node (node --test) ; support/ : faux DOM ; browser/ : pages de test (S1-09, S2-10)
 └── docs/                    guide de démarrage et référence (S4-06)
 ```
 
@@ -268,6 +268,31 @@ stateDiagram-v2
 
 **Un composant enfant dans le diff.** Si le parent rend toujours la **même classe** à la même place (même clé), l'instance est **conservée** : elle reçoit les nouvelles props et garde son état local. Si la classe change, l'ancienne instance est démontée, puis la nouvelle est montée.
 
+### 6.5 Les composants d'interface, `src/ui/` (S2-10, #47)
+
+Cinq composants génériques, dont le balisage produit les classes de [nyx-sass](nyx-sass.md#8-composants-et-règle-dor). Spécification : [composants.md](../maquettes/composants.md) (G5, G6, G10, G12, G14).
+
+| Composant | Props principales | Ce qu'il fait |
+|---|---|---|
+| `Modal` | `id`, `title`, `open`, `onClose`, `size`, `actions` | Ouvre un `<dialog>` par `showModal()` ; `onClose` signale une fermeture par Échap ; le parent décide de `open` |
+| `Tabs` | `id`, `label`, `tabs`, `initial`, `onChange`, `fill` | Motif « tabs » ; flèches, Début, Fin ; tous les panneaux restent dans le DOM, masqués par `hidden` |
+| `Toaster` | `toasts`, `onDismiss`, `announce`, `max`, `duration`, `renderIcon` | Pile de 3 au plus ; délai de 5 s pour `info` et `success` ; pause au survol et au focus |
+| `Countdown` | `deadline`, `total`, `label`, `shape`, `thresholds`, `onThreshold`, `onEnd`, `now` | Calcule le temps restant depuis l'échéance ; se recale au retour de l'onglet |
+| `Disclosure` | `id`, `title`, `level`, `open`, `side`, `onToggle` | Titre avec bouton `aria-expanded`, contenu masqué par `hidden` |
+
+La logique est dans des fonctions pures, testées sans DOM : `tabTarget`, `stackedToasts`, `remainingSeconds`, `delayToNextSecond`, `crossedThreshold`.
+
+| Conception | Code livré | Raison |
+|---|---|---|
+| Focus de la fenêtre piégé par `FocusManager.trap()` | Fait par le navigateur (`<dialog>` et `showModal()`) | Il rend le reste de la page inerte et rend le focus à la fermeture : rien à réécrire |
+| Focus initial sur l'action la moins dangereuse | Premier élément focalisable : placer cette action en premier dans `actions`, ou lui donner `autofocus` | Une règle d'ordre suffit |
+| Aucune région live dans un composant (D4) | Si `announce` est fourni, le texte passe par lui. Sinon la pile est `role="status"` | `Announcer` arrive en S3-09 ; sans cela, les notifications seraient muettes d'ici là (**à valider**) |
+| Seules les erreurs restent affichées (D5) | Les avertissements restent aussi | Même raison : laisser le temps de lire (**à valider**) |
+| Notification avec un titre | Titre facultatif | Un message comme « Profil enregistré. » se suffit (**à valider**) |
+| Pause pendant le survol | Le survol ou le focus arrête **toute** la pile ; les délais repartent ensuite de 5 s | Sinon une voisine disparaît et déplace la notification qu'on lit (**à valider**) |
+
+**Contre-épreuves.** 70 défauts introduits, 70 détectés. La première série en laissait survivre six : cinq tests renforcés, une condition inutile retirée de `Modal`. Tests : [tests/ui/](../../frameworks/nyx-js/tests/ui/) (JS-UI-01 à 05) et page [ui.html](../../frameworks/nyx-js/tests/browser/ui.html) (JS-UI-NAV-01 à 10).
+
 ## 7. Flux de données
 
 ### 7.1 Schéma 2 : trois niveaux d'état
@@ -369,7 +394,7 @@ Le framework crée **une seule fois** deux régions invisibles mais lues par les
 | Rendu d'un état reçu du serveur | Le nœud qui a le focus est **conservé** par le diff (même clé), donc le focus ne bouge pas | `diff` / `patch` |
 | Le nœud qui avait le focus disparaît | Le focus va au plus proche ancêtre marqué `data-nyx-focus-fallback`, sinon au titre `h1` de la page. Il ne retombe jamais sur `<body>` | `FocusManager` |
 | Changement de page | Le focus va au `h1` de la nouvelle page (`tabindex="-1"`), et `document.title` change | `Router` |
-| Fenêtre modale | Focus piégé dans la fenêtre ; `Échap` la ferme ; au retour, le focus revient au bouton qui l'a ouverte | `FocusManager.trap()` |
+| Fenêtre modale | Focus gardé dans la fenêtre ; `Échap` la ferme ; au retour, le focus revient au bouton qui l'a ouverte | `Modal`, par le `<dialog>` natif (S2-10) |
 | Grille (le plateau) | Une seule cellule est atteignable avec `Tab` (`tabindex="0"`, les autres à `-1`). Les flèches déplacent le focus, `Début` et `Fin` vont aux bords. C'est le motif *roving tabindex* du guide WAI-ARIA (motif « grid ») | `gridTarget` |
 
 **Livré en S2-09 : `gridTarget`, une fonction plutôt qu'une classe `RovingGrid`.** Elle reçoit des cellules (`id`, `row`, `col`, et `rowSpan`, `colSpan` si besoin), la cellule courante et la touche, puis renvoie l'`id` de la cellule où aller, ou `null`. Les trous sont sautés ; depuis une cellule étendue, on suit la ligne de son milieu. Le composant garde son état et déplace le focus : la fonction se teste sans DOM ([grid.test.js](../../frameworks/nyx-js/tests/a11y/grid.test.js), JS-GRID-01).

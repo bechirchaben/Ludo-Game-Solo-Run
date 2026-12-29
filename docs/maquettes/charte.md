@@ -118,7 +118,7 @@ Planche de référence : [formes-sieges.svg](formes-sieges.svg).
 
 ```bash
 node scripts/contraste-tokens.mjs
-# 110 couples vérifiés, 0 échec(s).
+# 149 couples vérifiés, 0 échec(s).
 ```
 
 **Seuils appliqués.**
@@ -129,14 +129,16 @@ node scripts/contraste-tokens.mjs
 
 | Ensemble | Couples | Échecs | Couple le plus juste |
 |---|---|---|---|
-| Thème clair (interface) | 26 | 0 | `success` sur `success-soft` : 4,56:1 |
-| Thème sombre (interface) | 26 | 0 | `primary` sur `surface` : 5,36:1 |
-| Thème nuit (jeu) | 26 | 0 | `border-strong` sur `surface` : 4,73:1 (seuil 3:1) |
+| Thème clair (interface) | 39 | 0 | `success` sur `success-soft` : 4,56:1 |
+| Thème sombre (interface) | 39 | 0 | `primary` sur `primary-soft` : 3,54:1 (seuil 3:1) |
+| Thème nuit (jeu) | 39 | 0 | `border-strong` sur `surface` : 4,73:1 (seuil 3:1) |
 | Sièges, jour | 8 (lettre + bord) | 0 | lettre blanche sur Rouge : 4,79:1 |
 | Sièges, nuit | 8 | 0 | bord du Rouge sur la case la moins contrastée : 6,57:1 |
 | Zones teintées, jour | 8 (texte + texte secondaire) | 0 | texte secondaire sur la zone Bleu : 5,28:1 |
 | Zones teintées, nuit | 8 | 0 | texte secondaire sur la zone Jaune : 5,13:1 |
-| **Total** | **110** | **0** | |
+| **Total** | **149** | **0** | |
+
+Le total était de 110 avant S2-10, qui ajoute 13 couples par thème pour les composants (texte d'un bandeau, bouton survolé, élément sélectionné). Les 110 premières valeurs sont inchangées.
 
 **Détail des sièges.**
 
@@ -262,5 +264,5 @@ Une animation ne bloque **jamais** une action : on peut jouer pendant qu'un pion
 
 - **S0-18** : inventaire des composants (variantes, états, rôles ARIA), qui utilise ces tokens.
 - **S0-19 / S1-15** : maquettes fil de fer puis haute fidélité (6 écrans, mobile et ordinateur), qui appliquent cette charte.
-- **S1-14** : écriture des tokens dans nyx-sass ; **S1-15** : tokens du jeu (`--ludo-*`) écrits dans `apps/ludo/web/styles/_tokens.scss`, avec une règle pour le thème sombre (sièges et or en valeurs de nuit, à valider) ; **S2-10** : composants.
+- **S1-14** : écriture des tokens dans nyx-sass ; **S1-15** : tokens du jeu (`--ludo-*`) écrits dans `apps/ludo/web/styles/_tokens.scss`, avec une règle pour le thème sombre (sièges et or en valeurs de nuit, à valider) ; **S2-10** : composants (livré).
 - Tout changement de couleur passe par le script de contrastes avant d'être accepté.

@@ -1,0 +1,43 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+
+// G9 : avatar, image ou initiale dans un disque ; le nom est toujours écrit à côté.
+$p: config.$prefix;
+
+.#{$p}-avatar {
+  --#{$p}-avatar-size: 2.5rem;
+
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--#{$p}-avatar-size);
+  block-size: var(--#{$p}-avatar-size);
+  border-radius: fn.radius(full);
+  background-color: var(--#{$p}-avatar-bg, #{fn.color(primary-soft)});
+  color: fn.color(text);
+  font-weight: var(--#{$p}-font-weight-bold);
+  line-height: 1;
+  object-fit: cover;
+
+  // Absent : atténué, toujours avec une pastille « Absent » à côté.
+  &.is-offline {
+    filter: grayscale(1);
+    opacity: 0.6;
+  }
+}
+
+.#{$p}-avatar--sm {
+  --#{$p}-avatar-size: 1.5rem;
+
+  font-size: fn.font-size(sm);
+}
+
+.#{$p}-avatar--md {
+  --#{$p}-avatar-size: 2.5rem;
+}
+
+.#{$p}-avatar--lg {
+  --#{$p}-avatar-size: 4rem;
+
+  font-size: fn.font-size(xl);
+}

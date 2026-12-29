@@ -15,6 +15,14 @@ Tags Git : `js-vX.Y.Z`.
   - `Retry-After` respecté (S2-06, #43) : une erreur portant `retryAfter` allonge l'attente suivante, plafonnée à `maxBackoff`.
 - **`HttpClient`** (S2-06, #43) : option `maxAttempts` par requête, prioritaire sur celle du client.
 - **`gridTarget(cellules, id, touche, { ctrlKey })`** (S2-09, #46) : cellule où amener le focus dans une grille ARIA (flèches, Début, Fin, Ctrl + Début, Ctrl + Fin) ; trous et cellules étendues acceptés ; fonction pure, le composant déplace le focus.
+- **Composants d'interface** (S2-10, #47), qui produisent les classes de nyx-sass :
+  - `Modal` : `<dialog>` natif, ouvert et fermé par la prop `open` ;
+  - `Tabs` : motif « tabs », flèches, Début, Fin ; panneaux conservés ;
+  - `Toaster` : 3 notifications au plus, disparition après 5 s pour `info` et `success`, pause au survol et au focus ;
+  - `Countdown` : temps restant calculé depuis une échéance, seuils signalés une fois, anneau ou barre ;
+  - `Disclosure` : titre avec bouton `aria-expanded` ;
+  - fonctions pures `tabTarget`, `stackedToasts`, `remainingSeconds`, `delayToNextSecond`, `crossedThreshold` ;
+  - page de test `tests/browser/ui.html`.
 
 ## [0.1.0] - 2026-12-27
 

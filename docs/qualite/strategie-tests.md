@@ -27,7 +27,7 @@ Du plus rapide et nombreux au plus lent et rare :
 |---|---|---|---|---|---|
 | **Contrôles statiques** | `STAT-` | Typage PHP (PHPStan), règle d'or (`grep` du vocabulaire du jeu dans `frameworks/`), absence de `px`, de `var`, d'`innerHTML` avec des données, de secrets ; contrastes des tokens | PHPStan, `grep`, [contraste-tokens.mjs](../../scripts/contraste-tokens.mjs) | Oui | Chaque PR |
 | **Unitaires PHP** | `PHP-` | Classes de nyx-php (routeur, conteneur, validation, query builder…) et services du jeu, isolés par des doublures (`FrozenClock`, dépôts en mémoire) | Lanceur maison `bin/nyx test` | Oui | Chaque PR |
-| **Unitaires JS** | `JS-` | Modules **purs** de nyx-js (`h`, `diff`, `store`, routeur, `type_checker`, file de l'`Announcer`, `Poller` avec horloge injectée) et du jeu | `node --test` | Oui | Chaque PR |
+| **Unitaires JS** | `JS-` | Modules **purs** de nyx-js (`h`, `diff`, `store`, routeur, `type_checker`, file de l'`Announcer`, `Poller` avec horloge injectée), composants de `src/ui/` (faux DOM) et du jeu | `node --test` ; rendu réel des composants (`JS-UI-NAV`) dans la page [ui.html](../../frameworks/nyx-js/tests/browser/ui.html) | Oui | Chaque PR |
 | **Feuilles SASS** | `SASS-` | nyx-sass : compilation (fonctions, mixins, thèmes, aucun `px`) et cascade réelle des thèmes et des préférences dans une page de test | [run-tests.sh](../../frameworks/nyx-sass/tests/run-tests.sh), page [themes.html](../../frameworks/nyx-sass/tests/browser/themes.html) pilotée par [pages-de-test.mjs](../../scripts/pages-de-test.mjs) | Oui | Chaque PR |
 | **Règles du jeu** | `RULE-` | Le moteur de règles, **en PHP et en JS**, sur les mêmes cas : état de départ, action, résultat attendu (coups légaux, nouvel état ou code d'erreur) | `apps/ludo/shared/rule-cases.json`, lu par les deux suites | Oui | Chaque PR |
 | **Intégration API** | `INT-` | Une requête traverse toute la pile (middlewares, contrôleur, transaction, PostgreSQL) : codes HTTP, format d'erreur unique, machine à états, journal des refus, idempotence | `bin/nyx test`, requêtes passées au noyau en mémoire (§ 6), base de test réelle | Oui | Chaque PR |
@@ -141,7 +141,7 @@ Un identifiant n'est **jamais réutilisé** : un cas supprimé garde son numéro
 | Sprint | Familles de cas ajoutées |
 |---|---|
 | 1 | `STAT-`, `PHP-` (nyx-php), `JS-` (nyx-js) |
-| 2 | `RULE-T*`, `INT-AUTH`, `JS-AUTH`, `INT-PROFILE`, `JS-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `JS-ROOM`, `JS-SYNC`, `JS-GAME`, `JS-GRID`, `INT-X*`, `INT-HMAC`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
+| 2 | `RULE-T*`, `INT-AUTH`, `JS-AUTH`, `INT-PROFILE`, `JS-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `JS-ROOM`, `JS-SYNC`, `JS-GAME`, `JS-GRID`, `JS-UI`, `INT-X*`, `INT-HMAC`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
 | 3 | `RULE-` des cartes, capacités, passifs et de la nuit, `RULE-AUTO`, `INT-CHAT`, `INT-GAME`, `INT-REPLAY`, `INT-AI`, `INT-GDPR`, `REC-NC-01` et `REC-NC-02`, `PERF-SQL` |
 | 4 | Campagne complète, audits, `REC-` restants |
 

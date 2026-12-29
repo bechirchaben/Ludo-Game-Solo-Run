@@ -1,0 +1,126 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+
+// G2 : champ de formulaire. Libellé toujours visible, aide et erreur sous le champ.
+$p: config.$prefix;
+
+.#{$p}-field {
+  display: flex;
+  flex-direction: column;
+  gap: fn.space(1);
+}
+
+.#{$p}-field__label {
+  font-weight: var(--#{$p}-font-weight-bold);
+}
+
+.#{$p}-field__input {
+  min-inline-size: 0;
+  min-block-size: var(--#{$p}-control-height-md);
+  padding-block: 0;
+  padding-inline: fn.space(3);
+  border: var(--#{$p}-border-width-thin) solid fn.color(border-strong);
+  border-radius: fn.radius(md);
+  background-color: fn.color(surface);
+  color: fn.color(text);
+
+  // Erreur : bordure plus épaisse et rouge, en plus de l'icône et du texte de __error.
+  &[aria-invalid='true'] {
+    border-width: var(--#{$p}-border-width-thick);
+    border-color: fn.color(danger);
+  }
+
+  &[readonly] {
+    background-color: fn.color(surface-sunken);
+  }
+
+  &:disabled {
+    border-color: transparent;
+    background-color: fn.color(disabled-bg);
+    color: fn.color(disabled-text);
+  }
+
+  &::placeholder {
+    color: fn.color(text-muted);
+    opacity: 1;
+  }
+}
+
+// Zone de texte sur plusieurs lignes (<textarea>).
+.#{$p}-field__input--multiline {
+  min-block-size: 6rem;
+  padding-block: fn.space(2);
+  resize: vertical;
+}
+
+.#{$p}-field__help {
+  margin: 0;
+  color: fn.color(text-muted);
+  font-size: fn.font-size(sm);
+}
+
+.#{$p}-field__counter {
+  margin: 0;
+  color: fn.color(text-muted);
+  font-size: fn.font-size(sm);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.#{$p}-field__error {
+  display: flex;
+  align-items: flex-start;
+  gap: fn.space(1);
+  margin: 0;
+  color: fn.color(danger);
+  font-size: fn.font-size(sm);
+  font-weight: var(--#{$p}-font-weight-medium);
+}
+
+.#{$p}-field__icon {
+  flex: none;
+  margin-block-start: 0.125rem;
+}
+
+// Bouton accolé au champ : libellé, aide et erreur gardent toute la largeur.
+.#{$p}-field--inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: fn.space(1) fn.space(2);
+
+  .#{$p}-field__label,
+  .#{$p}-field__help,
+  .#{$p}-field__counter,
+  .#{$p}-field__error {
+    grid-column: 1 / -1;
+  }
+}
+
+// Case à cocher : la case, puis son libellé ; aide et erreur alignées sous le libellé.
+.#{$p}-field--check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: fn.space(2);
+
+  .#{$p}-field__input {
+    min-block-size: 0;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    margin: 0;
+    accent-color: fn.color(primary);
+  }
+
+  .#{$p}-field__label {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--#{$p}-touch-target);
+    font-weight: var(--#{$p}-font-weight-regular);
+    cursor: pointer;
+  }
+
+  .#{$p}-field__help,
+  .#{$p}-field__error {
+    grid-column: 2;
+  }
+}

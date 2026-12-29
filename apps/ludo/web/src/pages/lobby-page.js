@@ -86,7 +86,7 @@ export function createLobbyPage({ session, notices, lobby, rooms, layout, fragme
       if (response === this.lastResponse && !this.state.lost) return;
       this.lastResponse = response;
       // Une seule annonce au retour (role=status des notifications), pas une par essai.
-      if (this.state.lost) notices.push('Connexion rétablie.');
+      if (this.state.lost) notices.push('Connexion rétablie.', 'success');
       this.setState({ status: 'ready', games: response.data, online: response.online, lost: false, now: Date.now() });
     }
 
@@ -180,8 +180,8 @@ export function createLobbyPage({ session, notices, lobby, rooms, layout, fragme
       const { banner, attempt } = this.state;
       if (banner === null) return null;
       return h('div', { key: `refus-${attempt}`, class: 'nyx-banner nyx-banner--danger', role: 'alert' },
-        icon('circle-alert'),
-        h('p', null, banner.message, banner.gameId
+        icon('circle-alert', 'nyx-banner__icon'),
+        h('p', { class: 'nyx-banner__text' }, banner.message, banner.gameId
           ? [' ', h('a', { href: `/salle/${banner.gameId}` }, 'Retourner à votre salle')]
           : null));
     }
@@ -251,9 +251,9 @@ export function createLobbyPage({ session, notices, lobby, rooms, layout, fragme
             h('h3', { class: 'ludo-open-game__title' }, `Partie de ${host}`),
             h('p', { class: 'ludo-muted' }, createdAgo(game.createdAt, new Date(now))))),
         h('div', { class: 'ludo-open-game__foot' },
-          h('span', { class: 'nyx-chip' }, `${game.playerCount} sur 4 joueurs`),
+          h('span', { class: 'nyx-badge' }, `${game.playerCount} sur 4 joueurs`),
           full
-            ? h('span', { class: 'nyx-chip nyx-chip--muted' }, 'Complète')
+            ? h('span', { class: 'nyx-badge nyx-badge--neutral' }, 'Complète')
             : h('button', {
               type: 'button',
               class: 'nyx-button',
@@ -282,7 +282,7 @@ export function createLobbyPage({ session, notices, lobby, rooms, layout, fragme
       return h('section', { class: 'ludo-lobby__games', 'aria-labelledby': 'titre-parties' },
         h('div', { class: 'ludo-lobby__heading' },
           h('h2', { id: 'titre-parties' }, 'Parties ouvertes'),
-          h('span', { class: 'nyx-count', 'aria-hidden': 'true' }, String(games.length))),
+          h('span', { class: 'nyx-badge nyx-badge--neutral nyx-badge--count', 'aria-hidden': 'true' }, String(games.length))),
         // Annonce polie du nombre de parties : une partie qui arrive est signalée sans voler le focus.
         h('p', { class: 'nyx-u-visually-hidden', 'aria-live': 'polite' }, status === 'ready' ? `${games.length} partie${games.length > 1 ? 's' : ''} ouverte${games.length > 1 ? 's' : ''}.` : ''),
         h('div', { class: 'ludo-lobby__filters' },
@@ -314,7 +314,7 @@ export function createLobbyPage({ session, notices, lobby, rooms, layout, fragme
       return h('section', { class: 'nyx-tile ludo-online', 'aria-labelledby': 'titre-en-ligne' },
         h('div', { class: 'ludo-lobby__heading' },
           h('h2', { id: 'titre-en-ligne' }, 'Joueurs en ligne'),
-          h('span', { class: 'nyx-count', 'aria-hidden': 'true' }, String(online.count))),
+          h('span', { class: 'nyx-badge nyx-badge--neutral nyx-badge--count', 'aria-hidden': 'true' }, String(online.count))),
         h('p', { class: 'nyx-u-visually-hidden' }, `${online.count} joueur${online.count > 1 ? 's' : ''} actif${online.count > 1 ? 's' : ''} ces 2 dernières minutes.`),
         h('ul', { class: 'ludo-online__list' },
           online.players.map((player) => h('li', { key: player.id, class: 'ludo-online__player' },
@@ -328,7 +328,7 @@ export function createLobbyPage({ session, notices, lobby, rooms, layout, fragme
       return fragment(layout(memberHeader(this, 'salon'),
         h('h1', null, 'Salon'),
         lost ? h('div', { class: 'nyx-banner nyx-banner--warning', role: 'status' },
-          icon('wifi-off'), h('p', null, 'Connexion perdue, nouvelle tentative…')) : null,
+          icon('wifi-off', 'nyx-banner__icon'), h('p', { class: 'nyx-banner__text' }, 'Connexion perdue, nouvelle tentative…')) : null,
         this.banner(),
         h('div', { class: 'ludo-lobby' },
           h('div', { class: 'ludo-lobby__side' }, this.createForm(), this.codeForm()),

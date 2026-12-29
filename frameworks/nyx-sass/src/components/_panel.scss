@@ -1,0 +1,69 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+
+// G14 : panneau, repliable ou non (comportement : Disclosure de nyx-js).
+$p: config.$prefix;
+
+.#{$p}-panel {
+  border: var(--#{$p}-border-width-thin) solid fn.color(border);
+  border-radius: fn.radius(lg);
+  background-color: fn.color(surface);
+  color: fn.color(text);
+}
+
+.#{$p}-panel__title {
+  margin: 0;
+  padding: fn.space(3) fn.space(4);
+  font-size: fn.font-size(base);
+}
+
+.#{$p}-panel__content {
+  padding: 0 fn.space(4) fn.space(4);
+}
+
+// Repliable : le bouton remplit le titre, toute la ligne est donc cliquable.
+.#{$p}-panel--collapsible {
+  .#{$p}-panel__title {
+    padding: 0;
+  }
+}
+
+.#{$p}-panel__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: fn.space(2);
+  inline-size: 100%;
+  min-block-size: var(--#{$p}-touch-target);
+  padding: fn.space(2) fn.space(4);
+  border: 0;
+  border-radius: fn.radius(lg);
+  background-color: transparent;
+  font-weight: var(--#{$p}-font-weight-bold);
+  text-align: start;
+  cursor: pointer;
+
+  // Chevron vers le haut quand le panneau est ouvert.
+  &[aria-expanded='true'] .#{$p}-panel__marker {
+    transform: translateY(0.125rem) rotate(-135deg);
+  }
+}
+
+.#{$p}-panel__marker {
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border: solid currentcolor;
+  border-width: 0 var(--#{$p}-border-width-thick) var(--#{$p}-border-width-thick) 0;
+  transform: translateY(-0.125rem) rotate(45deg);
+  transition: transform fn.duration(fast) var(--#{$p}-easing-standard);
+}
+
+// Colonne latérale : toute la hauteur, un seul trait la sépare du contenu.
+.#{$p}-panel--side {
+  block-size: 100%;
+  overflow: auto;
+  border-width: 0;
+  border-inline-start-width: var(--#{$p}-border-width-thin);
+  border-radius: 0;
+}

@@ -1,0 +1,39 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+
+// G7 : bandeau, information durable liée à la page (role="status", ou "alert" pour danger).
+$p: config.$prefix;
+
+.#{$p}-banner {
+  --#{$p}-banner-tone: #{fn.color(info)};
+  --#{$p}-banner-bg: #{fn.color(info-soft)};
+
+  display: flex;
+  align-items: flex-start;
+  gap: fn.space(3);
+  padding: fn.space(3) fn.space(4);
+  border-inline-start: 0.25rem solid var(--#{$p}-banner-tone);
+  border-radius: fn.radius(md);
+  background-color: var(--#{$p}-banner-bg);
+  color: fn.color(text);
+  font-weight: var(--#{$p}-font-weight-medium);
+}
+
+@each $tone in (info, success, warning, danger) {
+  .#{$p}-banner--#{$tone} {
+    --#{$p}-banner-tone: #{fn.color($tone)};
+    --#{$p}-banner-bg: #{fn.color(#{$tone}-soft)};
+  }
+}
+
+.#{$p}-banner__icon {
+  flex: none;
+  margin-block-start: 0.125rem;
+  color: var(--#{$p}-banner-tone);
+}
+
+.#{$p}-banner__text {
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: break-word;
+}

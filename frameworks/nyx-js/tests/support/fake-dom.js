@@ -144,6 +144,7 @@ class FakeElement extends FakeNode {
     this.checked = false;
     this.selected = false;
     this.disabled = false;
+    this.open = false;
   }
 
   setAttribute(name, value) {
@@ -177,9 +178,14 @@ class FakeElement extends FakeNode {
     }
   }
 
-  /** Aide de test : déclenche un événement sur cet élément. */
-  fire(type) {
-    const event = { type, target: this, currentTarget: this };
+  /** Aide de test : déclenche un événement sur cet élément, avec ses détails (touche, etc.). */
+  fire(type, details = {}) {
+    const event = {
+      type, target: this, currentTarget: this, defaultPrevented: false, ...details,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+    };
     for (const listener of this.listeners.get(type) ?? []) listener.call(this, event);
     return event;
   }
@@ -203,6 +209,18 @@ class FakeElement extends FakeNode {
   focus() {
     this.ownerDocument.activeElement = this;
   }
+
+  /** <dialog> : comme le navigateur, ouvrir deux fois est une erreur, et fermer émet « close ». */
+  showModal() {
+    if (this.open) throw new Error('showModal : la fenêtre est déjà ouverte');
+    this.open = true;
+  }
+
+  close() {
+    if (!this.open) return;
+    this.open = false;
+    this.fire('close');
+  }
 }
 
 export class FakeDocument {
@@ -222,6 +240,11 @@ export class FakeDocument {
 
   removeEventListener(type, listener) {
     this.documentListeners.get(type)?.delete(listener);
+  }
+
+  /** Aide de test : déclenche un événement du document (visibilitychange). */
+  fire(type) {
+    for (const listener of [...(this.documentListeners.get(type) ?? [])]) listener({ type, target: this });
   }
 
   /** Aide de test : un clic sur `target`, remonté jusqu'au document. */

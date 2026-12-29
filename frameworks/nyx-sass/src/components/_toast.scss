@@ -1,0 +1,67 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+@use '../tools/mixins';
+
+// G6 : notification, et la pile qui les contient (.nyx-toaster), en bas de l'écran.
+$p: config.$prefix;
+
+.#{$p}-toaster {
+  position: fixed;
+  z-index: fn.z(toast);
+  inset-block-end: fn.space(4);
+  inset-inline-end: fn.space(4);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: fn.space(2);
+  inline-size: min(calc(100% - #{fn.space(8)}), 24rem);
+}
+
+.#{$p}-toast {
+  --#{$p}-toast-tone: #{fn.color(primary)};
+
+  display: flex;
+  align-items: center;
+  gap: fn.space(3);
+  inline-size: min(100%, 24rem);
+  padding: fn.space(2) fn.space(2) fn.space(2) fn.space(4);
+  border: var(--#{$p}-border-width-thin) solid fn.color(border);
+  border-inline-start: 0.25rem solid var(--#{$p}-toast-tone);
+  border-radius: fn.radius(md);
+  background-color: fn.color(surface-raised);
+  color: fn.color(text);
+  box-shadow: var(--#{$p}-shadow-md);
+
+  @include mixins.motion-safe {
+    animation: #{$p}-toast-enter fn.duration(base) var(--#{$p}-easing-enter);
+  }
+}
+
+@each $tone in (info, success, warning, danger) {
+  .#{$p}-toast--#{$tone} {
+    --#{$p}-toast-tone: #{fn.color($tone)};
+  }
+}
+
+.#{$p}-toast__icon {
+  flex: none;
+  color: var(--#{$p}-toast-tone);
+}
+
+.#{$p}-toast__body {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.#{$p}-toast__title {
+  display: block;
+  font-weight: var(--#{$p}-font-weight-bold);
+}
+
+@keyframes #{$p}-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(#{fn.space(2)});
+  }
+}

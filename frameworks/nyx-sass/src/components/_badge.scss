@@ -1,0 +1,43 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+
+// G8 : pastille. Toujours un texte dedans, jamais la couleur seule.
+$p: config.$prefix;
+
+.#{$p}-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: fn.space(1);
+  padding: 0.125rem fn.space(2);
+  border-radius: fn.radius(full);
+  background-color: fn.color(primary-soft);
+  color: fn.color(text);
+  font-size: fn.font-size(sm);
+  font-weight: var(--#{$p}-font-weight-medium);
+  white-space: nowrap;
+}
+
+// Contour intérieur : en thème sombre, surface-sunken est aussi la couleur de la page.
+.#{$p}-badge--neutral {
+  background-color: fn.color(surface-sunken);
+  box-shadow: inset 0 0 0 var(--#{$p}-border-width-thin) fn.color(border);
+}
+
+@each $tone in (info, success, warning, danger) {
+  .#{$p}-badge--#{$tone} {
+    background-color: fn.color(#{$tone}-soft);
+    color: fn.color($tone);
+  }
+}
+
+// Nombre seul : assez large pour qu'un chiffre donne un disque, chiffres de même largeur.
+.#{$p}-badge--count {
+  min-inline-size: 1.5rem;
+  padding: 0 fn.space(1);
+  font-variant-numeric: tabular-nums;
+}
+
+.#{$p}-badge__icon {
+  flex: none;
+}

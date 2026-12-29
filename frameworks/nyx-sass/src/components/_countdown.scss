@@ -1,0 +1,66 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+
+// G12 : compte à rebours (comportement : Countdown de nyx-js). Le nombre est toujours écrit ;
+// la jauge, décorative, lit --nyx-countdown-ratio (1 : tout reste, 0 : terminé).
+$p: config.$prefix;
+
+.#{$p}-countdown {
+  --#{$p}-countdown-tone: #{fn.color(primary)};
+
+  display: inline-flex;
+  align-items: center;
+  gap: fn.space(2);
+  color: fn.color(text);
+  font-weight: var(--#{$p}-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.#{$p}-countdown__value {
+  white-space: nowrap;
+}
+
+.#{$p}-countdown__icon {
+  flex: none;
+  color: var(--#{$p}-countdown-tone);
+}
+
+.#{$p}-countdown__gauge {
+  flex: none;
+}
+
+// Fin proche : couleur, et icône ajoutée par le composant.
+.#{$p}-countdown--warning {
+  --#{$p}-countdown-tone: #{fn.color(warning)};
+
+  color: fn.color(warning);
+}
+
+.#{$p}-countdown--ring {
+  .#{$p}-countdown__gauge {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border-radius: fn.radius(full);
+    background-image: conic-gradient(
+      var(--#{$p}-countdown-tone) calc(var(--#{$p}-countdown-ratio, 1) * 1turn),
+      #{fn.color(border)} 0
+    );
+    // Le masque perce le disque : il reste un anneau, quel que soit le fond derrière.
+    mask-image: radial-gradient(closest-side, transparent 72%, #000 74%);
+  }
+}
+
+.#{$p}-countdown--bar {
+  display: flex;
+
+  .#{$p}-countdown__gauge {
+    flex: 1;
+    block-size: 0.5rem;
+    border-radius: fn.radius(full);
+    background-image: linear-gradient(
+      to right,
+      var(--#{$p}-countdown-tone) calc(var(--#{$p}-countdown-ratio, 1) * 100%),
+      #{fn.color(border)} 0
+    );
+  }
+}

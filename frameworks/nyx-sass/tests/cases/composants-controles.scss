@@ -1,0 +1,32 @@
+// Composants de saisie et d'action (S2-10) : bouton, champ, groupe de choix, tuile.
+// attendu: .nyx-button {
+// attendu: .nyx-button--primary {
+// attendu: .nyx-button--secondary {
+// attendu: .nyx-button--ghost {
+// attendu: .nyx-button--danger {
+// attendu: .nyx-button--sm {
+// attendu: .nyx-button--lg {
+// attendu: .nyx-button--icon {
+// attendu: .nyx-button--block {
+// Un bouton désactivé mais atteignable (aria-disabled) a le même aspect que :disabled.
+// attendu: .nyx-button:disabled, .nyx-button[aria-disabled=true] {
+// Le survol ne concerne ni un bouton désactivé, ni un écran tactile.
+// attendu: @media (hover: hover) {
+// attendu: .nyx-button:hover:not(:disabled, [aria-disabled=true]) {
+// attendu: .nyx-button[aria-pressed=true] {
+// attendu: .nyx-button.is-loading::before {
+// attendu: animation: nyx-spin
+// attendu: .nyx-field__input[aria-invalid=true] {
+// attendu: .nyx-field__input[readonly] {
+// attendu: .nyx-field--inline {
+// attendu: .nyx-field--check {
+// attendu: .nyx-field__counter {
+// attendu: .nyx-choice--list .nyx-choice__options {
+// attendu: .nyx-choice--segmented .nyx-choice__options {
+// attendu: .nyx-choice--visual .nyx-choice__options {
+// attendu: .nyx-choice__option:has(.nyx-choice__input:focus-visible) {
+// attendu: .nyx-choice__option:has(.nyx-choice__input:disabled) {
+// attendu: .nyx-tile--interactive {
+// attendu: .nyx-tile[aria-selected=true] {
+// attendu: .nyx-tile--muted {
+@use '../../src/nyx';

@@ -6,6 +6,13 @@ Tags Git : `sass-vX.Y.Z`.
 
 ## [Non publié]
 
+### Ajouté
+- **14 composants BEM** (S2-10, #47), en classes seulement, réglables par des propriétés `--nyx-<bloc>-*` : bouton, champ, groupe de choix, tuile, fenêtre, notification (et sa pile), bandeau, pastille, avatar, onglets, liste, compte à rebours, tableau (et sa zone de défilement), panneau.
+- Tests : 32 contrôles de compilation ; rendu réel vérifié par la page `ui.html` de nyx-js.
+
+### Modifié
+- Une application qui remplace `$space` doit garder les pas 1 à 5 et 8, utilisés par les composants ; sinon la compilation échoue avec un message clair.
+
 ## [0.1.0] - 2026-12-27
 
 Première version publiée, fin du sprint 1 (S1-16, #37). Tag Git : `sass-v0.1.0`.

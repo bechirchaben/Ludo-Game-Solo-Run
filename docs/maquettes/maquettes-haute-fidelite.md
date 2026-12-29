@@ -36,6 +36,8 @@ node scripts/maquettes-haute-fidelite.mjs E4         # un seul écran
 node scripts/maquettes-haute-fidelite.mjs --sans-capture   # audit seul
 ```
 
+Depuis S2-09, les maquettes chargent seulement le **socle** des styles du jeu (`apps/ludo/web/styles/_socle.scss` : nyx-sass configuré et tokens). Les styles des vrais écrans, qui portent les mêmes noms de classes, ne les modifient donc pas.
+
 Le script :
 1. compile `maquettes.scss` avec l'image du service `sass` (`ludo-sass:dev`, sans réseau) ; la feuille obtenue n'est pas versionnée ;
 2. sert le dépôt avec la politique de sécurité de nginx (aucun style ni script en ligne) ;

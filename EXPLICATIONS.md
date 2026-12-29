@@ -2174,6 +2174,8 @@ La logique est dans des fonctions pures : elle se teste avec `node --test`, en m
 
 **Une première partie s'est arrêtée au deuxième tour.** Cause : la connexion du troisième joueur avait reçu une erreur 500, car PHP n'arrivait pas à lire un fichier sur le disque partagé entre Windows et Docker. Le jeu n'était pas en cause, mais mon script de test continuait sans rien dire. Il s'arrête maintenant avec un message.
 
+**Un défaut trouvé par la CI.** Les maquettes chargeaient tout le CSS du jeu. Le vrai plateau porte les mêmes noms de classes que celui des maquettes : ses styles mobiles les faisaient déborder, et l'audit de la CI a échoué. J'ai séparé un **socle** (`_socle.scss` : framework configuré et tokens), chargé par le jeu et par les maquettes ; les styles d'écran restent dans le jeu. La feuille produite pour le jeu est identique à l'octet près.
+
 **Contre-épreuves.** 49 défauts introduits exprès dans le code de l'écran, 49 détectés. La première série en laissait passer quatre : trois tests ont été ajoutés, et une condition inutile a été retirée.
 
 **Ce qui n'est pas livré ici.** Jouer une carte (S3-02) et une capacité (S3-03) : la main est visible, sans bouton. Le minuteur et l'abandon (S3-04), l'écran de fin complet (S3-06), la file d'annonces (S3-09).

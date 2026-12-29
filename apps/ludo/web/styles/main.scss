@@ -1,15 +1,6 @@
 // Point d'entrée des styles du jeu, compilé en assets/css/app.css par le service
 // « sass » de Docker Compose (docs/architecture/nyx-sass.md § 9).
-//
-// nyx-sass (S1-14) est chargé une seule fois, ici, avec la configuration du jeu : la pile
-// des titres vient de la charte (docs/maquettes/charte.md § 4), le framework restant
-// neutre. Tout chargement passe par @use, jamais @import.
-@use '../../../../frameworks/nyx-sass/src/nyx' with (
-  $font-family-heading: ('Iowan Old Style', 'Palatino Linotype', Palatino, 'URW Palladio L', P052, Georgia, serif),
-);
-
-// Tokens du jeu (sièges, or, nuit), d'après la charte.
-@use 'tokens';
+@use 'socle';
 
 // Composants génériques provisoires (remplacés par ceux de nyx-sass en S2-10), puis écrans.
 @use 'composants-provisoires';

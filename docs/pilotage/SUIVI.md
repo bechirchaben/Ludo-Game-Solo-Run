@@ -41,6 +41,7 @@
 - **Aperçu** ([preview.js](../../apps/ludo/web/src/game/preview.js)) : calculé sans requête, avec les règles de S2-07.
 - **Double action** : boutons inactifs pendant l'envoi, une clé d'idempotence par intention.
 - **nyx-js** : `gridTarget` (CHANGELOG, « Non publié »).
+- **Styles** : socle commun (`_socle.scss`) séparé des écrans, pour que les maquettes ne changent plus avec eux.
 - **Tests** : 38 tests JS ajoutés (JS-GAME-01 à 08, JS-GRID-01), 319 au total.
 - **Contre-épreuves** : 49 mutants, 49 détectés.
 - **Vérifié dans Chrome** (hors CI) : deux parties complètes à 3 navigateurs, au clavier seul ; 3G lente ; coupure pendant l'envoi ; 320 à 1440 de large ; parcours du salon, de la salle d'attente et de la synchronisation rejoués.

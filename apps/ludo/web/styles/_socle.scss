@@ -1,0 +1,12 @@
+// Socle commun aux écrans du jeu et aux maquettes haute fidélité : nyx-sass configuré,
+// puis les tokens du jeu. Aucun style d'écran ici.
+//
+// nyx-sass (S1-14) est chargé une seule fois, ici, avec la configuration du jeu : la pile
+// des titres vient de la charte (docs/maquettes/charte.md § 4), le framework restant
+// neutre. Tout chargement passe par @use, jamais @import.
+@use '../../../../frameworks/nyx-sass/src/nyx' with (
+  $font-family-heading: ('Iowan Old Style', 'Palatino Linotype', Palatino, 'URW Palladio L', P052, Georgia, serif),
+);
+
+// Tokens du jeu (sièges, or, nuit), d'après la charte.
+@use 'tokens';

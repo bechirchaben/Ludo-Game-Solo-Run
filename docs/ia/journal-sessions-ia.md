@@ -666,6 +666,7 @@
 - **Corrections** :
   - flèches cachées sous les cases, plateau coupé sur un écran de 360 : vus sur les captures, pas par les tests ;
   - première série de mutants : 4 survivants, 3 tests ajoutés et une condition inutile retirée ;
+  - maquettes déformées par les nouveaux styles du plateau : trouvé par la CI, pas par mes vérifications locales, où cet audit avait été oublié ; styles communs séparés dans `_socle.scss` ;
   - première partie complète bloquée par une erreur de lecture du disque partagé de Docker : script de test durci.
 - **Analyse critique** :
   - Les parcours Chrome ne sont pas dans la CI : une régression d'affichage ne serait vue qu'au prochain parcours.

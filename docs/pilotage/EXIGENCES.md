@@ -66,13 +66,13 @@
 | B4 Comptes, profil, hash, jetons à durée limitée | `Ludo\Account\` (inscription, connexion, déconnexion, jetons hachés à expiration glissante plafonnée à 24 h ; profil, statistiques par requête d'agrégation) et écrans `/connexion`, `/inscription`, `/profil` (avatar choisi au clavier) ; cas INT-AUTH-01 à 03, JS-AUTH-01 à 05 (S2-02), INT-PROFILE-01 à 03, JS-PROFILE-01 à 03 (S2-03) | S2-02 ☑, S2-03 ☑ | ☑ |
 | B4 Salon continu, filtres, public/privé, en ligne | `Ludo\Lobby\` (`GET` et `POST /api/games`, `POST /api/games/join` : `ETag`, code d'invitation, limite dédiée) ; `Poller` de nyx-js ; écrans `/salon` (filtres locaux, joueurs en ligne) et `/salle/:id` provisoire ; cas INT-ROOM-01 à 03, JS-LOBBY-01 à 03, JS-POLLER-01 à 03 | S2-04 ☑ | ☑ |
 | B4 Salle d'attente, prêt, hôte, transfert | `Ludo\Lobby\RoomController` (`/ready`, `/start`, `/leave`, `/state?since=`), `Ludo\Game\` (tirages, vue par joueur), commande `rooms:expire` ; écran `/salle/:id` interrogé toutes les 2 s (5 s au repos), annonces `aria-live` ; cas INT-ROOM-04 et 05, JS-ROOM-01 à 04 | S2-05 ☑ | ☑ |
-| B4 Serveur arbitre, actions illégales refusées et journalisées | jeu | S2-07, S2-08 | ☐ |
+| B4 Serveur arbitre, actions illégales refusées et journalisées | `Ludo\Rules\` : dé tiré par le serveur, coups vérifiés, refus avec un code d'erreur (cas RULE-TURN) | S2-07, S2-08 | ☐ (moteur livré en S2-07 ; API et journal des refus en S2-08) |
 | B4 ≥ 3 joueurs, minuteur, scores, annonces, déconnexion | jeu | S2-09, S3-04 | ☐ |
 | B4 Chat (rate limit, filtrage) | jeu | S3-05 | ☐ |
 | B4 Fin, classement, stats, revanche, historique, classement général | jeu | S3-06 | ☐ |
 | B4 ≥ 4 écrans auto-actualisés + ≥ 5 interactions locales | jeu | S2-04…09 | ☐ |
 | B4 Utilisable en 3G lente, aucune action en double | jeu | S2-09, S3-16 | ☐ |
-| Angle A ≥ 3 types d'actions | jeu | S2-07, S3-02, S3-03 | ☐ |
+| Angle A ≥ 3 types d'actions | `Ludo\Rules\GameEngine` | S2-07, S3-02, S3-03 | ☐ (lancer et déplacer livrés en S2-07 ; cartes et capacités au Sprint 3) |
 | Angle A aperçu client revérifié serveur | jeu | S2-09 | ☐ |
 | Angle A délai par tour + action auto | jeu | S3-04 | ☐ |
 | Angle A rejeu pas à pas depuis la BDD | jeu | S3-07 | ☐ |

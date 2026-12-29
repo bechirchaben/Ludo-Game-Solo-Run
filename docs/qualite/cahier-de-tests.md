@@ -75,9 +75,9 @@ Les trois exemples montrent le même gabarit pour trois types très différents.
 | Étapes | 1. Charger l'état de départ. <br> 2. Imposer la valeur du dé 4. <br> 3. Demander les coups légaux, puis appliquer le coup du personnage. |
 | Données | Progression 48 ; dé 4 |
 | Résultat attendu | Le coup est légal ; progression 52, soit la case R2 du couloir de finition ; résultat identique en PHP et en JS |
-| Résultat obtenu | |
-| Statut | Non exécuté |
-| Date | |
+| Résultat obtenu | Conforme : progression 52, identique en PHP et en JS |
+| Statut | Réussi |
+| Date | 29/12/2026 (S2-07) |
 | Testeur | CI |
 
 ### INT-X17-01 — Coup rejoué avec la même clé d'idempotence

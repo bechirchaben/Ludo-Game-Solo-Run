@@ -50,6 +50,7 @@
 | 29/12/2026 | 24 — Salon : parties ouvertes, création, code d'invitation (S2-04) | Choix du profil validés ; ajout de §4.27 « Le salon : parties ouvertes, création, code d'invitation » ; §5.16 complété (`Poller` livré) ; §9 : questions 86 à 88 |
 | 29/12/2026 | 25 — Salle d'attente : prêt, lancement, départ, hôte (S2-05) | Choix du salon validés ; ajout de §4.28 « La salle d'attente : prêt, lancement, départ, hôte » ; §5.16 complété (salle d'attente versionnée) ; 10 règles de validation ; §9 : questions 89 à 92 |
 | 29/12/2026 | 26 — Synchronisation : état versionné, interrogation adaptative (S2-06) | Choix de la salle d'attente validés ; ajout de §4.29 « La synchronisation : état versionné et interrogation adaptative » ; §5.16 complété (ralenti, un seul essai, 429) ; §9 : questions 93 à 95 |
+| 29/12/2026 | 27 — Moteur de règles : Ludo classique (S2-07) | Choix de la synchronisation validés ; ajout de §4.30 « Le moteur de règles : décider, enregistrer, rejouer » ; §5.19 complété ; §9 : questions 96 à 99 |
 
 ## Sommaire
 
@@ -2007,6 +2008,71 @@ Au moindre changement, la salle repasse à 2 s. On compte des **réponses** et n
 
 **Contre-épreuves.** 41 défauts introduits exprès (38 côté JavaScript, 3 côté PHP), 41 détectés. La première série JavaScript en laissait survivre 4 : écart d'horloge jamais enregistré, réveil absent au démarrage, réveil non annulé à l'arrêt, salon revenu à 3 essais. Des tests ont été ajoutés.
 
+### 4.30 Le moteur de règles : décider, enregistrer, rejouer (S2-07)
+
+> Fichiers : [apps/ludo/api/src/Rules/](apps/ludo/api/src/Rules/) (PHP), [rules.js](apps/ludo/web/src/game/rules.js) (JavaScript), [rule-cases.json](apps/ludo/shared/rule-cases.json) (cas communs). Tests : [apps/ludo/api/tests/Rules/](apps/ludo/api/tests/Rules/), [rules.test.js](apps/ludo/web/tests/rules.test.js).
+
+**Le problème.** Le moteur doit savoir trois choses : ce qui est permis, ce qui se passe ensuite, et comment tout refaire à l'identique plus tard (rejeu). Il ne connaît ni HTTP, ni SQL, ni l'heure : on lui donne un état et une action, il répond. On dit que c'est un **domaine pur**. Avantage : on teste des parties entières en quelques secondes, sans base de données.
+
+**Qui fait quoi.**
+
+| Classe | Rôle | Tire au hasard ? |
+|---|---|---|
+| `Track` | Le plateau : case de départ de chaque place, cases sécurisées, couloir | Non |
+| `MoveRules` | Les coups légaux, la valeur du dé, le lancer supplémentaire | Non |
+| `GameEngine` | Vérifie l'action, lance le dé, pioche, produit les **événements** | **Oui, lui seul** |
+| `GameReducer` | Applique **un** événement à l'état et rend un nouvel état | Non |
+| `GameState` | L'état complet, avec `toArray` et `fromArray` pour le JSON | Non |
+
+**L'idée centrale : l'*event sourcing*.** Le moteur ne modifie jamais l'état lui-même. Il écrit ce qui s'est passé (« le dé a donné 5 », « le Mage va en 12 »), puis le réducteur applique cette phrase. Pour rejouer une partie, on redonne les mêmes phrases au **même** réducteur :
+
+```php
+$event = new GameEvent($type, $state->round, $seat, $params, $randomness, $isAutomatic);
+
+return new Transition($this->reducer->apply($state, $event), [...$previous, $event]);
+```
+
+Il n'y a donc pas deux codes, un pour jouer et un pour rejouer, qui pourraient se contredire (risque R07). Et comme le réducteur ne reçoit aucun générateur aléatoire, il lui est impossible de retirer un dé pendant un rejeu.
+
+**Public et secret séparés.** Chaque événement a deux champs : `params` (visible par tous : valeur du dé, déplacement) et `randomness` (réservé au serveur : carte piochée, ordre d'un paquet remélangé). La carte piochée n'est **jamais** dans `params`.
+
+**Un coup légal, étape par étape** (`MoveRules::moveOf`, et la même fonction en JavaScript) :
+1. En base, il faut un 6 ; le personnage est posé sur sa case de départ.
+2. Sinon il avance de la valeur du dé (une case de plus pour le Cheval si la valeur est impaire : *Trot*).
+3. Au-delà de 56 : refusé, l'arrivée doit être exacte.
+4. Une case du trajet, arrivée comprise, tenue par deux personnages d'un même adversaire : refusé (blocage).
+5. Déjà deux des siens sur la case d'arrivée : refusé.
+6. Un adversaire seul sur une case non sécurisée : capture. Un Chevalier ne se capture qu'avec un 6 (*Armure Lourde*).
+
+**Pourquoi écrire les règles deux fois.** L'aperçu des coups doit être instantané, donc calculé dans le navigateur ; mais le navigateur peut être modifié, donc le serveur recalcule et décide. Le danger est que les deux versions divergent (risque R06). Trois protections :
+- un **seul fichier de 42 cas**, lu par les tests PHP **et** JavaScript ;
+- un balayage des 52 cases, dans les deux langages, qui retrouve exactement les 8 cases sécurisées ;
+- une comparaison ponctuelle de 40 000 positions tirées au hasard (112 723 coups, 16 740 captures) : **0 écart**. Le premier passage en avait trouvé 3 098, tous sur des positions impossibles en jeu (deux adversaires différents sur une même case non sécurisée) ; les deux versions choisissent maintenant la même cible.
+
+**L'action automatique.** Quand le minuteur expire (S3-04), `timeout` lance le dé, ou joue le personnage le plus avancé. Trois tours de suite sans aucune décision du joueur : exclusion. Une seule vraie décision dans le tour remet le compteur à zéro.
+
+**Le piège de JSONB.** PostgreSQL ne garde pas l'ordre des clés d'un document `jsonb`. Un état relu pouvait donc avoir ses joueurs dans un autre ordre. `StateReader` et `fromArray` reconstruisent chaque tableau dans l'ordre d'origine ; un test rejoue une partie avec toutes les clés inversées.
+
+**Ce que les simulations ont montré.** J'ai fait jouer 6 000 parties au moteur (3 ou 4 joueurs, trois façons de jouer, sans cartes) : **aucune n'est gagnée en amenant 4 personnages avant la limite de 40 tours de table**. Sans limite, la victoire arrive en médiane entre les tours 68 et 86. La règle est appliquée telle qu'elle a été validée (à 40 tours, le classement désigne le gagnant), mais la fin « 4 personnages arrivés » serait presque théorique. Options mesurées :
+
+| Condition de victoire | Limite | Parties gagnées avant la limite |
+|---|---|---|
+| 4 personnages (règle actuelle) | 40 tours | 0 % |
+| 3 personnages | 40 tours | 2 à 9 % |
+| **2 personnages** (recommandé) | 40 tours | **57 à 96 %** (médiane : tours 31 à 35) |
+| 4 personnages | 80 tours | 33 à 91 %, mais parties deux fois plus longues |
+
+La décision revient au porteur du projet ; elle est notée dans [decisions.md](docs/pilotage/decisions.md).
+
+**Comment c'est testé.**
+- **RULE-T1 à T7** (22 cas) et **RULE-MOVE-01 à 20** (20 cas) : dans le fichier commun, en PHP et en JavaScript. RULE-MOVE-21 et 22 : les cases du plateau.
+- **RULE-TURN-01 à 09** : déroulement d'un tour, refus, pioche, bonus. **RULE-AUTO-01 à 03** : action automatique, exclusion. **RULE-END-01 à 03** : victoire, limite, départs.
+- **RULE-REPLAY-01** : 60 parties entières jouées au hasard, puis rejouées ; l'état est identique après chaque événement. **RULE-REPLAY-02** : l'état et l'historique survivent au passage par JSON.
+
+**Contre-épreuves.** 71 défauts introduits exprès, 71 détectés. La première série en laissait survivre 9 : deux vérifications inutiles ont été retirées du code, et les tests ont été complétés pour les autres (cases sécurisées 34 et 47, départage du classement, ordre des clés, tour à moitié automatique).
+
+**Ce qui n'est pas livré ici.** Le moteur n'est encore branché ni à la base ni à l'API : enregistrer les événements, répondre à `POST /actions` et remplir `board` et `turn`, c'est S2-08. Les cartes et les capacités arrivent avec S3-02 et S3-03, les passifs du Mage et du Voleur avec S3-01, la nuit avec S3-08, l'échéance de 30 s avec S3-04.
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -2176,7 +2242,7 @@ Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation court
 ### 5.19 Moteur de règles, serveur arbitre, aperçu client, rejeu
 - **Le serveur est l'arbitre** : le client peut être modifié (console du navigateur), donc on ne lui fait jamais confiance. Toute action est revalidée côté serveur ; une action illégale → refusée + **journalisée** (table `action_logs`).
 - **Aperçu côté client** (angle A) : après le lancer, le client calcule localement les coups possibles pour les surligner (réactivité, interaction locale). Le serveur les **revérifie**. Les deux utilisent la même logique (écrite deux fois, PHP et JS, testée avec les mêmes cas).
-- **Rejeu** : on stocke chaque coup **avec son résultat aléatoire** (valeur du dé, carte piochée). Pour rejouer, on part de l'état initial et on réapplique les coups dans l'ordre, sans jamais retirer au hasard. C'est le principe de l'**event sourcing**.
+- **Rejeu** : on stocke chaque coup **avec son résultat aléatoire** (valeur du dé, carte piochée). Pour rejouer, on part de l'état initial et on réapplique les coups dans l'ordre, sans jamais retirer au hasard. C'est le principe de l'**event sourcing**. Livré en S2-07 côté règles (§ 4.30) ; l'enregistrement en base arrive avec S2-08 et l'écran de rejeu avec S3-07.
 
 ### 5.20 No code avec n8n
 n8n est un outil d'automatisation visuel (comme Zapier/Make) qu'on peut auto-héberger. Un scénario = **déclencheur** (webhook reçu, horaire) → **condition** (IF) → **action** (appel HTTP, e-mail…).
@@ -2390,3 +2456,7 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 93. Que se passe-t-il quand l'onglet est masqué, et comment l'as-tu vérifié ? (Le `Poller` écoute `visibilitychange` : il annule son minuteur et n'envoie plus rien, puis interroge immédiatement au retour. Vérifié dans Chrome en passant réellement sur un autre onglet : 0 requête en 7 s, reprise en 9 ms. Un test avec une fausse horloge simule aussi 10 minutes masquées.)
 94. Pourquoi l'interrogation ne fait-elle qu'un seul essai, alors que le client HTTP sait en faire trois ? (Parce que le `Poller` réessaie déjà, avec une attente qui double jusqu'à 30 s. Superposer les deux multiplie les requêtes pendant une panne, retarde le bandeau « Connexion perdue » et peut envoyer un essai depuis un onglet masqué. Les trois essais restent utiles pour une action du joueur, avec sa clé d'idempotence.)
 95. L'horloge du joueur est fausse de deux minutes : le minuteur est-il juste ? (Oui. Chaque vue contient l'heure du serveur à la milliseconde ; le client mesure l'écart avec son horloge et corrige l'échéance. Il reste l'erreur du trajet réseau, une fraction de seconde. De toute façon, le compte à rebours est indicatif : c'est le serveur qui décide.)
+96. Les règles sont écrites deux fois : comment sais-tu qu'elles sont identiques ? (Un même fichier de 42 cas est lu par les tests PHP et JavaScript : si l'une des deux versions change seule, un test échoue. J'ai aussi comparé les deux sur 40 000 positions tirées au hasard : 0 écart. Et si une différence passait quand même, le serveur décide seul : le joueur verrait un refus, pas une triche.)
+97. Comment garantis-tu que le rejeu montre exactement la partie jouée ? (Le jeu et le rejeu utilisent le même `GameReducer`, qui applique des événements et n'a aucun accès au hasard. Un test joue 60 parties entières puis les rejoue, et compare l'état après chaque événement.)
+98. Pourquoi ne pas avoir enregistré les coups légaux dans l'état ? (Ils se déduisent des positions et du dé. Une donnée calculable qu'on enregistre peut devenir fausse ; on la recalcule, c'est immédiat.)
+99. Qu'as-tu appris en simulant des parties ? (Qu'aucune des 6 000 parties simulées ne se termine par l'arrivée de 4 personnages avant la limite de 40 tours de table. Les tests ne pouvaient pas le voir : le code respecte la règle, c'est la règle qui est mal dimensionnée. J'ai mesuré des variantes et proposé d'en changer, sans modifier la règle validée.)

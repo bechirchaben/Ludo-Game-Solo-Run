@@ -79,7 +79,7 @@ La CI elle-même a trouvé trois défauts à sa première exécution, corrigés 
 
 | Manque | Pourquoi | Quand |
 |---|---|---|
-| Cas `RULE-`, `SYNC-` et le reste des `INT-` | Le code du jeu arrive ticket par ticket ; les étapes existantes les exécutent sans changement (`bin/nyx test`, `node --test`). Déjà exécutés : `INT-DATA` (S2-01), `INT-AUTH` et `JS-AUTH` (S2-02), `INT-PROFILE` et `JS-PROFILE` (S2-03), `INT-ROOM` avec `JS-LOBBY` (S2-04) et `JS-ROOM` (S2-05), `SYNC-01` à `SYNC-03` et `JS-SYNC` (S2-06) | Sprint 2 |
+| Le reste des cas `RULE-`, `SYNC-` et `INT-` | Le code du jeu arrive ticket par ticket ; les étapes existantes les exécutent sans changement (`bin/nyx test`, `node --test`). Déjà exécutés : `INT-DATA` (S2-01), `INT-AUTH` et `JS-AUTH` (S2-02), `INT-PROFILE` et `JS-PROFILE` (S2-03), `INT-ROOM` avec `JS-LOBBY` (S2-04) et `JS-ROOM` (S2-05), `SYNC-01` à `SYNC-03` et `JS-SYNC` (S2-06), `RULE-T`, `RULE-MOVE`, `RULE-TURN`, `RULE-AUTO`, `RULE-END` et `RULE-REPLAY` (S2-07, sans base) | Sprint 2 |
 | Cas `CONC-` (requêtes simultanées) | Tâche séparée contre la pile Docker, prévue par la stratégie (Q-2) | Sprint 2 (S2-08) |
 | Accessibilité réelle (NVDA, clavier) | Ne s'automatise pas : cahiers manuels | Fin de chaque sprint |
 | Coche obligatoire avant fusion | Le jeu de règles « Protection de main » exige une PR, pas encore une CI verte | Proposé à la fin de S1-16, **à valider** |

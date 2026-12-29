@@ -615,3 +615,21 @@
   - Le réveil à l'échéance n'est testé qu'avec une horloge factice : aucune partie n'a encore d'échéance.
   - Les mesures dans Chrome portent sur la salle d'attente, seul écran qui utilise `/state` aujourd'hui.
   - Les seuils (30 et 100 réponses, 5 s) sont des choix de l'IA, marqués « à valider ».
+
+**Session 27 — Moteur de règles : Ludo classique (S2-07)** :
+- **Prompt** : « oui, fusionne la PR #128 et passe au ticket S2-07 ».
+- **Résultat** :
+  - moteur PHP pur (`Ludo\Rules\`), règles JavaScript pour l'aperçu, 42 cas communs aux deux langages ;
+  - historique d'événements rejouable à l'identique.
+- **Vérification** :
+  - 21 tests PHP et 45 tests JS ; 185 tests PHP sur PostgreSQL, 0 ignoré ; 281 tests JS au total ; PHPStan niveau 9 ;
+  - contre-épreuves : 71 mutants, 71 détectés ; la première série en laissait survivre 9 ;
+  - comparaison PHP et JS sur 40 000 positions au hasard : 0 écart après correction.
+- **Corrections** :
+  - PHP et JS ne choisissaient pas la même cible quand deux adversaires différents occupent une case non sécurisée (position impossible en jeu) ;
+  - deux conditions inutiles retirées du code, révélées par des mutants survivants ;
+  - erreurs de l'IA dans ses propres tests : trois attentes fausses, corrigées après relecture des règles.
+- **Analyse critique** :
+  - La simulation montre que la victoire à 4 personnages n'arrive jamais avant 40 tours. La règle, proposée avec l'IA au Sprint 0, n'avait pas été simulée à ce moment-là. Elle n'a pas été changée sans accord.
+  - Les joueurs simulés sont simples et n'ont pas de cartes : les pourcentages donnent un ordre de grandeur, pas une prévision.
+  - Le moteur n'est pas encore utilisé par l'application ; la comparaison des 40 000 positions est un script ponctuel, hors CI.

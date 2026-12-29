@@ -11,11 +11,6 @@ const seatLabel = (player) => SEATS[player.color]?.label ?? '';
 /** Le joueur qui regarde la page (`me.seat` de la vue). */
 const viewer = (view) => view.players.find((player) => player.seat === view.me.seat);
 
-/** Vrai si la vue reçue doit remplacer l'état connu : une réponse lente ne fait jamais reculer l'écran. */
-export function isNewer(known, received) {
-  return known === null || received.version > known.version;
-}
-
 /** Joueur tiré au sort pour commencer, ou undefined avant le lancement. */
 export function firstPlayer(view) {
   const start = view.recentEvents.find((event) => event.type === 'game_started');

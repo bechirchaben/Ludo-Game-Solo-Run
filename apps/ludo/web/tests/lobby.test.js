@@ -69,7 +69,7 @@ describe('JS-LOBBY-01 : filtres et tri faits dans le navigateur, sans appel au s
   test('l\'API du salon demande une seule adresse, avec ETag : filtrer ne change pas la requête', async () => {
     const calls = [];
     const http = {
-      get: (path, options) => { calls.push(['GET', path, options.cache]); return Promise.resolve({}); },
+      get: (path, options) => { calls.push(['GET', path, options.cache, options.maxAttempts]); return Promise.resolve({}); },
       post: (path, body) => { calls.push(['POST', path, body]); return Promise.resolve({}); },
     };
     const api = createLobbyApi(http);
@@ -80,7 +80,7 @@ describe('JS-LOBBY-01 : filtres et tri faits dans le navigateur, sans appel au s
     await api.join({ gameId: 12 });
 
     assert.deepEqual(calls, [
-      ['GET', '/api/games?pageSize=50', 'etag'],
+      ['GET', '/api/games?pageSize=50', 'etag', 1],
       ['POST', '/api/games', { visibility: 'private' }],
       ['POST', '/api/games/join', { code: 'K7M2QX' }],
       ['POST', '/api/games/join', { gameId: 12 }],

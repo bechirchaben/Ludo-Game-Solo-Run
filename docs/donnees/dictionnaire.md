@@ -95,7 +95,7 @@
 | `game_id` | `bigint` | NOT NULL, FK → `games.id` ON DELETE CASCADE | — | — |
 | `seq` | `integer` | NOT NULL, `CHECK (seq >= 1)`, UNIQUE (`game_id`, `seq`) | — | Ordre des événements dans la partie, sans trou |
 | `round` | `smallint` | NOT NULL, `CHECK (round BETWEEN 0 AND 40)` | — | Tour de table (0 avant le premier) |
-| `user_id` | `bigint` | FK → `users.id` | — | Auteur ; **NULL** pour les événements du serveur (`night_started`, `game_finished`…) |
+| `user_id` | `bigint` | FK → `users.id` | — | Joueur **concerné**, y compris quand le serveur agit pour lui (`is_automatic`, exclusion) ; **NULL** pour les événements de la partie entière (`game_started`, `night_started`, `game_finished`…) |
 | `type` | `varchar(20)` | NOT NULL, `CHECK (type IN ('game_started','card_drawn','card_played','ability_used','dice_rolled','piece_moved','turn_skipped','turn_ended','night_started','night_ended','player_excluded','player_abandoned','game_finished'))` | — | Liste : [machines-a-etats.md](../conception/machines-a-etats.md) § 7 |
 | `params` | `jsonb` | NOT NULL, `CHECK (jsonb_typeof(params) = 'object')` | `'{}'` | Paramètres de l'intention : code de carte, cible, personnage, valeur choisie (*Dé Pipé*) |
 | `randomness` | `jsonb` | `CHECK (randomness IS NULL OR jsonb_typeof(randomness) = 'object')` | — | **Aléas tirés par le serveur** : valeur du dé, carte piochée, index de la carte volée, pièges nocturnes, ordre des paquets |

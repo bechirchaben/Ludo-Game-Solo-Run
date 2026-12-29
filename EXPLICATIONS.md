@@ -51,6 +51,7 @@
 | 29/12/2026 | 25 — Salle d'attente : prêt, lancement, départ, hôte (S2-05) | Choix du salon validés ; ajout de §4.28 « La salle d'attente : prêt, lancement, départ, hôte » ; §5.16 complété (salle d'attente versionnée) ; 10 règles de validation ; §9 : questions 89 à 92 |
 | 29/12/2026 | 26 — Synchronisation : état versionné, interrogation adaptative (S2-06) | Choix de la salle d'attente validés ; ajout de §4.29 « La synchronisation : état versionné et interrogation adaptative » ; §5.16 complété (ralenti, un seul essai, 429) ; §9 : questions 93 à 95 |
 | 29/12/2026 | 27 — Moteur de règles : Ludo classique (S2-07) | Choix de la synchronisation validés ; ajout de §4.30 « Le moteur de règles : décider, enregistrer, rejouer » ; §5.19 complété ; §9 : questions 96 à 99 |
+| 29/12/2026 | 28 — Actions de jeu par l'API, victoire à 2 personnages (S2-08) | Choix du moteur validés ; ajout de §4.31 « Jouer un coup par l'API : verrou, version, clé d'idempotence, journal » ; §4.30 et §5.19 mis à jour ; §9 : questions 100 à 104 |
 
 ## Sommaire
 
@@ -2053,16 +2054,16 @@ Il n'y a donc pas deux codes, un pour jouer et un pour rejouer, qui pourraient s
 
 **Le piège de JSONB.** PostgreSQL ne garde pas l'ordre des clés d'un document `jsonb`. Un état relu pouvait donc avoir ses joueurs dans un autre ordre. `StateReader` et `fromArray` reconstruisent chaque tableau dans l'ordre d'origine ; un test rejoue une partie avec toutes les clés inversées.
 
-**Ce que les simulations ont montré.** J'ai fait jouer 6 000 parties au moteur (3 ou 4 joueurs, trois façons de jouer, sans cartes) : **aucune n'est gagnée en amenant 4 personnages avant la limite de 40 tours de table**. Sans limite, la victoire arrive en médiane entre les tours 68 et 86. La règle est appliquée telle qu'elle a été validée (à 40 tours, le classement désigne le gagnant), mais la fin « 4 personnages arrivés » serait presque théorique. Options mesurées :
+**Ce que les simulations ont montré.** J'ai fait jouer 6 000 parties au moteur (3 ou 4 joueurs, trois façons de jouer, sans cartes) : **aucune n'est gagnée en amenant 4 personnages avant la limite de 40 tours de table**. Sans limite, la victoire arrive en médiane entre les tours 68 et 86. Avec la règle d'origine, la fin « 4 personnages arrivés » aurait été presque théorique : le classement à 40 tours aurait toujours désigné le gagnant. Options mesurées :
 
 | Condition de victoire | Limite | Parties gagnées avant la limite |
 |---|---|---|
-| 4 personnages (règle actuelle) | 40 tours | 0 % |
+| 4 personnages (règle d'origine) | 40 tours | 0 % |
 | 3 personnages | 40 tours | 2 à 9 % |
-| **2 personnages** (recommandé) | 40 tours | **57 à 96 %** (médiane : tours 31 à 35) |
+| **2 personnages** (retenu) | 40 tours | **57 à 96 %** (médiane : tours 31 à 35) |
 | 4 personnages | 80 tours | 33 à 91 %, mais parties deux fois plus longues |
 
-La décision revient au porteur du projet ; elle est notée dans [decisions.md](docs/pilotage/decisions.md).
+**Décision du 29/12/2026 : victoire à 2 personnages**, appliquée avec S2-08 (§ 4.31) et notée dans [decisions.md](docs/pilotage/decisions.md).
 
 **Comment c'est testé.**
 - **RULE-T1 à T7** (22 cas) et **RULE-MOVE-01 à 20** (20 cas) : dans le fichier commun, en PHP et en JavaScript. RULE-MOVE-21 et 22 : les cases du plateau.
@@ -2071,7 +2072,60 @@ La décision revient au porteur du projet ; elle est notée dans [decisions.md](
 
 **Contre-épreuves.** 71 défauts introduits exprès, 71 détectés. La première série en laissait survivre 9 : deux vérifications inutiles ont été retirées du code, et les tests ont été complétés pour les autres (cases sécurisées 34 et 47, départage du classement, ordre des clés, tour à moitié automatique).
 
-**Ce qui n'est pas livré ici.** Le moteur n'est encore branché ni à la base ni à l'API : enregistrer les événements, répondre à `POST /actions` et remplir `board` et `turn`, c'est S2-08. Les cartes et les capacités arrivent avec S3-02 et S3-03, les passifs du Mage et du Voleur avec S3-01, la nuit avec S3-08, l'échéance de 30 s avec S3-04.
+**Ce qui n'est pas livré ici.** Le branchement à la base et à l'API est décrit au § 4.31 (S2-08). Les cartes et les capacités arrivent avec S3-02 et S3-03, les passifs du Mage et du Voleur avec S3-01, la nuit avec S3-08, l'échéance de 30 s avec S3-04.
+
+### 4.31 Jouer un coup par l'API : verrou, version, clé d'idempotence, journal (S2-08)
+
+> Fichiers : [GameCommandHandler.php](apps/ludo/api/src/Game/GameCommandHandler.php), [ActionController.php](apps/ludo/api/src/Game/ActionController.php), [RefusalLogMiddleware.php](apps/ludo/api/src/Game/RefusalLogMiddleware.php), [DatabaseGameRepository.php](apps/ludo/api/src/Game/DatabaseGameRepository.php). Tests : [GameActionTest.php](apps/ludo/api/tests/Game/GameActionTest.php), [cas-concurrence.mjs](scripts/cas-concurrence.mjs).
+
+**Le problème.** Le moteur (§ 4.30) sait jouer un coup, mais il ne connaît ni la base ni les joueurs connectés. Il faut une porte d'entrée unique qui empêche quatre accidents : deux requêtes simultanées appliquées toutes les deux, un double clic compté deux fois, un coup décidé sur un état périmé, et une tricherie qui passe inaperçue.
+
+**La route.** `POST /api/games/{gameId}/actions`, avec un corps très court et une clé en en-tête :
+
+```http
+Idempotency-Key: 6f1c2a0e-…
+{ "type": "move", "character": "mage", "expectedVersion": 19 }
+```
+
+Le client n'envoie qu'une **intention**. S'il ajoute `"value": 6`, le champ est ignoré : la valeur du dé, la case d'arrivée et la capture viennent toujours du serveur.
+
+**L'ordre des contrôles**, dans une seule transaction :
+
+| Étape | Contrôle | Refus |
+|---|---|---|
+| 1 | `SELECT … FROM games … FOR UPDATE` : la partie est verrouillée | 404 `GAME_NOT_FOUND`, ou 503 `GAME_BUSY` après 2 s |
+| 2 | Le joueur est membre | 403 `NOT_A_MEMBER` |
+| 3 | La clé a déjà servi : on répond 200 sans rien refaire | 422 `IDEMPOTENCY_KEY_REUSED` si l'intention est différente |
+| 4 | La partie est en cours | 409 `GAME_NOT_IN_PROGRESS` |
+| 5 | La version attendue est la version courante | 409 `STALE_VERSION` |
+| 6 | Le moteur accepte l'action | 403, 409 ou 422 selon la règle |
+| 7 | Écriture des événements, de l'état et de la version + 1 | — |
+
+**Pourquoi trois protections et pas une ?** Chacune répond à un problème différent :
+- le **verrou** met les requêtes en file : la deuxième attend la première, puis lit un état à jour ;
+- la **version** refuse un coup décidé sur un ancien état, même s'il arrive seul ;
+- la **clé** reconnaît la même demande envoyée deux fois. Elle est vérifiée **avant** la version, car la copie d'un double clic porte forcément l'ancienne version : elle recevrait sinon une erreur alors que le coup a réussi.
+
+**Le piège du journal.** Un refus lève une exception, qui annule la transaction. Si on écrivait le refus dans `action_logs` à l'intérieur, la ligne serait annulée elle aussi. Le journal est donc tenu par un middleware placé **autour** du contrôleur : il écrit après l'annulation, puis laisse passer le refus. Il note le joueur, la partie, le code et le contexte, **jamais le corps reçu**. Si le journal est en panne, le joueur reçoit quand même sa vraie réponse.
+
+**Ce qui est écrit pour un coup.** Une ligne par événement dans `moves` (numéro `seq` sans trou, joueur, `params` publics, `randomness` secret), l'état complet dans `game_states`, et `games.version` augmentée de 1. Rejouer une partie, c'est relire `moves` dans l'ordre et redonner les événements au même `GameReducer`.
+
+**Ce que voit chaque joueur.** La vue contient maintenant `board` (tour de table, positions, nombre de cartes des paquets) et `turn` (à qui, quelle étape, le dé, les coups légaux). Les cartes des autres et l'ordre des paquets n'y sont jamais. À la fin, l'état est supprimé, `board` et `turn` redeviennent `null` et `result` contient le classement.
+
+**Un cas rare traité.** La vue lit la partie, puis son état, sans verrou. Si le coup gagnant passe entre les deux lectures, la vue aurait dit « en cours, mais au tour de personne », et l'écran aurait cessé d'interroger le serveur. Dans ce cas, la partie est relue. Un test provoque cet entrelacement à coup sûr, avec un dépôt qui joue le coup gagnant juste avant la lecture.
+
+**La règle de victoire a changé.** Il faut maintenant amener **2 personnages** à l'arrivée, et non 4 : c'est la décision prise le 29/12 après les simulations du § 4.30. Dans le code, c'est une constante, `GameReducer::PIECES_TO_WIN`. Le jeu de démonstration suit la même règle.
+
+**Prouver la concurrence.** Un test PHP tourne dans un seul processus : il ne peut pas envoyer deux requêtes en même temps. Le script `node scripts/cas-concurrence.mjs` le fait contre une vraie pile Docker :
+- **CONC-01** : deux joueurs pour la dernière place, 5 manches, une seule arrivée à chaque fois ;
+- **CONC-02** : deux requêtes, même version, clés différentes : un 200 et un 409, un seul événement ;
+- **CONC-03** : quatre copies de la même requête : quatre 200, un seul événement.
+
+Pour vérifier que le script sait échouer, j'ai retiré le verrou : CONC-01 échoue dès la première manche. J'ai ensuite retiré le contrôle de la clé : CONC-03 échoue. Le script tourne à chaque PR, dans la tâche Docker de la CI.
+
+**Contre-épreuves.** 45 défauts introduits exprès dans le code de S2-08 : 43 détectés. Les deux autres ne changent rien d'observable aujourd'hui : le type de l'action comparé à celui de la clé (le personnage suffit à distinguer lancer et déplacement, ce ne sera plus vrai avec les cartes) et la journalisation des 404 (la partie n'existe pas, donc la base refuse la ligne).
+
+**Ce qui n'est pas livré ici.** L'écran de jeu (S2-09), les cartes et capacités (422 `VALIDATION_FAILED` jusqu'à S3-02 et S3-03), l'échéance de 30 s et l'abandon (S3-04), l'écran de rejeu (S3-07).
 
 ## 5. Les techniques expliquées
 
@@ -2242,7 +2296,7 @@ Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation court
 ### 5.19 Moteur de règles, serveur arbitre, aperçu client, rejeu
 - **Le serveur est l'arbitre** : le client peut être modifié (console du navigateur), donc on ne lui fait jamais confiance. Toute action est revalidée côté serveur ; une action illégale → refusée + **journalisée** (table `action_logs`).
 - **Aperçu côté client** (angle A) : après le lancer, le client calcule localement les coups possibles pour les surligner (réactivité, interaction locale). Le serveur les **revérifie**. Les deux utilisent la même logique (écrite deux fois, PHP et JS, testée avec les mêmes cas).
-- **Rejeu** : on stocke chaque coup **avec son résultat aléatoire** (valeur du dé, carte piochée). Pour rejouer, on part de l'état initial et on réapplique les coups dans l'ordre, sans jamais retirer au hasard. C'est le principe de l'**event sourcing**. Livré en S2-07 côté règles (§ 4.30) ; l'enregistrement en base arrive avec S2-08 et l'écran de rejeu avec S3-07.
+- **Rejeu** : on stocke chaque coup **avec son résultat aléatoire** (valeur du dé, carte piochée). Pour rejouer, on part de l'état initial et on réapplique les coups dans l'ordre, sans jamais retirer au hasard. C'est le principe de l'**event sourcing**. Règles livrées en S2-07 (§ 4.30), enregistrement en base en S2-08 (§ 4.31) ; l'écran de rejeu arrive avec S3-07.
 
 ### 5.20 No code avec n8n
 n8n est un outil d'automatisation visuel (comme Zapier/Make) qu'on peut auto-héberger. Un scénario = **déclencheur** (webhook reçu, horaire) → **condition** (IF) → **action** (appel HTTP, e-mail…).
@@ -2459,4 +2513,9 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 96. Les règles sont écrites deux fois : comment sais-tu qu'elles sont identiques ? (Un même fichier de 42 cas est lu par les tests PHP et JavaScript : si l'une des deux versions change seule, un test échoue. J'ai aussi comparé les deux sur 40 000 positions tirées au hasard : 0 écart. Et si une différence passait quand même, le serveur décide seul : le joueur verrait un refus, pas une triche.)
 97. Comment garantis-tu que le rejeu montre exactement la partie jouée ? (Le jeu et le rejeu utilisent le même `GameReducer`, qui applique des événements et n'a aucun accès au hasard. Un test joue 60 parties entières puis les rejoue, et compare l'état après chaque événement.)
 98. Pourquoi ne pas avoir enregistré les coups légaux dans l'état ? (Ils se déduisent des positions et du dé. Une donnée calculable qu'on enregistre peut devenir fausse ; on la recalcule, c'est immédiat.)
-99. Qu'as-tu appris en simulant des parties ? (Qu'aucune des 6 000 parties simulées ne se termine par l'arrivée de 4 personnages avant la limite de 40 tours de table. Les tests ne pouvaient pas le voir : le code respecte la règle, c'est la règle qui est mal dimensionnée. J'ai mesuré des variantes et proposé d'en changer, sans modifier la règle validée.)
+99. Qu'as-tu appris en simulant des parties ? (Qu'aucune des 6 000 parties simulées ne se termine par l'arrivée de 4 personnages avant la limite de 40 tours de table. Les tests ne pouvaient pas le voir : le code respecte la règle, c'est la règle qui est mal dimensionnée. J'ai mesuré des variantes, proposé d'en changer, puis la règle est passée à 2 personnages une fois la décision prise.)
+100. Un joueur ouvre deux onglets et joue deux coups en même temps : que se passe-t-il ? (Les deux requêtes demandent le même verrou, celui de la ligne de la partie. La première joue et fait passer la version de 19 à 20. La seconde attendait : elle voit 20 alors qu'elle annonçait 19, et reçoit un 409. Je l'ai vérifié avec de vraies requêtes simultanées, à chaque PR.)
+101. À quoi sert la clé d'idempotence si tu as déjà un verrou et une version ? (À reconnaître la même demande envoyée deux fois, par un double clic ou un renvoi du réseau. Sans elle, la copie recevrait une erreur 409 alors que le coup a réussi. Avec elle, le joueur reçoit un 200 et rien n'est rejoué.)
+102. Comment un tricheur est-il repéré ? (Chaque action refusée, hors de son tour ou illégale, est écrite dans `action_logs` avec le joueur, la partie et le code d'erreur. La ligne est écrite après l'annulation de la transaction, sinon elle disparaîtrait avec elle. Le corps envoyé n'est jamais copié.)
+103. Que se passe-t-il si le joueur envoie sa propre valeur de dé ? (Rien : le serveur ignore le champ et tire lui-même. Un test envoie la valeur 1 et vérifie que c'est le tirage du serveur qui compte.)
+104. Pourquoi avoir changé une règle validée en cours de projet ? (Parce qu'une mesure a montré qu'elle ne fonctionnait pas : aucune partie simulée ne se terminait par une victoire. J'ai présenté les options chiffrées, la décision a été prise puis tracée, et le changement tient en une constante du code.)

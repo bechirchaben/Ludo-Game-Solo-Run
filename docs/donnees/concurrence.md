@@ -24,7 +24,7 @@ Situations réelles dans le jeu :
 Client ──(intention + version attendue + clé d'idempotence)──▶ API
                                                                │
    BEGIN                                                       │
-   ① SELECT … FROM games WHERE id = :id FOR UPDATE   ← verrou de la partie (pessimiste)
+   ① SELECT … FROM games WHERE id = :id FOR UPDATE   ← verrou de la partie (pessimiste), puis appartenance
    ② clé d'idempotence déjà vue ?  → oui : 200, état actuel, rien d'autre
    ③ échéance du minuteur dépassée ? → action automatique d'abord
    ④ version attendue = games.version ? → non : 409 STALE_VERSION  (contrôle optimiste ; sauf abandon)
@@ -53,6 +53,8 @@ Le client génère un **UUID par intention** (pas par requête) : un double clic
 - **Pourquoi avant le contrôle de version** (étape ② avant ④) : la deuxième copie d'un double clic porte l'**ancienne** version. Sans ce rang, elle recevrait un 409 trompeur alors que l'action a bien été faite.
 
 ### 2.4 Règles d'implémentation
+
+**Livré en S2-08** : étapes ①, ②, ④, ⑤ et ⑥ ([GameCommandHandler.php](../../apps/ludo/api/src/Game/GameCommandHandler.php)). L'étape ③ (échéance) arrive avec S3-04, l'étape ⑦ avec S2-12. La clé est portée par le **premier événement** de l'action (`dice_rolled` ou `piece_moved`). Le refus est journalisé **hors** de la transaction : à l'intérieur, il serait annulé avec elle.
 
 | Règle | Raison |
 |---|---|
@@ -123,9 +125,13 @@ On garde quand même le **contrôle optimiste côté client** (la version attend
 
 ## 5. Cas de test « actions simultanées »
 
-Ces cas seront écrits au Sprint 2 (S2-08, #45) et repris dans le cahier de tests (S4-01, #68).
+C1, C2, C5 et C8 sont livrés (S2-08, #45), C3, C4 et C7 arrivent avec le minuteur et l'abandon (S3-04) ; tous seront repris dans le cahier de tests (S4-01, #68).
 
-**Méthode** : un test PHP ouvre **deux connexions PDO**. La connexion 1 verrouille la partie et ne valide pas encore. On vérifie que la connexion 2 attend, puis on valide la 1 et on observe ce que fait la 2. C'est **reproductible**, contrairement à deux requêtes HTTP lancées « en même temps ». Un script de recette avec des requêtes HTTP parallèles (`curl`) complète la vérification de bout en bout.
+**Méthode.** Deux outils complémentaires :
+- un test PHP ouvre **deux connexions PDO** : la première tient le verrou, on observe ce que fait la seconde. C'est **reproductible** (C8, cas INT-ACTION-05) ;
+- [cas-concurrence.mjs](../../scripts/cas-concurrence.mjs) envoie de **vraies requêtes HTTP simultanées** à une pile démarrée, sur plusieurs manches (`node scripts/cas-concurrence.mjs [adresse]`) : CONC-01 = C5, CONC-02 = C1, CONC-03 = C2. Il est écrit en Node et non en `curl`, car il faut lire l'état JSON pour choisir le coup suivant.
+
+**Contre-épreuves** (29/12/2026) : verrou retiré, CONC-01 échoue à la première manche (une des deux arrivées finit en erreur 500, arrêtée par la contrainte d'unicité) ; contrôle de la clé retiré, CONC-03 échoue (409 au lieu de 200).
 
 | # | Situation | Résultat attendu |
 |---|---|---|

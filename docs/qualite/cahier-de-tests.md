@@ -87,14 +87,14 @@ Les trois exemples montrent le même gabarit pour trois types très différents.
 | Objectif | Vérifier qu'un double clic ou une requête renvoyée n'applique le coup qu'une fois |
 | Exigence | US-11, R04, machines à états X17 |
 | Type | Intégration |
-| Automatisé | Oui : `apps/ludo/api/tests/Integration/MoveIdempotencyTest.php` |
+| Automatisé | Oui : `apps/ludo/api/tests/Game/GameActionTest.php` (`testSameKeyIsAppliedOnce`), et `CONC-03` avec des requêtes simultanées |
 | Préconditions | Base `ludo_test` migrée ; partie à 3 joueurs en phase Déplacement, version 12 ; joueur A actif, connecté ; horloge figée |
 | Étapes | 1. Envoyer `POST /api/games/{id}/actions` (coup de A) avec l'en-tête `Idempotency-Key: k-1`. <br> 2. Renvoyer exactement la même requête. <br> 3. Compter les coups en base pour cette partie. |
 | Données | Clé `k-1` ; version attendue 12 ; coup légal du personnage 2 |
 | Résultat attendu | Deux réponses 200 identiques (même version 13) ; un seul coup enregistré ; la version de la partie est 13, pas 14 |
-| Résultat obtenu | |
-| Statut | Non exécuté |
-| Date | |
+| Résultat obtenu | Conforme : deux réponses 200 identiques, un seul événement, version augmentée de 1 |
+| Statut | Réussi |
+| Date | 29/12/2026 (S2-08) |
 | Testeur | CI |
 
 ### A11Y-GAME-01 — Tour complet au clavier seul

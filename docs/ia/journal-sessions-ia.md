@@ -633,3 +633,22 @@
   - La simulation montre que la victoire à 4 personnages n'arrive jamais avant 40 tours. La règle, proposée avec l'IA au Sprint 0, n'avait pas été simulée à ce moment-là. Elle n'a pas été changée sans accord.
   - Les joueurs simulés sont simples et n'ont pas de cartes : les pourcentages donnent un ordre de grandeur, pas une prévision.
   - Le moteur n'est pas encore utilisé par l'application ; la comparaison des 40 000 positions est un script ponctuel, hors CI.
+
+**Session 28 — Actions de jeu par l'API, victoire à 2 personnages (S2-08)** :
+- **Prompt** : « oui victoire à deux personnages , oui continue ».
+- **Résultat** :
+  - règle de victoire changée partout, après décision du porteur du projet ;
+  - `POST /actions` avec verrou, version et clé d'idempotence ; journal des refus ; vue de partie complète ;
+  - script de requêtes simultanées, ajouté à la CI.
+- **Vérification** :
+  - 10 tests PHP ajoutés, 195 au total sur PostgreSQL, 0 ignoré ; PHPStan niveau 9 ;
+  - CONC-01 à 03 contre une vraie pile, et preuve que le script échoue sans le verrou, puis sans la clé ;
+  - contre-épreuves : 45 mutants, 43 détectés, 2 sans effet observable.
+- **Corrections** :
+  - une partie finie pendant une lecture aurait figé l'écran d'un adversaire : partie relue dans ce cas, avec un test ;
+  - un contrôle du statut, redondant avec l'absence d'état, retiré ;
+  - la première série de mutants en laissait survivre 9 : tests complétés (version trop grande, version à la fin de partie, journal en panne, victoire dès le 1er personnage).
+- **Analyse critique** :
+  - Le changement de règle repose sur des parties simulées sans cartes : à mesurer de nouveau au Sprint 3.
+  - Le script de concurrence prouve ce qu'il a observé sur quelques dizaines de manches ; la garantie vient du verrou et des contraintes d'unicité, pas du script.
+  - L'IA avait prévu `curl` au Sprint 0 ; ce choix ne tenait pas dès qu'il fallait lire l'état entre deux coups.

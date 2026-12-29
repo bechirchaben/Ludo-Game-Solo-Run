@@ -32,7 +32,7 @@ Du plus rapide et nombreux au plus lent et rare :
 | **Règles du jeu** | `RULE-` | Le moteur de règles, **en PHP et en JS**, sur les mêmes cas : état de départ, action, résultat attendu (coups légaux, nouvel état ou code d'erreur) | `apps/ludo/shared/rule-cases.json`, lu par les deux suites | Oui | Chaque PR |
 | **Intégration API** | `INT-` | Une requête traverse toute la pile (middlewares, contrôleur, transaction, PostgreSQL) : codes HTTP, format d'erreur unique, machine à états, journal des refus, idempotence | `bin/nyx test`, requêtes passées au noyau en mémoire (§ 6), base de test réelle | Oui | Chaque PR |
 | **Synchronisation** | `SYNC-` | Versions, 304, `ETag`, droits sur `/state`, minuteur et action automatique | Comme l'intégration ; horloge figée | Oui | Chaque PR |
-| **Concurrence** | `CONC-` | Deux requêtes simultanées sur la même ressource : une seule appliquée, l'autre 409 | Script shell qui lance des `curl` en parallèle contre la pile Docker | Oui | Chaque PR (job séparé) |
+| **Concurrence** | `CONC-` | Deux requêtes simultanées sur la même ressource : une seule appliquée, l'autre 409 | [cas-concurrence.mjs](../../scripts/cas-concurrence.mjs) : requêtes `fetch` en parallèle contre la pile Docker | Oui | Chaque PR (étape de la tâche Docker) |
 | **Sécurité** | `SEC-` | Injection SQL, XSS, contrôle d'accès, jetons, limitation du débit, fuite de données, signature HMAC | Cas automatisés (`INT-`, `JS-`) + audit Strix (S4-03) | En partie | Chaque PR ; audit au Sprint 4 |
 | **Accessibilité** | `A11Y-` | Clavier seul, ordre de tabulation (maquettes S0-19), focus, NVDA, zoom à 200 %, 320 px de large, `prefers-reduced-motion`, couleur jamais seule | Cahier manuel ; script de contrastes ; audit RGAA (S4-04) | En partie | Fin de chaque sprint à partir du Sprint 2 |
 | **Performance et sobriété** | `PERF-` | Plan des requêtes SQL (`EXPLAIN`), réseau ralenti (3G), 304 quand rien ne change, poids des pages | Outils du navigateur, `EXPLAIN ANALYZE` | Non | Sprint 3 (S3-15) et recette |
@@ -56,7 +56,7 @@ Chaque critère d'acceptation d'une user story (format « Étant donné… quand
 | US-07 | Salle d'attente | INT, JS, SYNC, A11Y | `INT-ROOM-04` (prêt, départ, transfert d'hôte ; S2-05), `SYNC-01` à `SYNC-03` (304, état complet, non-membre ; S2-06), `JS-ROOM-01` (annonces), `JS-ROOM-03` et `JS-SYNC-02` (une réponse ancienne n'écrase pas l'état), `A11Y-ROOM` (« Prêt » en texte et icône, annonces : vérifiés dans Chrome, session 25, hors CI) |
 | US-08 | Lancer la partie | INT, JS, A11Y | `INT-ROOM-05` (403, 409, tirages enregistrés, main privée ; S2-05), `JS-ROOM-02` (bouton et sa raison), `A11Y-ROOM` (bouton expliqué : vérifié dans Chrome, session 25, hors CI) |
 | US-09 | Carte ou capacité | RULE, INT | `RULE-` des cartes et capacités, `INT-X` (422 `CARD_ALREADY_PLAYED`, `INVALID_TARGET`, 409 `WRONG_PHASE`) |
-| US-10 | Lancer et voir les coups | RULE, JS, INT, A11Y | `RULE-T1` à `RULE-T7`, `RULE-MOVE-01` à `22`, `RULE-TURN-01` à `09` (S2-07), `JS-PREVIEW`, `INT-X`, `A11Y-GAME` |
+| US-10 | Lancer et voir les coups | RULE, JS, INT, A11Y | `RULE-T1` à `RULE-T7`, `RULE-MOVE-01` à `22`, `RULE-TURN-01` à `09` (S2-07), `INT-ACTION-01` à `07` (S2-08), `JS-PREVIEW`, `INT-X`, `A11Y-GAME` |
 | US-11 | Déplacer souris ou clavier | A11Y, INT, SEC | `A11Y-GAME` (ordre de tabulation, focus conservé), `INT-X` (422 `ILLEGAL_MOVE` journalisé) |
 | US-12 | Suivre les coups des autres | SYNC, JS, A11Y | `SYNC-01` à `SYNC-03`, `JS-SYNC-01` à `04` (rythme, versions, réveil, connexion ; S2-06), `JS-ANNOUNCER` (une annonce par seconde au plus), `JS-POLLER` (pause onglet masqué) ; onglet masqué, hors ligne et 3G lente vérifiés dans Chrome, session 26, hors CI |
 | US-13 | Joueur absent | SYNC, RULE | `SYNC-` (échéance dépassée), `RULE-AUTO-01` à `03` (action automatique, exclusion après 3 tours ; S2-07, S3-04 continue à `04`) |
@@ -79,9 +79,9 @@ Chaque risque de [risques.md](../conception/risques.md) a au moins un type de te
 | Risque | Criticité | Types | Vérification |
 |---|---|---|---|
 | R01 Triche sur le dé ou l'état | 6 | INT, SEC | Une requête `roll` qui contient une valeur : valeur ignorée ; un état envoyé : 422 |
-| R02 Actions illégales | 9 | INT, RULE | Les 18 cas `INT-X1-01` à `INT-X18-01` ; chaque refus présent dans le journal |
-| R03 Actions simultanées | 6 | CONC, INT | `CONC-01` (dernière place), `CONC-02` (deux coups) : une seule requête appliquée, l'autre 409 |
-| R04 Double clic, requête rejouée | 6 | INT | Même clé d'idempotence deux fois : un coup en base, deux réponses identiques (`INT-X17-01`) |
+| R02 Actions illégales | 9 | INT, RULE | Les 18 cas `INT-X1-01` à `INT-X18-01` ; chaque refus présent dans le journal. Livrés en S2-08 : X1 (`INT-X1-01`), X2, X3, X5, X6, X11 et X16 (réunis dans `INT-X2-01`), X17 |
+| R03 Actions simultanées | 6 | CONC, INT | `CONC-01` (dernière place), `CONC-02` (deux coups) : une seule requête appliquée, l'autre 409 ; `INT-ACTION-05` (verrou tenu plus de 2 s : 503) ; S2-08 |
+| R04 Double clic, requête rejouée | 6 | INT | Même clé d'idempotence deux fois : un coup en base, deux réponses identiques (`INT-X17-01`), même en parallèle (`CONC-03`) ; S2-08 |
 | R05 Joueur absent | 6 | SYNC, RULE | Échéance dépassée sans requête : action automatique ; 3 tours automatiques : exclusion |
 | R06 Divergence aperçu / serveur | 4 | RULE | Le fichier de cas partagé passe à l'identique en PHP et en JS |
 | R07 Rejeu infidèle | 6 | INT | État final reconstruit = état final enregistré, sans aucun tirage |
@@ -217,7 +217,7 @@ flowchart LR
 | N° | Décision | Pourquoi |
 |---|---|---|
 | Q-1 | Tests d'intégration **dans le processus** : une `Request` passée à `Kernel::handle()`, sur une base `ludo_test` recréée à chaque exécution, chaque test dans une transaction annulée | Toute la pile est testée sans serveur web, vite et de façon isolée, avec le lanceur maison |
-| Q-2 | Cas de **concurrence** (`CONC-`) par un script shell de `curl` en parallèle contre la pile Docker, dans un job CI séparé | Deux transactions réellement simultanées ne se simulent pas dans un seul processus PHP |
+| Q-2 | Cas de **concurrence** (`CONC-`) par des requêtes HTTP en parallèle contre la pile Docker. Adapté en S2-08 : script **Node** (il faut lire l'état JSON entre deux coups) et **étape de la tâche Docker** (pas de seconde pile à démarrer) | Deux transactions réellement simultanées ne se simulent pas dans un seul processus PHP |
 | Q-3 | Identifiants `TYPE-MODULE-NN` avec les modules abrégés du backlog ; T1-T7 deviennent `RULE-T*`, X1-X18 deviennent `INT-X*`, SYNC-xx inchangés ; `GAME-RULE-` et `GAME-CONC-` des tickets S2-07 et S2-08 deviennent `RULE-` et `CONC-` (complété à la revue du Sprint 0 : les 13 autres `GAME-*` du backlog prennent la famille du § 3) ; un numéro n'est jamais réutilisé | Traçabilité stable de l'exigence au test, et lien avec les documents déjà écrits |
 | Q-4 | Trois niveaux de gravité avec un délai chacun ; une anomalie bloquante passe avant toute autre tâche | Règle simple, compatible avec la règle de coupe des sprints |
 | Q-5 | Sortie de sprint : 0 bloquante ouverte ; livraison : 0 bloquante et 0 majeure | Critère mesurable, noté dans chaque revue |

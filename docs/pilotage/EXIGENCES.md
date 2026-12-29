@@ -52,7 +52,7 @@
 | B1 CLI ≥ 3 commandes | bin/nyx, 5 commandes ([nyx-php.md § 10.8](../architecture/nyx-php.md#108-console-et-migrations-s1-08-29), cas PHP-CLI-01 à 04) | S1-08 | ☑ |
 | B2 PDO, préparées, query builder, Repository, hydratation | nyx-php/Database ([nyx-php.md § 10.7](../architecture/nyx-php.md#107-accès-aux-données-s1-07-28), cas PHP-DAL-01 à 04) | S1-07 | ☑ |
 | B2 Migrations + seed (≥ 50 joueurs, ≥ 1 000 parties) | [apps/ludo/api/migrations/](../../apps/ludo/api/migrations/) (13 tables), `Ludo\Seed\DemoSeeder` : 60 comptes, 1 200 parties en 2,7 s ; [comptes-test.md](../comptes-test.md) ; cas INT-DATA-01 à 10 | S2-01 | ☑ |
-| B2 Transactions, aucune action perdue / doublée | idem | S2-08 | ☐ |
+| B2 Transactions, aucune action perdue / doublée | `Ludo\Game\GameCommandHandler` : verrou `FOR UPDATE`, version, clé d'idempotence ([concurrence.md](../donnees/concurrence.md)) ; cas INT-X17-01, INT-ACTION-05, CONC-01 à 03 (requêtes simultanées, à chaque PR) | S2-08 | ☑ |
 | B2 3 requêtes optimisées (EXPLAIN avant/après) | docs/qualite/optimisation-sql.md | S3-15 | ☐ |
 | B2 Vue SQL + agrégation avancée | migration | S3-06 | ☐ |
 | B3 JS natif ES6 modules, aucune lib | frameworks/nyx-js (modules ES chargés sans outil de build, aucune dépendance) | S1-09…13 | ☑ |
@@ -66,7 +66,7 @@
 | B4 Comptes, profil, hash, jetons à durée limitée | `Ludo\Account\` (inscription, connexion, déconnexion, jetons hachés à expiration glissante plafonnée à 24 h ; profil, statistiques par requête d'agrégation) et écrans `/connexion`, `/inscription`, `/profil` (avatar choisi au clavier) ; cas INT-AUTH-01 à 03, JS-AUTH-01 à 05 (S2-02), INT-PROFILE-01 à 03, JS-PROFILE-01 à 03 (S2-03) | S2-02 ☑, S2-03 ☑ | ☑ |
 | B4 Salon continu, filtres, public/privé, en ligne | `Ludo\Lobby\` (`GET` et `POST /api/games`, `POST /api/games/join` : `ETag`, code d'invitation, limite dédiée) ; `Poller` de nyx-js ; écrans `/salon` (filtres locaux, joueurs en ligne) et `/salle/:id` provisoire ; cas INT-ROOM-01 à 03, JS-LOBBY-01 à 03, JS-POLLER-01 à 03 | S2-04 ☑ | ☑ |
 | B4 Salle d'attente, prêt, hôte, transfert | `Ludo\Lobby\RoomController` (`/ready`, `/start`, `/leave`, `/state?since=`), `Ludo\Game\` (tirages, vue par joueur), commande `rooms:expire` ; écran `/salle/:id` interrogé toutes les 2 s (5 s au repos), annonces `aria-live` ; cas INT-ROOM-04 et 05, JS-ROOM-01 à 04 | S2-05 ☑ | ☑ |
-| B4 Serveur arbitre, actions illégales refusées et journalisées | `Ludo\Rules\` : dé tiré par le serveur, coups vérifiés, refus avec un code d'erreur (cas RULE-TURN) | S2-07, S2-08 | ☐ (moteur livré en S2-07 ; API et journal des refus en S2-08) |
+| B4 Serveur arbitre, actions illégales refusées et journalisées | `Ludo\Rules\` : dé tiré par le serveur, coups vérifiés, refus avec un code d'erreur (cas RULE-TURN) ; `POST /actions` et journal `action_logs` (`RefusalLogMiddleware`, cas INT-X1-01, INT-X2-01) | S2-07 ☑, S2-08 ☑ | ☑ |
 | B4 ≥ 3 joueurs, minuteur, scores, annonces, déconnexion | jeu | S2-09, S3-04 | ☐ |
 | B4 Chat (rate limit, filtrage) | jeu | S3-05 | ☐ |
 | B4 Fin, classement, stats, revanche, historique, classement général | jeu | S3-06 | ☐ |

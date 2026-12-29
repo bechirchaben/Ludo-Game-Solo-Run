@@ -105,14 +105,14 @@
 | Q1 Cahiers au format unique | docs/qualite/cahiers/ (gabarit : [cahier-de-tests.md](../qualite/cahier-de-tests.md)) | S4-01 | ☐ (gabarit fait en S0-20) |
 | Q1 15 cas PHP + 15 cas JS + 15 cas de règles | idem | S4-01 | ☐ |
 | Q1 ≥ 5 scénarios de recette (≥ 2 no code) | docs/qualite/recette.md | S4-02 | ☐ |
-| Q1 Campagne à chaque fin de sprint | revues de sprint ([Sprint 1 § 4](revues/sprint-1.md#4-campagne-de-vérification-du-sprint)) | S1-16, S2-13, S3-16 | ☐ (Sprint 1 fait ; Sprints 2 et 3 à venir) |
-| Q1 Protocole d'anomalies + suivi | CONTRIBUTING.md § 6, [stratégie § 10](../qualite/strategie-tests.md#10-protocole-danomalies), [suivi-anomalies.md](../qualite/suivi-anomalies.md) | S4-02 | ☐ (protocole décrit en S0-20 ; suivi tenu : 2 anomalies au Sprint 1, #121 et #122) |
+| Q1 Campagne à chaque fin de sprint | revues de sprint ([Sprint 1 § 4](revues/sprint-1.md#4-campagne-de-vérification-du-sprint), [Sprint 2 § 4](revues/sprint-2.md#4-campagne-de-tests-du-29122026)) | S1-16, S2-13, S3-16 | ☐ (Sprints 1 et 2 faits ; Sprint 3 à venir) |
+| Q1 Protocole d'anomalies + suivi | CONTRIBUTING.md § 6, [stratégie § 10](../qualite/strategie-tests.md#10-protocole-danomalies), [suivi-anomalies.md](../qualite/suivi-anomalies.md) | S4-02 | ☐ (protocole décrit en S0-20 ; suivi tenu : #121 et #122 au Sprint 1, #135 et #136 au Sprint 2) |
 | Q1 Sécurité (préparées, échappement, rate limit, droits) | audit | S4-03 | ☐ |
 | Q1 Lancement en une commande | [compose.yaml](../../compose.yaml), [docker.md](../architecture/docker.md), [verifier-docker.sh](../../scripts/verifier-docker.sh) | S1-01 | ☑ |
 | Q2 Dépôt unique en dossiers distincts | arborescence | — | ☑ |
 | Q2 Workflow Git documenté, main protégée, PR, Conventional Commits | CONTRIBUTING.md | — | ☑ |
 | Q2 Tickets liés aux PR | « Closes #n » | tous | ☐ |
-| Q2 ≥ 3 tags par framework + CHANGELOG | tags, CHANGELOG des 3 frameworks ([procédure](../architecture/integration-continue.md#7-publier-une-version-des-frameworks)) | S1-16, S2-13, S3-16, S4-08 | ☐ (1 sur 3 : `*-v0.1.0`, S1-16) |
+| Q2 ≥ 3 tags par framework + CHANGELOG | tags, CHANGELOG des 3 frameworks ([procédure](../architecture/integration-continue.md#7-publier-une-version-des-frameworks)) | S1-16, S2-13, S3-16, S4-08 | ☐ (2 sur 3 : `*-v0.1.0` en S1-16, `*-v0.2.0` à poser après la fusion de S2-13) |
 | Q2 CI : lint PHP, PHPStan, tests PHP et JS, compilation SASS, règle d'or | [.github/workflows/ci.yml](../../.github/workflows/ci.yml), [integration-continue.md](../architecture/integration-continue.md) | S1-16 | ☑ |
 | Q3 Fichier d'instructions IA versionné | CLAUDE.md | — | ☑ |
 | Q3 Journal ≥ 5 sessions d'IA | docs/ia/journal-sessions-ia.md | R-02 | ☐ |

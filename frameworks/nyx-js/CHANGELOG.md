@@ -6,6 +6,10 @@ Tags Git : `js-vX.Y.Z`.
 
 ## [Non publié]
 
+## [0.2.0] - 2026-12-29
+
+Fin du sprint 2 (S2-13, #50). Tag Git : `js-v0.2.0`.
+
 ### Ajouté
 - **`Poller`** (S2-04, #41 ; prévu en S2-06, #43) : interrogation courte adaptative, exportée par `index.js` :
   - boucle de `setTimeout` sans chevauchement ; `setInterval(ms)` appliqué dès la requête suivante ; `now()` (différé si une requête est en cours) ; `stop()` annule la requête par un `AbortSignal` et retire les écouteurs ;

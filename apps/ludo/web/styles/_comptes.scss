@@ -34,7 +34,10 @@ h1 { font-size: nyx.font-size(xl); @include nyx.breakpoint(lg) { font-size: nyx.
 // Tuiles de nyx-sass : un peu plus aérées sur grand écran.
 @include nyx.breakpoint(lg) { :root { --nyx-tile-padding: #{nyx.space(5)}; } }
 
+// Titres, journal et classement contiennent des pseudonymes de 20 caractères sans espace : ils passent
+// à la ligne au lieu d'être coupés ou de faire défiler la page (RGAA 10.11, #135).
 .ludo-main {
+  overflow-wrap: break-word;
   max-inline-size: var(--nyx-container-max); margin-inline: auto;
   padding: nyx.space(6) nyx.space(4) nyx.space(10);
   @include nyx.breakpoint(lg) { padding-inline: nyx.space(8); }

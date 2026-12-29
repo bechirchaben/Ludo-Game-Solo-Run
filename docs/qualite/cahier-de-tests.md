@@ -109,7 +109,7 @@ Les trois exemples montrent le même gabarit pour trois types très différents.
 | Étapes | 1. Charger l'écran E4 ; appuyer sur Tab. <br> 2. Parcourir avec Tab jusqu'à « Lancer le dé » ; noter l'ordre des arrêts. <br> 3. Appuyer sur Entrée pour lancer le dé. <br> 4. Revenir au plateau (Maj+Tab) ; avec les flèches, aller à un personnage, Entrée, puis Entrée sur la case d'arrivée. <br> 5. Observer où se trouve le focus. |
 | Données | — |
 | Résultat attendu | 1 : le premier arrêt est le lien « Aller aux actions du tour ». 2 : ordre Évitement → Plateau (un seul arrêt) → Lancer le dé → Journal ; Règles, Abandonner, Jouer une carte et Capacité s'ajouteront avec leurs tickets (Sprint 3). Le focus est visible à chaque arrêt. 3 : la valeur du dé est annoncée, la liste des coups apparaît et le focus va à la consigne du tour. 4 : les flèches passent d'une case à la suivante en sautant les vides ; choisir un personnage amène le focus sur sa case d'arrivée. 5 : après le coup, le focus reste sur le plateau, sur la case d'arrivée |
-| Résultat obtenu | |
-| Statut | Non exécuté |
-| Date | |
-| Testeur | |
+| Résultat obtenu | Conforme dans Chrome piloté par un script (touches réelles). Pas encore exécuté sur Firefox, ni écouté avec NVDA |
+| Statut | Bloqué (Firefox absent du poste ; l'écoute demande une personne) |
+| Date | 29/12/2026 (campagne du Sprint 2) |
+| Testeur | Script, pour la partie Chrome |

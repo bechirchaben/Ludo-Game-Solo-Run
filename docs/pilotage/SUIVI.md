@@ -6,18 +6,18 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 29/12/2026 (session 32) |
-| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-11 terminés, S2-12 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
-| **Prochain jalon** | v0.2.0 des frameworks et revue du Sprint 2 le 06/01 (v0.1.0 publiée le 27/12) |
+| **Date de mise à jour** | 29/12/2026 (session 33) |
+| **Sprint en cours** | Sprint 2 — Tranche verticale jouable : S2-01 à S2-12 terminés, S2-13 en revue ([revue du sprint](revues/sprint-2.md)) ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
+| **Prochain jalon** | Démonstration intégrée J4 et v0.3.0 le 12/01 (v0.2.0 : tags à poser après la fusion de S2-13) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S2-12** (#49) : valider les choix des webhooks et de l'administration, voir [decisions.md](decisions.md), puis fusionner la PR.
-2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S2-13** : prochain ticket du Sprint 2.
-4. **Points laissés par S1-01, S1-05 et S2-02 à S2-06** :
+1. **S2-13** (#50) : valider les choix de fin de sprint, voir [decisions.md](decisions.md), fusionner la PR, attendre la CI verte sur `main`, puis poser les tags `php-v0.2.0`, `js-v0.2.0` et `sass-v0.2.0` ([procédure](../architecture/integration-continue.md#7-publier-une-version-des-frameworks)).
+2. **S0-01** (#1, action C1 de la rétrospective du Sprint 2) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
+3. **S3-01** (#51) : premier ticket du Sprint 3, avec l'action C3 (parcours Chrome du jeu dans la CI) si elle est validée. Avant S3-09 : écoute avec NVDA et Firefox (action C2).
+4. **Points laissés par les Sprints 1 et 2** :
    - étape 3 de `/state` (échéance dépassée : action automatique) avec S3-04 ; le réveil du client à l'échéance est prêt et testé, mais sans effet d'ici là ;
    - commandes `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune (`rooms:expire` livrée par S2-05) ;
    - quitter une partie lancée : 409 jusqu'à l'abandon (S3-04) ;
@@ -28,9 +28,24 @@
    - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
    - `Toaster` : passer par la file d'annonces (prop `announce`) et retirer `role="status"` avec S3-09 ;
    - durée des parties : à mesurer de nouveau avec les cartes (Sprint 3).
-5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
+5. **Actions reconduites du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 33 — 29/12/2026 — Version 0.2.0 et revue du Sprint 2 (S2-13)
+**Fait** :
+- **Ouverture.** PR #134 fusionnée (#49 terminé), choix de S2-12 validés ; #50 passé en cours, branche `chore/50-version-0-2-0`.
+- **Version 0.2.0** : CHANGELOG et README des trois frameworks ; tags à poser après la fusion.
+- **Campagne** sur un clone neuf de `main` : 221 tests PHP, 364 tests JS, toutes les suites de la CI, 251 vérifications dans Chrome.
+- **REC-01** : trois inscriptions, salon, salle et partie complète, au clavier et sans rechargement.
+- **Anomalies** : #135 et #136 enregistrées ; #135 n'était corrigée qu'en partie, correction terminée.
+- **Revue et rétrospective** : [sprint-2.md](revues/sprint-2.md), 13 tickets sur 13, actions C1 à C3.
+
+**En cours** : PR de S2-13 en revue.
+
+**Prochaine étape** : valider, fusionner, poser les tags, puis S3-01.
+
+**Blocages** : aucun. Réponse de S0-01 attendue avant le 31/12. Écoute avec NVDA à faire par une personne.
 
 ### Session 32 — 29/12/2026 — Webhooks signés et routes d'administration (S2-12)
 **Fait** :

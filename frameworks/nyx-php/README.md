@@ -2,8 +2,10 @@
 
 Framework PHP 8.2+ orienté objet, mode API, sans aucune dépendance d'exécution.
 
-**Version 0.1.0** (tag `php-v0.1.0`, fin du sprint 1) : point d'entrée unique, objets `Request`/`Response`, routeur (méthodes, paramètres typés, groupes, 404/405), conteneur d'injection avec autowiring (Reflection), middlewares (corps JSON, CORS, authentification, limitation du débit), répartiteur d'événements, validation (≥ 8 règles), gestion centralisée des exceptions, configuration `.env`, couche d'accès aux données (PDO, constructeur de requêtes, Repository, hydratation, transactions), migrations, CLI. Code vérifié par PHPStan au niveau 9 dans la CI.
-**Depuis S2-12** (non publié) : `ApiKeyMiddleware`, `HmacSigner` et `CurlHttpClient`.
+**Version 0.2.0** (tag `php-v0.2.0`, fin du sprint 2), voir le [CHANGELOG](CHANGELOG.md).
+
+**Contenu** : point d'entrée unique, objets `Request`/`Response`, routeur (méthodes, paramètres typés, groupes, 404/405), conteneur d'injection avec autowiring (Reflection), middlewares (corps JSON, CORS, authentification, limitation du débit), répartiteur d'événements, validation (10 règles), gestion centralisée des exceptions, configuration `.env`, couche d'accès aux données (PDO, constructeur de requêtes, Repository, hydratation, transactions), migrations, CLI. Code vérifié par PHPStan au niveau 9 dans la CI.
+**Nouveau en 0.2.0** : règle de validation `boolean`, `ApiKeyMiddleware`, `HmacSigner` et `CurlHttpClient`. **Changement incompatible** : `SlidingWindowRateLimiter` reçoit une `Connection` au lieu d'un `PDO`.
 
 **Prévu** : guide de démarrage et référence (S4-06).
 

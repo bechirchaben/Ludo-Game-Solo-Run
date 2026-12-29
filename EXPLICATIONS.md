@@ -56,6 +56,7 @@
 | 29/12/2026 | 30 — Composants de nyx-sass et de nyx-js (S2-10) | Choix de l'écran de partie validés ; ajout de §4.33 « Les composants : l'apparence dans nyx-sass, le comportement dans nyx-js » ; §4.25 et §5.17 mis à jour ; §9 : questions 110 à 114 |
 | 29/12/2026 | 31 — Mini-application de démonstration (S2-11) | Choix des composants validés ; ajout de §4.34 « La mini-application : prouver que les frameworks sont génériques » ; §9 : questions 115 à 117 |
 | 29/12/2026 | 32 — Webhooks signés et routes d'administration (S2-12) | Choix de la mini-application validés ; ajout de §4.35 « Les webhooks : prévenir n8n sans faire attendre le joueur » ; §5.5 mis à jour ; §9 : questions 118 à 122 |
+| 29/12/2026 | 33 — Version 0.2.0 et revue du Sprint 2 (S2-13) | Choix des webhooks validés ; ajout de §4.36 « La fin du Sprint 2 : version 0.2.0, campagne, anomalie mal corrigée » ; §6 mis à jour ; §9 : questions 123 à 126 |
 
 ## Sommaire
 
@@ -2312,6 +2313,29 @@ La limite de débit passe **avant** la clé : essayer des clés au hasard est do
 
 **Limite.** Si PHP s'arrête entre la réponse et le premier envoi, le webhook est perdu sans trace. Il faudrait écrire l'envoi dans la transaction (patron *outbox*). Pour des alertes et un récapitulatif, le risque est acceptable.
 
+### 4.36 La fin du Sprint 2 : version 0.2.0, campagne, anomalie mal corrigée (S2-13)
+
+> Revue complète : [sprint-2.md](docs/pilotage/revues/sprint-2.md). Procédure : [integration-continue.md § 7](docs/architecture/integration-continue.md#7-publier-une-version-des-frameworks).
+
+**Pourquoi 0.2.0.** Avec SemVer, un ajout compatible augmente le deuxième nombre. nyx-php contient aussi un changement incompatible : le limiteur de débit reçoit une `Connection` au lieu d'un `PDO`. Après la version 1.0.0, il faudrait passer à 2.0.0. Avant, SemVer considère que l'interface peut encore bouger : le deuxième nombre suffit, à condition de le signaler dans le CHANGELOG.
+
+**Pourquoi les tags viennent après la fusion.** Un tag désigne un commit. La fusion par *squash* crée un nouveau commit sur `main` : c'est lui que la CI vérifie et que le tag doit désigner, pas celui de la branche.
+
+**Une campagne n'est pas la CI.** La CI rejoue les tests automatiques à chaque PR. La campagne vérifie en plus ce que la CI ne voit pas : un clone neuf, les écrans dans Chrome, et une partie entière. **REC-01** joue tout d'un seul tenant : trois inscriptions, le salon, la salle, la partie jusqu'au gagnant, au clavier seul. Un repère posé dans la page à l'inscription est toujours là à la fin : la page n'a donc jamais été rechargée.
+
+**L'anomalie #135, corrigée à moitié.** En S2-06, un pseudonyme long débordait de l'en-tête à 320 de large. L'en-tête avait été corrigé, pas le reste. La revue l'a montré en prenant le pire cas : 20 fois la lettre W. Le titre, les joueurs en ligne et le classement débordaient, et le journal coupait les noms.
+
+| Propriété CSS | Effet | Où |
+|---|---|---|
+| `overflow-wrap: break-word` | Un mot trop long passe à la ligne | Toute la zone `.ludo-main` : la propriété s'hérite |
+| `overflow-wrap: anywhere` | Idem, et la boîte peut aussi devenir plus étroite que le mot | Éléments *flex*, comme les joueurs en ligne |
+
+La différence compte dans une boîte *flex* : elle refuse de devenir plus étroite que son mot le plus long, sauf avec `anywhere`.
+
+**Ce que j'en retiens.** « Corrigé » se dit après avoir rejoué le cas le plus défavorable, pas un cas ordinaire. Et mesurer le défilement de la page ne suffisait pas : le journal coupait les noms sans la faire défiler. C'est la capture d'écran qui l'a montré.
+
+**Limite.** Aucun test de la CI ne surveille encore ce défaut. L'action C3 propose d'y mettre un parcours Chrome du jeu. L'écoute avec NVDA reste aussi à faire.
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -2527,7 +2551,7 @@ Registre des traitements (quelle donnée, pourquoi, combien de temps, qui la re�
 ### Sprint 2 — Tranche verticale jouable (31/12 → 06/01)
 **Pourquoi « vertical »** : plutôt que faire toute la BDD, puis toute l'API, puis toute l'UI, on livre un **parcours complet** qui marche de bout en bout : s'inscrire → salon → salle d'attente → partie de Ludo classique à 3. Ça réduit le risque : à la fin du sprint, on a un jeu jouable.
 **Le cœur** : le moteur de règles (pur, testable) + les actions transactionnelles + la synchronisation.
-**Fini quand** : une partie complète est jouée à 3 navigateurs sans rechargement ; v0.2.0.
+**Fini quand** : une partie complète est jouée à 3 navigateurs sans rechargement ; v0.2.0. **Atteint le 29/12** (§4.36, [revue](docs/pilotage/revues/sprint-2.md)).
 
 ### Sprint 3 — Jeu complet, no code et IA (07/01 → 12/01)
 **Pourquoi maintenant** : on enrichit un jeu qui marche déjà (personnages, cartes, minuteur, nuit, chat, fin, rejeu), puis on branche l'écosystème (n8n, IA, RGPD).
@@ -2723,3 +2747,7 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 120. Que se passe-t-il si n8n est arrêté ? (Le joueur ne voit rien : l'envoi part après sa réponse. L'échec est journalisé, et le planificateur réessaie après 1, 5, 15 et 60 min.)
 121. Pourquoi 401, et pas 403, pour la clé d'administration sur une route de jeu ? (403 veut dire « je sais qui tu es, tu n'as pas le droit ». Une clé n'est pas un compte : sur une route de jeu, personne n'est identifié.)
 122. Pourquoi le texte signalé n'est-il pas dans le journal ? (Le journal est gardé 3 mois et sert au diagnostic : les identifiants suffisent. Copier le texte créerait une seconde copie d'une donnée personnelle, à supprimer aussi.)
+123. Pourquoi 0.2.0 et pas 1.0.0 ou 0.1.1 ? (Il y a des fonctions nouvelles, donc pas un simple correctif. Et l'interface peut encore changer : la 1.0.0 viendra au gel de version, au Sprint 4.)
+124. Quelle différence entre ta CI et ta campagne de fin de sprint ? (La CI rejoue les tests automatiques à chaque PR. La campagne part d'un clone neuf et vérifie en plus les écrans et une partie complète, de l'inscription au gagnant.)
+125. Donne un exemple d'anomalie mal corrigée. (#135 : un pseudonyme long débordait. Seul l'en-tête avait été corrigé. En rejouant avec 20 W, cinq écrans avaient encore le défaut. La règle est maintenant posée sur toute la zone principale.)
+126. Ton jeu est-il accessible à un joueur aveugle ? (Je ne peux pas encore l'affirmer. Une partie se joue au clavier seul et l'arbre d'accessibilité est contrôlé, mais l'écoute avec NVDA n'est pas faite. Le cas est noté « Bloqué », et c'est une action datée.)

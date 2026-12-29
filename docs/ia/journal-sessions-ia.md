@@ -713,3 +713,15 @@
 - **Analyse critique** :
   - `message.reported` n'a pas encore d'émetteur : son test passe par un événement envoyé à la main, jusqu'à S3-05.
   - Si PHP s'arrête entre la réponse et le premier envoi, le webhook est perdu sans trace.
+
+**Session 33 — Version 0.2.0 et revue du Sprint 2 (S2-13)** :
+- **Prompt** : « oui, fusionne la PR #134 et passe au ticket S2-13 ».
+- **Résultat** : CHANGELOG 0.2.0 des trois frameworks, campagne de tests, revue et rétrospective du Sprint 2, correction de l'anomalie #135.
+- **Vérification** : toutes les suites sur un clone neuf ; parcours Chrome du sprint rejoués ; REC-01 joué d'un seul tenant ; contrôle d'accessibilité essayé avec quatre défauts injectés, tous signalés.
+- **Corrections** :
+  - l'IA avait fermé #135 en l'annonçant vérifiée, alors que ses comptes d'essai avaient des pseudonymes courts. En rejouant le cas avec 20 caractères larges, trois écrans débordaient : anomalie rouverte et corrigée ;
+  - sa première correction ne visait que les titres ; la capture d'écran a montré des noms coupés dans le journal, d'où une règle posée sur toute la zone principale ;
+  - trois fichiers générés ont disparu du clone, rangé dans le dossier temporaire de Windows : cause probable, son nettoyage automatique ; fichiers régénérés, dépôt intact.
+- **Analyse critique** :
+  - Les parcours Chrome restent hors du dépôt et de la CI : l'anomalie #135 pourrait revenir sans être vue.
+  - Aucune écoute avec NVDA : le cas A11Y-GAME-01 est noté « Bloqué », pas « Réussi ».

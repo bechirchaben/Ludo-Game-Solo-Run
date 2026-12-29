@@ -46,6 +46,7 @@
 | 27/12/2026 | 20 — CI, version 0.1.0 et revue du Sprint 1 (S1-16) | Choix des maquettes validés ; ajout de §4.23 « L'intégration continue et la version 0.1.0 » ; §9 : questions 74 à 76 |
 | 27/12/2026 | 21 — Schéma SQL et jeu de démonstration (S2-01) | Choix de la CI validés ; ajout de §4.24 « Le schéma SQL et le jeu de démonstration » ; §9 : questions 77 à 79 |
 | 28/12/2026 | 22 — Comptes : inscription, connexion, déconnexion (S2-02) | Choix du schéma et du jeu de démonstration validés ; ajout de §4.25 « Les comptes : inscription, connexion, déconnexion » ; §9 : questions 80 à 82 |
+| 28/12/2026 | 23 — Profil : pseudonyme, avatar, statistiques (S2-03) | Choix des comptes validés ; ajout de §4.26 « Le profil : pseudonyme, avatar, statistiques » ; §9 : questions 83 à 85 |
 
 ## Sommaire
 
@@ -1756,6 +1757,69 @@ Un parcours dans Chrome, piloté par le protocole DevTools, a vérifié 31 point
 
 **Contre-épreuves.** 20 défauts introduits exprès (15 dans l'API, 5 dans le client), 20 détectés : par exemple un jeton stocké en clair, un jeton encore accepté à l'instant exact de son expiration, un glissement sans plafond, l'événement émis pendant la transaction, une déconnexion qui ferme toutes les sessions, une redirection ouverte par `retour`, l'e-mail recopié dans le navigateur. Le hash leurre n'a pas de contre-épreuve : son seul effet est le temps de réponse, que les tests ne mesurent pas.
 
+### 4.26 Le profil : pseudonyme, avatar, statistiques (S2-03)
+
+> Fichiers : [ProfileController.php](apps/ludo/api/src/Account/ProfileController.php), [DatabaseAccountRepository.php](apps/ludo/api/src/Account/DatabaseAccountRepository.php) (méthode `stats()`), [AccountRules.php](apps/ludo/api/src/Account/AccountRules.php), [profile-page.js](apps/ludo/web/src/pages/profile-page.js), [avatar-choice.js](apps/ludo/web/src/ui/avatar-choice.js), [profile.js](apps/ludo/web/src/account/profile.js). Tests : [ProfileTest.php](apps/ludo/api/tests/Account/ProfileTest.php) et [profile.test.js](apps/ludo/web/tests/profile.test.js).
+
+**Le problème.** La user story US-03 : « modifier mon pseudonyme et mon avatar et voir mes statistiques ». Le ticket ajoute deux critères précis : l'avatar se choisit **au clavier**, et les statistiques sont **calculées par une requête d'agrégation** (pas stockées).
+
+**Les trois routes.**
+
+| Route | Réponse | Ce qui se passe |
+|---|---|---|
+| `GET /api/me` | 200 + `Me` | Profil du joueur connecté : pseudonyme, avatar, **e-mail**, rôle, statistiques, partie en cours. `Cache-Control: no-store` |
+| `PATCH /api/me` | 200 + `Me` | Modifie le pseudonyme et/ou l'avatar (droit de rectification du RGPD) |
+| `GET /api/avatars` | 200 + `{data}` | Les 6 avatars. **Publique** et en cache un jour (`public, max-age=86400`) : c'est une donnée de référence |
+
+L'e-mail n'est renvoyé qu'à son propriétaire, d'où le `no-store` : aucun cache (navigateur, proxy) ne doit garder une réponse qui contient une donnée personnelle. Les trois routes partagent la **limite générale** de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) : un seul compteur pour toutes ces routes, par compte quand il y a un jeton, par adresse IP sinon. Au-delà : 429 avec `Retry-After`.
+
+**La requête d'agrégation.**
+
+```sql
+SELECT COUNT(*) AS games_played,
+       COUNT(*) FILTER (WHERE gp.final_rank = 1) AS wins
+  FROM game_players gp
+  JOIN games g ON g.id = gp.game_id
+ WHERE gp.user_id = :id AND g.status = 'finished'
+```
+
+- `COUNT(*)` compte les lignes : une par partie terminée du joueur.
+- `COUNT(*) FILTER (WHERE …)` est une fonction d'agrégation **filtrée** (PostgreSQL) : elle compte, dans le même passage, seulement les lignes où le joueur a fini premier. Sans `FILTER`, il faudrait deux requêtes ou un `SUM(CASE WHEN … THEN 1 ELSE 0 END)`, moins lisible.
+- L'index `game_players_user_idx` (créé en S2-01) trouve directement les lignes du joueur.
+- Le taux de victoire est calculé en PHP (`round(victoires / parties, 4)`), 0 sans partie (le contrat l'exige, et on évite une division par zéro).
+
+**Ce qui compte, ce qui ne compte pas.** Une partie **annulée** ou **en cours** ne compte pas. Une partie terminée **après un abandon ou une exclusion** compte comme jouée et perdue : les règles (§ 9.3) classent ce joueur dernier, il a donc un rang. Sinon, un joueur pourrait protéger son taux de victoire en quittant les parties qu'il est en train de perdre. C'est une règle déduite, marquée « à valider ».
+
+**Pourquoi ne pas stocker des compteurs dans `users` ?** Ce serait recopier une information déjà présente dans `game_players` : la base ne serait plus en 3FN, et les deux pourraient diverger (une fin de partie enregistrée mais un compteur pas mis à jour). La requête ne lit que les lignes d'un joueur (une centaine au plus), ce qui reste immédiat. La même méthode `stats()` servira au profil public (US-23).
+
+**La modification (PATCH).** Les contrôles suivent le même ordre qu'à l'inscription :
+1. **normalisation** : espaces retirés autour du pseudonyme ;
+2. **format** : 422 `VALIDATION_FAILED`, tous les champs fautifs d'un coup. Les règles du pseudonyme sont écrites **une seule fois** dans `AccountRules::NICKNAME` et utilisées par l'inscription et par le profil : les deux ne peuvent pas diverger. L'avatar doit être un entier (`integer_between`), puis faire partie de la liste lue en base (`in`) ;
+3. **unicité** : 409 `VALUE_TAKEN` si le pseudonyme appartient à un **autre** compte (`WHERE nickname = :nickname AND id <> :id`). Renvoyer son propre pseudonyme est accepté ;
+4. **écriture** : un seul `UPDATE … SET nickname = COALESCE(:nickname, nickname), avatar_id = COALESCE(:avatar, avatar_id)`. `COALESCE` garde la valeur en base quand le paramètre est `null`, c'est-à-dire quand le champ n'a pas été envoyé. Une seule instruction est atomique : pas besoin de transaction. Si deux joueurs prennent le même pseudonyme au même instant, la contrainte unique de la base tranche et l'API répond aussi 409.
+
+Un PATCH **sans aucun champ** est refusé (422, règle `required` sur les deux champs) : le contrat exige au moins un champ. Un champ inconnu (`role`) est ignoré par le `Validator` : un joueur ne peut pas se donner le rôle d'administrateur.
+
+**L'écran `/profil`.**
+- **Chargement** : le profil et la liste des avatars sont demandés **en parallèle** (`Promise.all`). Le titre « Profil de … » vient déjà de la session : le routeur y met le focus à l'arrivée, sans attendre le réseau. Pendant le chargement, un message `role="status"` ; en cas d'échec, un bandeau avec « Réessayer ».
+- **Le choix de l'avatar au clavier** (critère du ticket) : ce sont des **boutons radio natifs** dans un `<fieldset>` avec la légende « Avatar ». Le navigateur gère tout seul le clavier : Tab entre dans le groupe **une seule fois**, sur l'option cochée ; les flèches changent l'option et la cochent ; Entrée envoie le formulaire. Le lecteur d'écran annonce « Loup, bouton radio, coché, 3 sur 6 ». Le bouton radio lui-même est masqué à l'écran (mais pas aux lecteurs d'écran) : c'est l'étiquette entière qui sert de cible. L'option cochée se voit par trois moyens, jamais la couleur seule : bordure épaisse, fond teinté et coche. L'anneau de focus est dessiné sur l'étiquette grâce au sélecteur `:has(:focus-visible)`.
+- **L'avatar** est un disque avec l'**initiale de l'animal**, car le projet n'a pas d'images d'animaux. Chat, Corbeau et Cerf ont la même initiale : le disque est donc **décoratif** (`aria-hidden`), et le nom de l'animal est toujours écrit à côté. La maquette montrait l'initiale du pseudonyme ; avec elle, changer d'avatar ne changerait rien à l'écran.
+- **Enregistrer** : seuls les champs modifiés partent (`profileChanges`) ; si rien n'a changé, la notification « Aucune modification à enregistrer » évite une requête inutile. Les erreurs s'affichent comme à l'inscription (bandeau `role="alert"`, message sous le champ, focus sur le premier champ fautif). Après un succès, `session.update()` met à jour la session : l'en-tête affiche aussitôt le nouveau pseudonyme et le nouvel avatar. `update()` ignore un profil d'un autre compte (une réponse arrivée après un changement de session).
+- **Jeton expiré** : un 401 au chargement ou à l'envoi ferme la session et renvoie à `/connexion?retour=%2Fprofil`, avec la notification « Votre session a expiré ».
+- **Les statistiques** sont une liste de définitions (`<dl>`, `<dt>` pour le libellé, `<dd>` pour la valeur) : un lecteur d'écran lit « Victoires, 16 ». Le pourcentage est écrit à la main (`33 %` avec une espace fine insécable) plutôt qu'avec `Intl.NumberFormat` : selon la version des données de langue, Intl met une espace insécable normale ou fine, et le test ne serait pas reproductible.
+- **L'en-tête** a maintenant une navigation « Salon », « Profil ». La page courante porte `aria-current="page"` (annoncée « page actuelle ») et elle est soulignée et en gras.
+
+**Comment c'est testé.**
+- **INT-PROFILE-01** : un jeu de parties construit pour piéger les erreurs probables (une partie annulée, une partie en cours, la partie d'un autre joueur, un abandon dans une partie terminée) ; profil exact, `no-store`, 401 sans jeton ou avec un jeton révoqué ; les statistiques d'un autre joueur ne se mélangent pas.
+- **INT-PROFILE-02** : modification des deux champs, d'un seul, son propre pseudonyme, changement de casse ; neuf cas de 422 ; 409 sans rien écrire (même pas l'avatar envoyé avec) ; 401 et 415.
+- **INT-PROFILE-03** : avatars publics et en cache ; limite générale (le 121ᵉ appel reçoit 429, alors que le même poste avec un jeton passe encore : le compteur est celui du compte).
+- **JS-PROFILE-01 à 03** (Node) : règles du formulaire, champs envoyés, messages d'erreur, pourcentage et « Membre depuis », mise à jour de la session.
+- Un **parcours dans Chrome** a vérifié 35 points : redirection et retour après connexion, statistiques égales à une requête SQL **écrite autrement** (`SUM(CASE …)`), avatar choisi au clavier (Tab, flèche droite, Entrée), erreurs, en-tête mis à jour, jeton expiré, absence de défilement horizontal à 375 px, thèmes clair et sombre comparés à la maquette E6. Le parcours de S2-02 passe toujours (31 sur 31).
+
+**Contre-épreuves.** 23 défauts introduits exprès, 23 détectés. Par exemple : compter les parties annulées, compter les deux premières places comme des victoires, oublier les abandons, ne pas filtrer par joueur, ne pas arrondir le taux, refuser son propre pseudonyme, remettre à `null` un champ absent, accepter un PATCH vide, mettre le profil en cache, retirer la limite de débit, compter la limite par IP malgré le jeton, et côté client lire la date dans le fuseau de la machine ou laisser la session accepter le profil d'un autre compte.
+
+**Ce qui reste.** L'onglet « Historique » de la maquette arrive avec S3-06 (`GET /api/me/games`), la page des données personnelles avec S3-14, le profil public d'un autre joueur avec US-23.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -2128,3 +2192,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 80. Pourquoi ne stockez-vous que l'empreinte du jeton, et pourquoi SHA-256 suffit-il alors que les mots de passe utilisent `password_hash` ? (Si la table des sessions fuyait, une empreinte ne permettrait pas de se connecter : on ne remonte pas de l'empreinte au jeton. Un mot de passe est choisi par un humain : il faut un hachage lent pour freiner ceux qui essaient des millions de mots courants. Le jeton, lui, contient 256 bits tirés par `random_bytes` : il n'y a rien à deviner, et un hachage rapide évite de ralentir chaque requête.)
 81. Comment empêchez-vous de deviner quels e-mails sont inscrits ? (À la connexion, un mauvais mot de passe, un e-mail inconnu et un compte supprimé reçoivent exactement la même réponse 401. Pour que le temps de réponse ne trahisse rien, le serveur vérifie quand même le mot de passe contre un hash leurre quand le compte n'existe pas. L'inscription, elle, doit dire qu'un e-mail est pris ; la limite de 10 essais par minute et par IP freine celui qui testerait une liste d'adresses.)
 82. Pourquoi le bouton d'envoi passe-t-il en `aria-disabled` et pas en `disabled` pendant la requête ? (Un bouton `disabled` sort de l'ordre de tabulation et perd le focus : l'utilisateur au clavier ou au lecteur d'écran se retrouverait en haut de la page, sans savoir où il en est. Avec `aria-disabled`, le bouton garde le focus et est annoncé comme indisponible, et le composant ignore les clics tant que la requête n'est pas finie : pas de double envoi.)
+83. Comment les statistiques du profil sont-elles calculées, et pourquoi ne pas les stocker dans `users` ? (Une seule requête d'agrégation sur les parties terminées du joueur : `COUNT(*)` pour les parties et `COUNT(*) FILTER (WHERE final_rank = 1)` pour les victoires, dans le même passage. Stocker des compteurs recopierait une information déjà dans `game_players` : la base ne serait plus en 3FN et les deux pourraient diverger. La requête lit une centaine de lignes indexées, c'est immédiat.)
+84. Comment choisit-on son avatar au clavier, et comment le lecteur d'écran l'annonce-t-il ? (Ce sont des boutons radio natifs dans un `fieldset` avec une légende : Tab entre une seule fois dans le groupe, les flèches changent l'option et la cochent, Entrée enregistre. Le lecteur annonce « Loup, bouton radio, coché, 3 sur 6 ». Aucun code clavier à maintenir. L'option cochée se voit par une bordure épaisse, un fond teinté et une coche, pas par la couleur seule.)
+85. Une partie abandonnée compte-t-elle dans les statistiques ? (Oui, si la partie est allée à son terme : elle compte comme jouée et perdue, puisque les règles § 9.3 classent ce joueur dernier. Sinon, on pourrait protéger son taux de victoire en quittant les parties perdues. Une partie annulée ou encore en cours ne compte pas. C'est une règle déduite, marquée « à valider ».)

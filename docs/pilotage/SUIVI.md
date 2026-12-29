@@ -6,28 +6,27 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 28/12/2026 (session 22) |
-| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 terminé, S2-02 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 28/12/2026 (session 23) |
+| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 et S2-02 terminés, S2-03 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | v0.2.0 des frameworks et revue du Sprint 2 le 06/01 (v0.1.0 publiée le 27/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S2-02** (#39) : valider les choix des comptes, listés dans [decisions.md](decisions.md) :
-   - jeton de 64 caractères hexadécimaux, empreinte SHA-256 en base, expiration glissante (report quand il reste moins d'une heure, plafond de 24 h) ;
-   - `last_seen_at` au plus une fois par minute, séparé de l'expiration ([ADR 003](../adr/003-authentification-api.md), précision du 28/12) ;
-   - 409 `VALUE_TAKEN` qui signale les deux champs ; hash leurre et rehash à la connexion ;
-   - limite de débit seulement sur l'inscription et la connexion ; `SlidingWindowRateLimiter` sur `Connection` (nyx-php, « Non publié ») ;
-   - `UserRegistered` sans webhook avant S2-12 ; composants `.nyx-*` provisoires jusqu'à S2-10 ; salon provisoire jusqu'à S2-04 ;
-   - session sans e-mail dans `localStorage` ; bouton `aria-disabled`, focus sur le premier champ en erreur, notifications après 100 ms.
+1. **S2-03** (#40) : valider les choix du profil, listés dans [decisions.md](decisions.md) :
+   - statistiques sur les parties terminées ; une partie terminée après un abandon ou une exclusion compte comme perdue ;
+   - PATCH sans champ refusé (422, `required` sur les deux champs) ; unicité du pseudonyme sensible à la casse ;
+   - limite générale de 120 requêtes par minute posée sur `/api/me` et `/api/avatars` ;
+   - avatar affiché par l'initiale de l'animal (la maquette montrait celle du pseudonyme) ;
+   - onglet « Historique » et page « Mes données » reportés à S3-06 et S3-14 ; navigation Salon / Profil dans l'en-tête.
 
-   Puis fusionner la PR de S2-02.
+   Puis fusionner la PR de S2-03.
 2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S2-03** (#40) : profil (pseudonyme, avatar choisi dans la liste, statistiques), sur les comptes de S2-02.
-4. **Points laissés par S1-01, S1-05 et S2-02** :
+3. **S2-04** (#41) : salon (parties ouvertes, création d'une partie publique ou privée), sur les comptes et le profil.
+4. **Points laissés par S1-01, S1-05, S2-02 et S2-03** :
    - commandes `rooms:expire` (S2-05), `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune ;
-   - limite générale de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) à poser sur les routes authentifiées quand elles arriveront (S2-03, S2-04) : `RateLimitMiddleware` est câblé, mais seulement sur l'inscription et la connexion (10 par minute) ;
+   - limite générale de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) : posée sur les routes du profil (S2-03) ; à poser sur chaque nouvelle route, à commencer par celles du salon (S2-04) ;
    - webhook « nouveau joueur » : l'événement `UserRegistered` existe, l'envoi signé vers n8n arrive avec S2-12 ;
    - secret HMAC côté n8n sans `$env` (S2-12) ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
@@ -35,6 +34,22 @@
 5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 23 — 28/12/2026 — Profil : pseudonyme, avatar, statistiques (S2-03)
+**Fait** :
+- **Ouverture.** PR #124 fusionnée (#39 terminé), choix des comptes validés ; #40 passé en cours, branche `feat/40-profil`.
+- **API** : `GET /api/me` (profil, `no-store`), `PATCH /api/me` (pseudonyme et/ou avatar, 422, 409), `GET /api/avatars` (publique, en cache un jour) ; statistiques par une requête d'agrégation (`COUNT` et `FILTER`) ; règles du pseudonyme partagées avec l'inscription (`AccountRules`) ; limite générale de débit sur ces routes.
+- **Client** : page `/profil` (maquette E6) : identité modifiable, avatar choisi au clavier (boutons radio natifs), trois tuiles de statistiques ; navigation Salon / Profil et avatar dans l'en-tête ; la session suit le profil modifié ; jeton expiré : retour à la connexion.
+- **Tests** : 5 tests d'API (INT-PROFILE-01 à 03), 7 tests JS (JS-PROFILE-01 à 03).
+- **Contre-épreuves** : 23 mutants, 23 détectés (16 PHP, 7 JS).
+- **Vérifications** : 136 tests PHP sur PostgreSQL, 0 ignoré ; PHPStan niveau 9 ; 176 tests JS ; contrôles statiques 6 sur 6 ; contrat OpenAPI validé (Redocly) ; parcours dans Chrome (35 vérifications ; statistiques comparées à une requête SQL écrite autrement ; thèmes clair et sombre comparés à la maquette E6) ; parcours de S2-02 toujours vert (31 sur 31) ; clone neuf avec la pile Docker.
+- **Documents mis à jour** : decisions.md, openapi.yaml, EXIGENCES (B4 terminé), strategie-tests.md, integration-continue.md, registre RGPD, comptes-test.md.
+
+**En cours** : PR de S2-03 en revue.
+
+**Prochaine étape** : valider les choix de S2-03, fusionner, puis S2-04 (salon).
+
+**Blocages** : aucun. Réponse de S0-01 attendue avant le 31/12.
 
 ### Session 22 — 28/12/2026 — Comptes : inscription, connexion, déconnexion (S2-02)
 **Fait** :

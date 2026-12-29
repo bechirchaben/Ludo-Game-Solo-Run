@@ -63,7 +63,7 @@
 | B3 Client HTTP Promises (délai, retries, erreurs, chargement) | idem ([nyx-js.md § 15.4](../architecture/nyx-js.md#154-client-http-s1-12-33), cas JS-HTTP-01 à 04) | S1-12 | ☑ |
 | B3 type_checker v3 (props + constructeurs) | idem ([nyx-js.md § 15.5](../architecture/nyx-js.md#155-type_checker-s1-13-34), cas JS-TYPE-01 à 03) | S1-13 | ☑ (format « v3 » du cours non vérifiable : support indisponible, API proposée gardée le 27/12) |
 | B3 Mini-app < 300 lignes | apps/todo-demo | S2-11 | ☐ |
-| B4 Comptes, profil, hash, jetons à durée limitée | `Ludo\Account\` (inscription, connexion, déconnexion, jetons hachés à expiration glissante plafonnée à 24 h) et écrans `/connexion`, `/inscription` ; cas INT-AUTH-01 à 03, JS-AUTH-01 à 05 (S2-02) ; profil à venir | S2-02 ☑, S2-03 | ☐ |
+| B4 Comptes, profil, hash, jetons à durée limitée | `Ludo\Account\` (inscription, connexion, déconnexion, jetons hachés à expiration glissante plafonnée à 24 h ; profil, statistiques par requête d'agrégation) et écrans `/connexion`, `/inscription`, `/profil` (avatar choisi au clavier) ; cas INT-AUTH-01 à 03, JS-AUTH-01 à 05 (S2-02), INT-PROFILE-01 à 03, JS-PROFILE-01 à 03 (S2-03) | S2-02 ☑, S2-03 ☑ | ☑ |
 | B4 Salon continu, filtres, public/privé, en ligne | jeu | S2-04 | ☐ |
 | B4 Salle d'attente, prêt, hôte, transfert | jeu | S2-05 | ☐ |
 | B4 Serveur arbitre, actions illégales refusées et journalisées | jeu | S2-07, S2-08 | ☐ |

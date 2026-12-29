@@ -66,19 +66,75 @@ final class DatabaseAccountRepository implements AccountRepositoryInterface
         $this->db->execute('UPDATE users SET password_hash = :hash WHERE id = :id', ['hash' => $passwordHash, 'id' => $userId]);
     }
 
+    public function nicknameTakenByOther(string $nickname, int $userId): bool
+    {
+        $row = $this->db->selectOne(
+            'SELECT EXISTS (SELECT 1 FROM users WHERE nickname = :nickname AND id <> :id) AS taken',
+            ['nickname' => $nickname, 'id' => $userId],
+        );
+
+        return ($row['taken'] ?? false) === true;
+    }
+
+    public function updateProfile(int $userId, ?string $nickname, ?int $avatarId): void
+    {
+        // COALESCE : un paramètre null garde la valeur en base (mise à jour partielle, PATCH).
+        $this->db->execute(
+            'UPDATE users SET nickname = COALESCE(:nickname, nickname), avatar_id = COALESCE(:avatar, avatar_id)
+              WHERE id = :id AND deleted_at IS NULL',
+            ['nickname' => $nickname, 'avatar' => $avatarId, 'id' => $userId],
+        );
+    }
+
+    public function avatars(): array
+    {
+        $avatars = [];
+        foreach ($this->db->select('SELECT id, code, label FROM avatars ORDER BY id') as $row) {
+            $avatars[] = ['id' => self::int($row['id'] ?? null), 'code' => self::string($row['code'] ?? null), 'label' => self::string($row['label'] ?? null)];
+        }
+
+        return $avatars;
+    }
+
+    /**
+     * Une seule lecture de game_players (index game_players_user_idx) : COUNT(*) compte les
+     * parties terminées, et le filtre FILTER (WHERE …) compte, dans le même passage, celles
+     * finies à la première place. Une partie terminée après un abandon ou une exclusion compte
+     * comme jouée et perdue (le joueur y a un rang, règles § 9.3) ; une partie annulée ou en
+     * cours ne compte pas.
+     */
+    public function stats(int $userId): array
+    {
+        $row = $this->db->selectOne(
+            'SELECT COUNT(*) AS games_played,
+                    COUNT(*) FILTER (WHERE gp.final_rank = 1) AS wins
+               FROM game_players gp
+               JOIN games g ON g.id = gp.game_id
+              WHERE gp.user_id = :id AND g.status = \'finished\'',
+            ['id' => $userId],
+        ) ?? [];
+        $played = self::int($row['games_played'] ?? null);
+        $wins = self::int($row['wins'] ?? null);
+
+        return [
+            'gamesPlayed' => $played,
+            'wins' => $wins,
+            // 0 sans partie (contrat) ; 4 décimales suffisent à afficher un pourcentage.
+            'winRate' => $played === 0 ? 0 : round($wins / $played, 4),
+        ];
+    }
+
     /**
      * Partie en cours (`currentGameId`) : une partie non terminée (salle d'attente comprise)
      * où le joueur est encore actif ; il peut y revenir après un rechargement de la page.
+     * Les statistiques viennent de stats() : une seule définition pour le profil et, plus tard,
+     * le profil public (US-23).
      */
     public function profile(int $userId): array
     {
         $row = $this->db->selectOne(
             'SELECT u.id, u.nickname, u.email, u.role, u.created_at,
                     a.id AS avatar_id, a.code AS avatar_code, a.label AS avatar_label,
-                    (SELECT COUNT(*) FROM game_players gp JOIN games g ON g.id = gp.game_id
-                      WHERE gp.user_id = u.id AND g.status = \'finished\') AS games_played,
-                    (SELECT COUNT(*) FROM game_players gp JOIN games g ON g.id = gp.game_id
-                      WHERE gp.user_id = u.id AND g.status = \'finished\' AND gp.final_rank = 1) AS wins,
                     (SELECT g.id FROM game_players gp JOIN games g ON g.id = gp.game_id
                       WHERE gp.user_id = u.id AND gp.status = \'active\' AND g.status IN (\'waiting\', \'ready\', \'in_progress\')
                       ORDER BY g.created_at DESC LIMIT 1) AS current_game_id
@@ -91,9 +147,6 @@ final class DatabaseAccountRepository implements AccountRepositoryInterface
             throw new \UnexpectedValueException(sprintf('Compte %d introuvable ou supprimé.', $userId));
         }
 
-        $played = self::int($row['games_played'] ?? null);
-        $wins = self::int($row['wins'] ?? null);
-
         return [
             'id' => self::int($row['id'] ?? null),
             'nickname' => self::string($row['nickname'] ?? null),
@@ -104,12 +157,7 @@ final class DatabaseAccountRepository implements AccountRepositoryInterface
             ],
             'email' => self::string($row['email'] ?? null),
             'role' => self::string($row['role'] ?? null),
-            'stats' => [
-                'gamesPlayed' => $played,
-                'wins' => $wins,
-                // 0 sans partie (contrat) ; 4 décimales suffisent à afficher un pourcentage.
-                'winRate' => $played === 0 ? 0 : round($wins / $played, 4),
-            ],
+            'stats' => $this->stats($userId),
             'createdAt' => (new \DateTimeImmutable(self::string($row['created_at'] ?? null)))->setTimezone(new \DateTimeZone('UTC'))->format(DATE_ATOM),
             'currentGameId' => isset($row['current_game_id']) ? self::int($row['current_game_id']) : null,
         ];

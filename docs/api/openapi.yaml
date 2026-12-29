@@ -128,6 +128,10 @@ paths:
       tags: [Profil]
       operationId: getMe
       summary: Mon profil (avec mon e-mail et mes statistiques)
+      description: |
+        Réponse jamais mise en cache (`Cache-Control: no-store`) : elle contient l'e-mail.
+        Statistiques calculées par une requête d'agrégation sur les parties terminées du joueur ;
+        une partie terminée après un abandon ou une exclusion compte comme jouée et perdue (S2-03).
       responses:
         '200':
           description: Profil du joueur connecté.
@@ -140,7 +144,11 @@ paths:
       tags: [Profil]
       operationId: updateMe
       summary: Modifier mon pseudonyme et/ou mon avatar
-      description: Mise à jour partielle (droit de rectification, art. 16). Les champs absents ne changent pas.
+      description: |
+        Mise à jour partielle (droit de rectification, art. 16). Les champs absents ne changent pas.
+        Un corps sans aucun des deux champs est refusé : 422 `VALIDATION_FAILED`, règle `required` sur
+        `nickname` et `avatarId`. Un avatar qui n'existe pas : règle `in`. Son propre pseudonyme n'est
+        pas « déjà pris » (S2-03).
       requestBody:
         required: true
         content:

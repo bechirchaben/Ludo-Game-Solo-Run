@@ -32,6 +32,31 @@ interface AccountRepositoryInterface
 
     public function updatePasswordHash(int $userId, #[\SensitiveParameter] string $passwordHash): void;
 
+    /** Le pseudonyme appartient-il à un **autre** compte que $userId (supprimés compris) ? */
+    public function nicknameTakenByOther(string $nickname, int $userId): bool;
+
+    /**
+     * Modifie le pseudonyme et/ou l'avatar d'un compte actif ; null : la valeur ne change pas.
+     *
+     * @throws \Nyx\Database\UniqueViolationException si le pseudonyme vient d'être pris
+     */
+    public function updateProfile(int $userId, ?string $nickname, ?int $avatarId): void;
+
+    /**
+     * Avatars proposés (donnée de référence), par identifiant croissant.
+     *
+     * @return list<array{id: int, code: string, label: string}>
+     */
+    public function avatars(): array;
+
+    /**
+     * Statistiques d'un joueur, calculées par une requête d'agrégation sur ses parties
+     * **terminées** (US-03) ; une victoire est une première place.
+     *
+     * @return array{gamesPlayed: int, wins: int, winRate: float|int}
+     */
+    public function stats(int $userId): array;
+
     /**
      * Vue `Me` du contrat (openapi.yaml) : ce que le propriétaire du compte voit de lui-même.
      * Jamais le hash du mot de passe.

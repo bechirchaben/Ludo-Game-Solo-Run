@@ -530,3 +530,26 @@
   - L'IA a relevé une contradiction entre l'ADR 003 (présence écrite au plus une fois par heure) et le dictionnaire (une fois par minute). Elle a suivi le dictionnaire et ajouté une précision datée à l'ADR, marquée « à valider », plutôt que de réécrire la décision.
   - Le 409 sur les deux champs, le hash leurre, le rehash, la limite seulement sur l'inscription et la connexion, les composants provisoires et le délai de 100 ms des notifications sont des choix de l'IA, marqués « à valider ».
   - Un fichier `.env` temporaire a servi à la pile de développement ; il est ignoré par Git, et il a été vérifié non indexé puis supprimé avant le commit.
+
+**Session 23 — Profil : pseudonyme, avatar, statistiques (S2-03)** :
+- **Prompt** : « oui, fusionne la PR #124 et passe au ticket S2-03 ».
+- **Résultat** :
+  - API du profil : `GET /api/me`, `PATCH /api/me` (pseudonyme et avatar, un seul champ suffit) et `GET /api/avatars` (public, en cache un jour) ; règles du pseudonyme partagées avec l'inscription (`AccountRules`) ;
+  - statistiques calculées par une seule requête d'agrégation (`COUNT(*)` et `COUNT(*) FILTER`) sur les parties terminées ; un abandon compte comme une partie perdue ;
+  - écran `/profil` sur nyx-js : formulaire du pseudonyme, choix de l'avatar par boutons radio natifs (flèches du clavier), tuiles de statistiques, navigation Salon / Profil dans l'en-tête ; limite générale de débit sur les trois routes.
+- **Vérification** :
+  - 5 tests d'API (INT-PROFILE-01 à 03) et 7 tests JS (JS-PROFILE-01 à 03) ; 136 tests PHP sur PostgreSQL, 0 ignoré ; 176 tests JS ; PHPStan niveau 9 ; contrôles statiques ; OpenAPI valide ;
+  - statistiques d'un compte de démonstration recalculées par une requête SQL indépendante (64 parties, 16 victoires, 25 %) ;
+  - contre-épreuves : 23 mutants (16 PHP, 7 JS), 23 détectés ;
+  - parcours de 35 vérifications dans Chrome, régression du parcours des comptes (31 sur 31), relecture des captures sur ordinateur et mobile, en thèmes clair et sombre, et au clavier.
+- **Corrections** :
+  - la requête de statistiques contenait `''finished''` dans une chaîne PHP entre apostrophes, une erreur de syntaxe : remplacé par `\'finished\'` ;
+  - le pourcentage d'`Intl` met une espace insécable ordinaire (U+00A0) sous Node : le pourcentage est formaté à la main avec l'espace fine insécable attendue ;
+  - le parcours Chrome lisait l'initiale de l'avatar dans le libellé (« RRenard ») et se fiait à une ancienne notification : il lit le libellé seul et attend le nouveau pseudonyme dans l'en-tête ;
+  - corrections visuelles après les captures : noms d'avatars coupés au milieu d'un mot, tuiles invisibles en thème sombre, aide du pseudonyme coupée dans les guillemets, disque de l'avatar choisi confondu avec le fond ;
+  - aucun test n'envoyait son propre pseudonyme inchangé, si bien qu'un mutant pouvait survivre : cas ajouté ;
+  - un commentaire de test sur la limite de débit était trompeur : corrigé.
+- **Analyse critique** :
+  - Le PATCH vide refusé avec `required` sur les deux champs, l'abandon compté comme défaite, le taux arrondi à 4 décimales, la mise en cache des avatars, l'initiale de l'animal en guise d'avatar et la limite générale de débit sont des choix de l'IA, marqués « à valider ».
+  - L'écran s'écarte de la maquette : avatar dessiné par une initiale plutôt qu'une illustration, et l'historique des parties comme la page « Mes données » sont reportés à leurs tickets.
+  - Un fichier `.env` temporaire a servi à la pile de développement ; il est ignoré par Git, vérifié non indexé, puis supprimé avant le dépôt de la PR.

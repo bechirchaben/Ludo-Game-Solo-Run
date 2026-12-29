@@ -11,10 +11,12 @@ declare(strict_types=1);
  * Middlewares de route, dans l'ordre où ils s'exécutent :
  * - AuthMiddleware (🔑) d'abord, pour que le débit soit compté par compte et non par IP ;
  * - RateLimitMiddleware : l'inscription et la connexion ont leur propre compteur, par IP
- *   (RATE_LIMIT_AUTH_PER_MINUTE, contre la force brute).
+ *   (RATE_LIMIT_AUTH_PER_MINUTE, contre la force brute) ; les autres routes partagent la
+ *   limite générale (RATE_LIMIT_PER_MINUTE), comptée par compte, ou par IP sans jeton.
  */
 
 use Ludo\Account\AuthController;
+use Ludo\Account\ProfileController;
 use Ludo\Health\HealthController;
 use Nyx\Config\Config;
 use Nyx\Middleware\AuthMiddleware;
@@ -31,5 +33,10 @@ return static function (Router $router, Config $config): void {
         $r->post('/auth/register', [AuthController::class, 'register'])->middleware(RateLimitMiddleware::class)->rateLimit($authLimit);
         $r->post('/auth/login', [AuthController::class, 'login'])->middleware(RateLimitMiddleware::class)->rateLimit($authLimit);
         $r->post('/auth/logout', [AuthController::class, 'logout'])->middleware(AuthMiddleware::class);
+
+        // Profil (S2-03) : opérations 4, 5 et 12, sous la limite générale (RATE_LIMIT_PER_MINUTE).
+        $r->get('/me', [ProfileController::class, 'show'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
+        $r->patch('/me', [ProfileController::class, 'update'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
+        $r->get('/avatars', [ProfileController::class, 'avatars'])->middleware(RateLimitMiddleware::class);
     });
 };

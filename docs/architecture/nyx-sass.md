@@ -71,7 +71,6 @@ Ainsi, une feuille du jeu peut faire `@use 'nyx'` autant de fois qu'elle veut sa
   $font-family-heading: ('Georgia', serif)
 );
 @use 'tokens';      // tokens du jeu : --ludo-seat-*, thème nuit
-@use 'board';       // styles du jeu
 ```
 
 Cette configuration se propage à tout ce que la feuille produit, y compris les propriétés `--nyx-*` (vérifié sur un prototype compilé avec Dart Sass 2.3.0).

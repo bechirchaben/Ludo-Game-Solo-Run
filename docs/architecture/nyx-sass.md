@@ -647,4 +647,4 @@ Code : [src/components/](../../frameworks/nyx-sass/src/components/), un fichier 
 | Survol stylé partout | Survol dans `@media (hover: hover)` | Sur un écran tactile, le style de survol resterait après l'appui |
 | Couleurs forcées non précisées | Onglet actif et bouton en chargement traités à part | Sans cela, l'onglet actif ne se distinguait pas et le bouton semblait vide |
 
-**Vérifié.** 32 contrôles de compilation (26 avant) : les 14 blocs sont présents, aucun sélecteur de balise dans les composants, préfixe configurable. La page [ui.html](../../frameworks/nyx-js/tests/browser/ui.html) contrôle le rendu réel (JS-UI-NAV-01 à 10). La feuille complète fait 39 481 octets (style étendu), celle du jeu 51 540 octets compressée, écrans compris.
+**Vérifié.** 32 contrôles de compilation (26 avant) : les 14 blocs sont présents, aucun sélecteur de balise dans les composants, préfixe configurable. La page [ui.html](../../frameworks/nyx-js/tests/browser/ui.html) contrôle le rendu réel (JS-UI-NAV-01 à 10). La feuille complète fait 39 481 octets (style étendu), celle du jeu 56 466 octets compressée, écrans compris.

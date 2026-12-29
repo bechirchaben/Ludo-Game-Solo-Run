@@ -56,9 +56,9 @@ Chaque critère d'acceptation d'une user story (format « Étant donné… quand
 | US-07 | Salle d'attente | INT, JS, SYNC, A11Y | `INT-ROOM-04` (prêt, départ, transfert d'hôte ; S2-05), `SYNC-01` à `SYNC-03` (304, état complet, non-membre ; S2-06), `JS-ROOM-01` (annonces), `JS-ROOM-03` et `JS-SYNC-02` (une réponse ancienne n'écrase pas l'état), `A11Y-ROOM` (« Prêt » en texte et icône, annonces : vérifiés dans Chrome, session 25, hors CI) |
 | US-08 | Lancer la partie | INT, JS, A11Y | `INT-ROOM-05` (403, 409, tirages enregistrés, main privée ; S2-05), `JS-ROOM-02` (bouton et sa raison), `A11Y-ROOM` (bouton expliqué : vérifié dans Chrome, session 25, hors CI) |
 | US-09 | Carte ou capacité | RULE, INT | `RULE-` des cartes et capacités, `INT-X` (422 `CARD_ALREADY_PLAYED`, `INVALID_TARGET`, 409 `WRONG_PHASE`) |
-| US-10 | Lancer et voir les coups | RULE, JS, INT, A11Y | `RULE-T1` à `RULE-T7`, `RULE-MOVE-01` à `22`, `RULE-TURN-01` à `09` (S2-07), `INT-ACTION-01` à `07` (S2-08), `JS-PREVIEW`, `INT-X`, `A11Y-GAME` |
-| US-11 | Déplacer souris ou clavier | A11Y, INT, SEC | `A11Y-GAME` (ordre de tabulation, focus conservé), `INT-X` (422 `ILLEGAL_MOVE` journalisé) |
-| US-12 | Suivre les coups des autres | SYNC, JS, A11Y | `SYNC-01` à `SYNC-03`, `JS-SYNC-01` à `04` (rythme, versions, réveil, connexion ; S2-06), `JS-ANNOUNCER` (une annonce par seconde au plus), `JS-POLLER` (pause onglet masqué) ; onglet masqué, hors ligne et 3G lente vérifiés dans Chrome, session 26, hors CI |
+| US-10 | Lancer et voir les coups | RULE, JS, INT, A11Y | `RULE-T1` à `RULE-T7`, `RULE-MOVE-01` à `22`, `RULE-TURN-01` à `09` (S2-07), `INT-ACTION-01` à `07` (S2-08), `JS-GAME-01` à `08` (géométrie, aperçu, choix, noms, phrases, clés ; S2-09), `INT-X`, `A11Y-GAME` |
+| US-11 | Déplacer souris ou clavier | A11Y, INT, SEC | `JS-GRID-01` (flèches, S2-09), `A11Y-GAME` (ordre de tabulation, focus conservé ; vérifié dans Chrome, session 29, hors CI), `INT-X` (422 `ILLEGAL_MOVE` journalisé) |
+| US-12 | Suivre les coups des autres | SYNC, JS, A11Y | `SYNC-01` à `SYNC-03`, `JS-SYNC-01` à `04` (rythme, versions, réveil, connexion ; S2-06), `JS-GAME-05` (phrases du journal et des annonces ; S2-09), `JS-ANNOUNCER` (une annonce par seconde au plus), `JS-POLLER` (pause onglet masqué) ; onglet masqué, hors ligne et 3G lente vérifiés dans Chrome, session 26, hors CI |
 | US-13 | Joueur absent | SYNC, RULE | `SYNC-` (échéance dépassée), `RULE-AUTO-01` à `03` (action automatique, exclusion après 3 tours ; S2-07, S3-04 continue à `04`) |
 | US-14 | Abandonner | INT, A11Y | `INT-GAME` (classement dernier), `A11Y-GAME` (confirmation, focus sur « Continuer ») |
 | US-15 | Chat | INT, SEC | `INT-CHAT` (280 caractères, 429), `SEC-XSS` (message affiché en texte brut) |
@@ -81,7 +81,7 @@ Chaque risque de [risques.md](../conception/risques.md) a au moins un type de te
 | R01 Triche sur le dé ou l'état | 6 | INT, SEC | Une requête `roll` qui contient une valeur : valeur ignorée ; un état envoyé : 422 |
 | R02 Actions illégales | 9 | INT, RULE | Les 18 cas `INT-X1-01` à `INT-X18-01` ; chaque refus présent dans le journal. Livrés en S2-08 : X1 (`INT-X1-01`), X2, X3, X5, X6, X11 et X16 (réunis dans `INT-X2-01`), X17 |
 | R03 Actions simultanées | 6 | CONC, INT | `CONC-01` (dernière place), `CONC-02` (deux coups) : une seule requête appliquée, l'autre 409 ; `INT-ACTION-05` (verrou tenu plus de 2 s : 503) ; S2-08 |
-| R04 Double clic, requête rejouée | 6 | INT | Même clé d'idempotence deux fois : un coup en base, deux réponses identiques (`INT-X17-01`), même en parallèle (`CONC-03`) ; S2-08 |
+| R04 Double clic, requête rejouée | 6 | INT | Même clé d'idempotence deux fois : un coup en base, deux réponses identiques (`INT-X17-01`), même en parallèle (`CONC-03`) ; S2-08. Côté client : une clé par intention (`JS-GAME-06`, S2-09) |
 | R05 Joueur absent | 6 | SYNC, RULE | Échéance dépassée sans requête : action automatique ; 3 tours automatiques : exclusion |
 | R06 Divergence aperçu / serveur | 4 | RULE | Le fichier de cas partagé passe à l'identique en PHP et en JS |
 | R07 Rejeu infidèle | 6 | INT | État final reconstruit = état final enregistré, sans aucun tirage |
@@ -141,7 +141,7 @@ Un identifiant n'est **jamais réutilisé** : un cas supprimé garde son numéro
 | Sprint | Familles de cas ajoutées |
 |---|---|
 | 1 | `STAT-`, `PHP-` (nyx-php), `JS-` (nyx-js) |
-| 2 | `RULE-T*`, `INT-AUTH`, `JS-AUTH`, `INT-PROFILE`, `JS-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `JS-ROOM`, `JS-SYNC`, `INT-X*`, `INT-HMAC`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
+| 2 | `RULE-T*`, `INT-AUTH`, `JS-AUTH`, `INT-PROFILE`, `JS-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `JS-ROOM`, `JS-SYNC`, `JS-GAME`, `JS-GRID`, `INT-X*`, `INT-HMAC`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
 | 3 | `RULE-` des cartes, capacités, passifs et de la nuit, `RULE-AUTO`, `INT-CHAT`, `INT-GAME`, `INT-REPLAY`, `INT-AI`, `INT-GDPR`, `REC-NC-01` et `REC-NC-02`, `PERF-SQL` |
 | 4 | Campagne complète, audits, `REC-` restants |
 

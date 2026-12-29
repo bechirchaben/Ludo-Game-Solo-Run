@@ -106,9 +106,9 @@ Les trois exemples montrent le même gabarit pour trois types très différents.
 | Type | Accessibilité |
 | Automatisé | Non |
 | Préconditions | Firefox à jour, souris débranchée ; partie de démonstration à 3 joueurs (`bin/nyx seed`) ; c'est le tour du joueur testé, en phase Action |
-| Étapes | 1. Charger l'écran E4 ; appuyer sur Tab. <br> 2. Parcourir avec Tab jusqu'à « Lancer le dé » ; noter l'ordre des arrêts. <br> 3. Appuyer sur Entrée pour lancer le dé. <br> 4. Revenir au plateau (Maj+Tab) ; avec les flèches, choisir un personnage puis la case d'arrivée ; Entrée. <br> 5. Observer où se trouve le focus. |
+| Étapes | 1. Charger l'écran E4 ; appuyer sur Tab. <br> 2. Parcourir avec Tab jusqu'à « Lancer le dé » ; noter l'ordre des arrêts. <br> 3. Appuyer sur Entrée pour lancer le dé. <br> 4. Revenir au plateau (Maj+Tab) ; avec les flèches, aller à un personnage, Entrée, puis Entrée sur la case d'arrivée. <br> 5. Observer où se trouve le focus. |
 | Données | — |
-| Résultat attendu | 1 : le premier arrêt est le lien « Aller aux actions du tour ». 2 : ordre Évitement → Règles → Abandonner → Journal → Plateau (un seul arrêt) → Jouer une carte → Capacité → Lancer le dé. Le focus est visible à chaque arrêt. 3 : la valeur du dé est annoncée et la liste des coups apparaît. 4 : seules les cases jouables sont atteintes. 5 : après le coup, le focus reste sur le plateau, sur la case d'arrivée |
+| Résultat attendu | 1 : le premier arrêt est le lien « Aller aux actions du tour ». 2 : ordre Évitement → Plateau (un seul arrêt) → Lancer le dé → Journal ; Règles, Abandonner, Jouer une carte et Capacité s'ajouteront avec leurs tickets (Sprint 3). Le focus est visible à chaque arrêt. 3 : la valeur du dé est annoncée, la liste des coups apparaît et le focus va à la consigne du tour. 4 : les flèches passent d'une case à la suivante en sautant les vides ; choisir un personnage amène le focus sur sa case d'arrivée. 5 : après le coup, le focus reste sur le plateau, sur la case d'arrivée |
 | Résultat obtenu | |
 | Statut | Non exécuté |
 | Date | |

@@ -43,7 +43,7 @@ frameworks/nyx-js/
 │   ├── http/                HttpClient, HttpError                                      S1-12
 │   ├── types/               type_checker                                               S1-13
 │   ├── sync/                Poller (interrogation adaptative)                          S2-04
-│   ├── a11y/                Announcer (ARIA live), FocusManager, RovingGrid            S1-11, S3-09
+│   ├── a11y/                gridTarget (S2-09), Announcer (ARIA live), FocusManager    S2-09, S3-09
 │   └── ui/                  Modal, Tabs, Toaster, Countdown, Disclosure (génériques)   S2-10
 ├── tests/                   tests Node (node --test) ; support/ : faux DOM ; browser/ : page de test (S1-09)
 └── docs/                    guide de démarrage et référence (S4-06)
@@ -370,7 +370,9 @@ Le framework crée **une seule fois** deux régions invisibles mais lues par les
 | Le nœud qui avait le focus disparaît | Le focus va au plus proche ancêtre marqué `data-nyx-focus-fallback`, sinon au titre `h1` de la page. Il ne retombe jamais sur `<body>` | `FocusManager` |
 | Changement de page | Le focus va au `h1` de la nouvelle page (`tabindex="-1"`), et `document.title` change | `Router` |
 | Fenêtre modale | Focus piégé dans la fenêtre ; `Échap` la ferme ; au retour, le focus revient au bouton qui l'a ouverte | `FocusManager.trap()` |
-| Grille (le plateau) | Une seule cellule est atteignable avec `Tab` (`tabindex="0"`, les autres à `-1`). Les flèches déplacent le focus, `Début` et `Fin` vont aux bords. C'est le motif *roving tabindex* du guide WAI-ARIA (motif « grid ») | `RovingGrid` |
+| Grille (le plateau) | Une seule cellule est atteignable avec `Tab` (`tabindex="0"`, les autres à `-1`). Les flèches déplacent le focus, `Début` et `Fin` vont aux bords. C'est le motif *roving tabindex* du guide WAI-ARIA (motif « grid ») | `gridTarget` |
+
+**Livré en S2-09 : `gridTarget`, une fonction plutôt qu'une classe `RovingGrid`.** Elle reçoit des cellules (`id`, `row`, `col`, et `rowSpan`, `colSpan` si besoin), la cellule courante et la touche, puis renvoie l'`id` de la cellule où aller, ou `null`. Les trous sont sautés ; depuis une cellule étendue, on suit la ligne de son milieu. Le composant garde son état et déplace le focus : la fonction se teste sans DOM ([grid.test.js](../../frameworks/nyx-js/tests/a11y/grid.test.js), JS-GRID-01).
 
 ## 9. Routeur côté client
 
@@ -442,7 +444,7 @@ Cette partie est la seule qui parle du jeu : elle décrit `apps/ludo/web`, et no
 | Routes | `/connexion`, `/inscription`, `/salon`, `/parties/:id` (salle d'attente, partie ou fin selon `status`), `/parties/:id/rejeu`, `/profil`, `/joueurs/:id`, `/classement`, `/donnees-personnelles` — garde « session requise » sauf sur les deux premières |
 | `api.js` | Une fonction par `operationId` du contrat OpenAPI (`submitAction`, `getGameState`…), au-dessus de `HttpClient` |
 | Store | Tranches `session`, `lobby`, `game` (avec le garde-fou de version), `chat`, `ui` |
-| Écran de partie | `Poller` sur `/state?since=` ; `RovingGrid` pour le plateau ; `announcer` pour les `recentEvents` ; `Countdown` pour le minuteur |
+| Écran de partie | `Poller` sur `/state?since=` ; `gridTarget` pour le plateau ; `announcer` pour les `recentEvents` ; `Countdown` pour le minuteur |
 | Aperçu des coups | Un sélecteur mémorisé qui appelle le module de règles JavaScript du jeu, testé avec le même fichier de cas que le PHP (risque R06) |
 
 ## 13. Décisions et limites assumées

@@ -113,7 +113,7 @@ Le jeu se branche par des **interfaces** (`TokenVerifierInterface`, `IdentityInt
 | `Router` | API History, paramètres, gardes, 404 | Les 9 routes du jeu, garde « session requise » |
 | `HttpClient` | Promises, délai, nouvelles tentatives, erreurs typées | Une fonction par opération du contrat |
 | `Poller` | Interrogation adaptative, pause quand l'onglet est masqué | Salon, salle d'attente, partie, invitations |
-| `Announcer`, `FocusManager`, `RovingGrid` | Annonces ARIA sans rafale, focus après rendu, navigation au clavier dans une grille | Plateau, journal, fin de tour |
+| `Announcer`, `FocusManager`, `gridTarget` | Annonces ARIA sans rafale, focus après rendu, navigation au clavier dans une grille | Plateau, journal, fin de tour |
 | `Modal`, `Tabs`, `Toaster`, `Countdown`, `Disclosure` | Composants génériques à comportement | Confirmation d'abandon, onglets du profil, notifications, minuteur du tour, panneaux repliables |
 | `type_checker` | Vérification des props et des constructeurs | Chaque composant |
 

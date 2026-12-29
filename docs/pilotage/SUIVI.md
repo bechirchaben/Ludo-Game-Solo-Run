@@ -6,20 +6,20 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 29/12/2026 (session 28) |
-| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-07 terminés, S2-08 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 29/12/2026 (session 29) |
+| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-08 terminés, S2-09 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | v0.2.0 des frameworks et revue du Sprint 2 le 06/01 (v0.1.0 publiée le 27/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S2-08** (#45) : valider les choix des actions de jeu, voir [decisions.md](decisions.md), puis fusionner la PR :
-   - clé d'idempotence obligatoire, vérifiée avant la version ; refus 403, 409 et 422 journalisés ;
-   - le premier joueur pioche dès le lancement ;
-   - cas `CONC-` en script Node, dans la tâche Docker de la CI.
+1. **S2-09** (#46) : valider les choix de l'écran de partie, voir [decisions.md](decisions.md), puis fusionner la PR :
+   - choix en deux temps sur le plateau, jeu direct depuis la liste ;
+   - ordre des blocs sur mobile : plateau et actions avant les joueurs ;
+   - focus rendu à la consigne du tour après chaque action.
 2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S2-09** (#46) : écran de jeu : plateau, aperçu des coups, lancer et déplacer.
+3. **S2-10** (#47) : nyx-sass, 12 composants et styles propres au jeu.
 4. **Points laissés par S1-01, S1-05 et S2-02 à S2-06** :
    - étape 3 de `/state` (échéance dépassée : action automatique) avec S3-04 ; le réveil du client à l'échéance est prêt et testé, mais sans effet d'ici là ;
    - commandes `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune (`rooms:expire` livrée par S2-05) ;
@@ -32,6 +32,25 @@
 5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 29 — 29/12/2026 — Écran de partie : plateau accessible et aperçu des coups (S2-09)
+**Fait** :
+- **Ouverture.** PR #130 fusionnée (#45 terminé), choix des actions de jeu validés ; #46 passé en cours, branche `feat/46-ecran-jeu`.
+- **Écran** ([game-screen.js](../../apps/ludo/web/src/pages/game-screen.js)) : plateau, dé, coups possibles, main, joueurs, journal ; même adresse que la salle d'attente.
+- **Plateau** ([ui/board.js](../../apps/ludo/web/src/ui/board.js)) : grille ARIA de 89 cases, un seul arrêt de tabulation, choix en deux temps.
+- **Aperçu** ([preview.js](../../apps/ludo/web/src/game/preview.js)) : calculé sans requête, avec les règles de S2-07.
+- **Double action** : boutons inactifs pendant l'envoi, une clé d'idempotence par intention.
+- **nyx-js** : `gridTarget` (CHANGELOG, « Non publié »).
+- **Tests** : 38 tests JS ajoutés (JS-GAME-01 à 08, JS-GRID-01), 319 au total.
+- **Contre-épreuves** : 49 mutants, 49 détectés.
+- **Vérifié dans Chrome** (hors CI) : deux parties complètes à 3 navigateurs, au clavier seul ; 3G lente ; coupure pendant l'envoi ; 320 à 1440 de large ; parcours du salon, de la salle d'attente et de la synchronisation rejoués.
+- **Documents mis à jour** : decisions.md, EXIGENCES, strategie-tests.md, cahier-de-tests.md, synchronisation.md, nyx-js.md, composants.md.
+
+**En cours** : PR de S2-09 en revue.
+
+**Prochaine étape** : valider les choix de S2-09, fusionner, puis S2-10.
+
+**Blocages** : aucun. Réponse de S0-01 attendue avant le 31/12.
 
 ### Session 28 — 29/12/2026 — Actions de jeu par l'API, victoire à 2 personnages (S2-08)
 **Fait** :

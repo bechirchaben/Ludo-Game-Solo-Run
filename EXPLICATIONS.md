@@ -52,6 +52,7 @@
 | 29/12/2026 | 26 — Synchronisation : état versionné, interrogation adaptative (S2-06) | Choix de la salle d'attente validés ; ajout de §4.29 « La synchronisation : état versionné et interrogation adaptative » ; §5.16 complété (ralenti, un seul essai, 429) ; §9 : questions 93 à 95 |
 | 29/12/2026 | 27 — Moteur de règles : Ludo classique (S2-07) | Choix de la synchronisation validés ; ajout de §4.30 « Le moteur de règles : décider, enregistrer, rejouer » ; §5.19 complété ; §9 : questions 96 à 99 |
 | 29/12/2026 | 28 — Actions de jeu par l'API, victoire à 2 personnages (S2-08) | Choix du moteur validés ; ajout de §4.31 « Jouer un coup par l'API : verrou, version, clé d'idempotence, journal » ; §4.30 et §5.19 mis à jour ; §9 : questions 100 à 104 |
+| 29/12/2026 | 29 — Écran de partie : plateau accessible et aperçu des coups (S2-09) | Choix des actions de jeu validés ; ajout de §4.32 « L'écran de partie : plateau au clavier, aperçu local, une seule action » ; §5.19 mis à jour ; §9 : questions 105 à 109 |
 
 ## Sommaire
 
@@ -2127,6 +2128,56 @@ Pour vérifier que le script sait échouer, j'ai retiré le verrou : CONC-01 éc
 
 **Ce qui n'est pas livré ici.** L'écran de jeu (S2-09), les cartes et capacités (422 `VALIDATION_FAILED` jusqu'à S3-02 et S3-03), l'échéance de 30 s et l'abandon (S3-04), l'écran de rejeu (S3-07).
 
+### 4.32 L'écran de partie : plateau au clavier, aperçu local, une seule action (S2-09)
+
+> Fichiers : [game-screen.js](apps/ludo/web/src/pages/game-screen.js), [ui/board.js](apps/ludo/web/src/ui/board.js), [game/preview.js](apps/ludo/web/src/game/preview.js), [game/choice.js](apps/ludo/web/src/game/choice.js), [game/intents.js](apps/ludo/web/src/game/intents.js), [game/story.js](apps/ludo/web/src/game/story.js), [grid.js](frameworks/nyx-js/src/a11y/grid.js). Styles : [_partie.scss](apps/ludo/web/styles/_partie.scss). Tests : [game.test.js](apps/ludo/web/tests/game.test.js), [grid.test.js](frameworks/nyx-js/tests/a11y/grid.test.js).
+
+**Le problème.** Le serveur sait jouer (§ 4.31), mais personne ne voit le plateau. L'écran doit être jouable **entièrement au clavier**, montrer les coups possibles **sans appeler le serveur**, et ne jamais jouer deux fois sur un réseau lent.
+
+**Qui fait quoi.** L'adresse reste `/salle/:id` : quand la partie commence, la même page change de contenu.
+
+| Partie | Rôle |
+|---|---|
+| `RoomPage` | Interroge le serveur, envoie les actions, annonce ce qui a changé |
+| `GameScreen` | Affiche la vue reçue ; rend une intention (« lancer », « déplacer le Mage ») par `onAct` |
+| `Board` | Le plateau : focus, choix d'un coup |
+| `game/*.js` | Fonctions pures, sans DOM : géométrie, aperçu, choix, phrases, clés |
+
+La logique est dans des fonctions pures : elle se teste avec `node --test`, en millisecondes. Les composants ne font qu'afficher et transmettre.
+
+**Une grille lisible par un lecteur d'écran.** Le plateau est une `grid` ARIA de 15 lignes et 89 cases : 52 cases de circuit, 20 de chemin final, 16 emplacements de base et l'arrivée. Chaque case a un nom complet : ce qu'elle est, qui s'y trouve, et le coup possible. Le fond coloré, les flèches et les numéros sont cachés aux lecteurs d'écran, car ils répètent ces noms.
+
+**Un seul arrêt de tabulation.** Avec 89 cases, il faudrait 89 appuis sur Tab pour traverser le plateau. Une seule case porte donc `tabindex="0"`, les autres `-1` : c'est le *roving tabindex*. Les flèches déplacent le focus, Début et Fin vont aux bords de la ligne. Le plateau a des trous (les coins, le centre) : la fonction `gridTarget` de nyx-js cherche la case suivante dans la direction demandée et saute les vides. Elle ne connaît pas le jeu : elle reçoit des cellules avec une ligne et une colonne.
+
+**Choisir un coup en deux temps.** Sur le plateau, Entrée sur un personnage le **choisit** : le focus va sur sa case d'arrivée et une flèche montre le trajet. Entrée sur cette case **joue** le coup ; Échap annule. C'est la confirmation demandée par le ticket. Dans la liste des coups, le bouton joue directement, car son texte dit déjà tout : « Chevalier : case 18 → case 23, capture du Mage vert (V) ».
+
+**L'aperçu.** `previewMoves(vue)` prend les personnages et le dé de la vue déjà reçue, puis appelle `rules.js`, les règles JavaScript du § 4.30. Aucune requête ne part. Quand le coup est envoyé, le serveur refait tout le calcul : si l'aperçu se trompait, le joueur verrait un refus, pas un coup illégal.
+
+**Ne jamais jouer deux fois.** Trois protections côté client :
+1. pendant l'envoi, les boutons sont en `aria-disabled` et la page refuse toute autre action. On n'utilise pas `disabled` : le navigateur retirerait le focus du bouton ;
+2. une touche **maintenue** (`event.repeat`) ne valide rien sur le plateau ;
+3. **une clé d'idempotence par intention**, pas par essai. Si la connexion tombe, on ne sait pas si le coup a été joué. Le joueur qui redemande la même action sur la même version renvoie la **même clé** : le serveur reconnaît la demande et ne rejoue rien.
+
+**Où va le focus ?** Quand le dé est lancé, le bouton « Lancer le dé » disparaît. Sans précaution, le focus retomberait sur `<body>` et le joueur devrait retraverser toute la page. Il va donc à la **consigne du tour**, juste avant les choix suivants. Il ne va jamais directement sur un bouton : une touche Entrée encore enfoncée l'activerait.
+
+**Forme, lettre et couleur.** Chaque personnage a la forme de son siège, l'icône de son rôle et la lettre du siège dans une pastille. On reconnaît un personnage sans voir les couleurs. Une capture se voit au contour rouge **et** à l'épée.
+
+**Les annonces.** À chaque réponse, les événements nouveaux sont traduits en phrases (« Sami (V) lance le dé : 4. ») et lus en **une seule** annonce. Le journal visible affiche les mêmes phrases.
+
+**Un défaut vu seulement à l'écran.** Sur un téléphone de 360 de large, le plateau dépassait et les personnages empilés devenaient minuscules. Les tests ne pouvaient pas le voir ; la capture d'écran, si. Le plateau occupe maintenant toute la largeur, et le parcours vérifie qu'il tient en entier.
+
+**Vérifié dans Chrome** (hors CI) :
+- **deux parties complètes à 3 navigateurs, au clavier seul**, du lancement au classement : 79 et 87 déplacements, autant en base, focus jamais perdu, aucun refus affiché ;
+- **3G lente** (400 ms, 400 kbit/s) : 5 validations du même coup, une seule requête ;
+- coupure pendant l'envoi : le nouvel essai porte la même clé ;
+- aucune barre de défilement horizontale, de 320 à 1440 de large.
+
+**Une première partie s'est arrêtée au deuxième tour.** Cause : la connexion du troisième joueur avait reçu une erreur 500, car PHP n'arrivait pas à lire un fichier sur le disque partagé entre Windows et Docker. Le jeu n'était pas en cause, mais mon script de test continuait sans rien dire. Il s'arrête maintenant avec un message.
+
+**Contre-épreuves.** 49 défauts introduits exprès dans le code de l'écran, 49 détectés. La première série en laissait passer quatre : trois tests ont été ajoutés, et une condition inutile a été retirée.
+
+**Ce qui n'est pas livré ici.** Jouer une carte (S3-02) et une capacité (S3-03) : la main est visible, sans bouton. Le minuteur et l'abandon (S3-04), l'écran de fin complet (S3-06), la file d'annonces (S3-09).
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -2295,7 +2346,7 @@ Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation court
 
 ### 5.19 Moteur de règles, serveur arbitre, aperçu client, rejeu
 - **Le serveur est l'arbitre** : le client peut être modifié (console du navigateur), donc on ne lui fait jamais confiance. Toute action est revalidée côté serveur ; une action illégale → refusée + **journalisée** (table `action_logs`).
-- **Aperçu côté client** (angle A) : après le lancer, le client calcule localement les coups possibles pour les surligner (réactivité, interaction locale). Le serveur les **revérifie**. Les deux utilisent la même logique (écrite deux fois, PHP et JS, testée avec les mêmes cas).
+- **Aperçu côté client** (angle A) : après le lancer, le client calcule localement les coups possibles pour les surligner (réactivité, interaction locale). Le serveur les **revérifie**. Les deux utilisent la même logique (écrite deux fois, PHP et JS, testée avec les mêmes cas). Livré en S2-09 (§ 4.32).
 - **Rejeu** : on stocke chaque coup **avec son résultat aléatoire** (valeur du dé, carte piochée). Pour rejouer, on part de l'état initial et on réapplique les coups dans l'ordre, sans jamais retirer au hasard. C'est le principe de l'**event sourcing**. Règles livrées en S2-07 (§ 4.30), enregistrement en base en S2-08 (§ 4.31) ; l'écran de rejeu arrive avec S3-07.
 
 ### 5.20 No code avec n8n
@@ -2519,3 +2570,8 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 102. Comment un tricheur est-il repéré ? (Chaque action refusée, hors de son tour ou illégale, est écrite dans `action_logs` avec le joueur, la partie et le code d'erreur. La ligne est écrite après l'annulation de la transaction, sinon elle disparaîtrait avec elle. Le corps envoyé n'est jamais copié.)
 103. Que se passe-t-il si le joueur envoie sa propre valeur de dé ? (Rien : le serveur ignore le champ et tire lui-même. Un test envoie la valeur 1 et vérifie que c'est le tirage du serveur qui compte.)
 104. Pourquoi avoir changé une règle validée en cours de projet ? (Parce qu'une mesure a montré qu'elle ne fonctionnait pas : aucune partie simulée ne se terminait par une victoire. J'ai présenté les options chiffrées, la décision a été prise puis tracée, et le changement tient en une constante du code.)
+105. Comment jouer sans souris ? (Tab amène au bouton « Lancer le dé », Entrée le lance. Tab amène ensuite au plateau, sur le premier personnage jouable, ou à la liste des coups. Sur le plateau, Entrée choisit le personnage, le focus va sur la case d'arrivée, Entrée valide, Échap annule.)
+106. Pourquoi une seule case du plateau est-elle atteignable avec Tab ? (Parce qu'il y en a 89. C'est le motif « grid » du guide WAI-ARIA : un seul arrêt de tabulation, puis les flèches à l'intérieur.)
+107. L'aperçu des coups est calculé par le client : un tricheur peut-il en profiter ? (Non. L'aperçu ne sert qu'à l'affichage. Le client envoie seulement « déplacer le Mage » ; le serveur recalcule la case d'arrivée et refuse un coup illégal. Les règles PHP et JavaScript passent les mêmes 42 cas.)
+108. Que se passe-t-il si la connexion coupe juste après l'envoi d'un coup ? (Le client ne sait pas s'il a été joué. Il garde la clé d'idempotence : redemander la même action renvoie la même clé, et le serveur ne joue pas deux fois.)
+109. Pourquoi `aria-disabled` et pas `disabled` sur les boutons pendant l'envoi ? (Un bouton `disabled` perd le focus : un joueur au clavier serait renvoyé au début de la page. Avec `aria-disabled`, le focus reste, l'état est annoncé, et c'est le code qui ignore l'appui.)

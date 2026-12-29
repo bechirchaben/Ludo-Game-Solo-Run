@@ -2,11 +2,13 @@
  * Amorçage de l'application (chargée par index.html, sans bundler).
  *
  * Services créés une fois, puis donnés aux pages : session (localStorage), notifications,
- * client HTTP (avec le jeton de la session) et API des comptes.
+ * client HTTP (avec le jeton de la session), API des comptes et du salon, dernière salle reçue.
  */
 import { HttpClient, Router, configure } from './nyx.js';
 import { createAccountApi } from './account/account-api.js';
 import { createSession } from './account/session.js';
+import { createLobbyApi } from './lobby/lobby-api.js';
+import { createRooms } from './lobby/rooms.js';
 import { createPages } from './pages/pages.js';
 import { createRoutes } from './routes.js';
 import { createNotices } from './ui/notices.js';
@@ -26,7 +28,13 @@ function browserStorage() {
 const session = createSession(browserStorage());
 const notices = createNotices();
 const http = new HttpClient({ getToken: () => session.token() });
-const pages = createPages({ session, notices, accounts: createAccountApi(http) });
+const pages = createPages({
+  session,
+  notices,
+  accounts: createAccountApi(http),
+  lobby: createLobbyApi(http),
+  rooms: createRooms(),
+});
 
 const router = new Router({
   routes: createRoutes(session, pages),

@@ -108,7 +108,7 @@
 | Contrôles statiques (règle d'or, `var`, `innerHTML`, `px`, secrets, identifiants de cas, mini-application) | `node scripts/controles-statiques.mjs` |
 | Requêtes simultanées (CONC-01 à 03), contre une pile démarrée sur une **base de test** (crée 5 comptes et une partie) | `node scripts/cas-concurrence.mjs [adresse]` (défaut : `http://localhost:8080`) |
 | Pages de test des frameworks dans Chrome (DOM virtuel, thèmes sous 9 préférences, composants sous 6 réglages) | `node scripts/pages-de-test.mjs [vdom\|themes\|ui]` (après les tests SASS ; Chrome : variable `CHROME`) |
-| Mini-application de démonstration (feuille à compiler une fois : `apps/todo-demo/README.md`) | `node scripts/demo.mjs [port]` (défaut : `http://localhost:8090`) ; `node scripts/demo.mjs --verifier` la contrôle dans Chrome |
+| Mini-application de démonstration (compile la feuille avec Docker au premier lancement) | `node scripts/demo.mjs [port]` (défaut : `http://localhost:8090`) ; `node scripts/demo.mjs --verifier` la contrôle dans Chrome |
 | PHPStan (niveau 9) | `docker compose exec php composer install` une fois, puis `docker compose exec php php -d memory_limit=1G /var/www/vendor/bin/phpstan analyse -c /var/www/phpstan.neon.dist` |
 | CI (GitHub Actions, 5 tâches) | automatique sur chaque PR vers `main` ; détail : `docs/architecture/integration-continue.md` ; `gh pr checks <n°>` |
 | Publier une version des frameworks | après fusion et CI verte sur `main` : `git tag -a php-vX.Y.Z -m "…"` (et `js-`, `sass-`), puis `git push origin <tags>` |

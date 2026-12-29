@@ -35,7 +35,7 @@
 **Fait** :
 - **Ouverture.** PR #132 fusionnée (#47 terminé), choix des composants validés ; #48 passé en cours, branche `feat/48-todo-demo`.
 - **Mini-application** ([apps/todo-demo](../../apps/todo-demo/README.md)) : liste de tâches en 243 lignes, sans aucune modification des frameworks.
-- **Script** ([demo.mjs](../../scripts/demo.mjs)) : sert l'application sans le jeu ni Docker, ou la vérifie dans Chrome.
+- **Script** ([demo.mjs](../../scripts/demo.mjs)) : sert l'application sans le jeu, ou la vérifie dans Chrome.
 - **Tests** : 7 tests JS (JS-TODO-01 et 02), 364 au total ; parcours Chrome de 16 contrôles (JS-TODO-NAV), dans la CI.
 - **STAT-07** : moins de 300 lignes et aucun lien avec le jeu.
 - **Contre-épreuves** : 25 mutants, 25 détectés.

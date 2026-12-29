@@ -2255,7 +2255,7 @@ Neuf blocs sur quatorze n'ont **pas de JavaScript** : un bouton ou un tableau HT
 
 **Un détail de focus.** Dans « À faire », cocher une tâche la fait disparaître, avec la case qui avait le focus. Un utilisateur au clavier serait renvoyé en haut du document. L'application met alors le focus sur le titre.
 
-**Fonctionne sans le jeu.** `node scripts/demo.mjs` sert seulement l'application et nyx-js, avec la même politique de sécurité que nginx. Ni PHP, ni base de données, ni Docker. La CI y joue un parcours complet dans Chrome à chaque PR, et le contrôle STAT-07 refuse 300 lignes ou plus, ou une mention du jeu.
+**Fonctionne sans le jeu.** `node scripts/demo.mjs` sert seulement l'application et nyx-js, avec la même politique de sécurité que nginx. Ni PHP, ni base de données, ni fichier `.env`. Docker ne sert qu'à compiler la feuille, au premier lancement. La CI y joue un parcours complet dans Chrome à chaque PR, et le contrôle STAT-07 refuse 300 lignes ou plus, ou une mention du jeu.
 
 **Un test instable, et pourquoi.** Mon parcours échouait une fois sur deux. Après Échap, le navigateur ferme la fenêtre tout de suite, mais prévient l'application quelques millisecondes plus tard ; le script appuyait déjà sur Entrée. Il attend maintenant cet événement. Augmenter un délai au hasard aurait seulement caché le problème.
 

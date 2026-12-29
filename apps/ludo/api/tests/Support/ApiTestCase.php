@@ -11,6 +11,7 @@ use Nyx\Http\Kernel;
 use Nyx\Http\Request;
 use Nyx\Support\ClockInterface;
 use Nyx\Support\FrozenClock;
+use Nyx\Support\HttpClientInterface;
 
 /**
  * Base des tests d'API : de vraies requêtes passent par le noyau (middlewares, routeur,
@@ -25,6 +26,9 @@ abstract class ApiTestCase extends DatabaseTestCase
 {
     protected FrozenClock $clock;
 
+    /** Destination des webhooks : aucune requête réelle ne sort pendant un test. */
+    protected FakeHttpClient $http;
+
     /** @var list<object> */
     protected array $events = [];
 
@@ -34,6 +38,8 @@ abstract class ApiTestCase extends DatabaseTestCase
     {
         $this->clock = new FrozenClock('2027-01-15T18:00:00Z');
         $container->instance(ClockInterface::class, $this->clock);
+        $this->http = new FakeHttpClient();
+        $container->instance(HttpClientInterface::class, $this->http);
     }
 
     /** @param class-string $eventType */

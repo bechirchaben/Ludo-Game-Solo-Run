@@ -4,6 +4,7 @@
 # PHP ne tourne pas en continu : sans ce service, une partie dont tous les joueurs ont
 # fermé l'onglet resterait figée. Une simple boucle shell suffit, sans logiciel en plus :
 #   - timers:tick   toutes les 15 s  (actions automatiques à l'échéance du tour)
+#   - webhooks:retry toutes les minutes (nouvel essai des webhooks en échec, S2-12)
 #   - rooms:expire  toutes les 5 min (salles d'attente abandonnées)
 #   - purge         une fois par jour (durées de conservation du registre RGPD)
 #
@@ -13,6 +14,7 @@ set -u
 
 CONSOLE="bin/nyx"      # relatif au dossier de travail du service (apps/ludo/api)
 TICK_SECONDS=15
+RETRY_EVERY=4          # 4 × 15 s = 1 min
 EXPIRE_EVERY=20        # 20 × 15 s = 5 min
 
 log() {
@@ -43,7 +45,7 @@ run() {
 
 trap 'log "arrêt"; exit 0' TERM INT
 
-log "démarrage (timers:tick ${TICK_SECONDS} s, rooms:expire 5 min, purge quotidienne)"
+log "démarrage (timers:tick ${TICK_SECONDS} s, webhooks:retry 1 min, rooms:expire 5 min, purge quotidienne)"
 
 # La console arrive avec S1-08 : d'ici là, le service attend sans rien lancer.
 while [ ! -f "$CONSOLE" ]; do
@@ -58,6 +60,9 @@ count=0
 last_purge=""
 while :; do
     run timers:tick
+    if [ $((count % RETRY_EVERY)) -eq 0 ]; then
+        run webhooks:retry
+    fi
     if [ $((count % EXPIRE_EVERY)) -eq 0 ]; then
         run rooms:expire
     fi

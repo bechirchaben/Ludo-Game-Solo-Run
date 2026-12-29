@@ -33,4 +33,14 @@ final class RoomTransaction
             throw HttpException::serviceUnavailable('GAME_BUSY', 'La salle est occupée, réessayez dans un instant.', 1);
         }
     }
+
+    /**
+     * À appeler dans run() : fonction exécutée après le COMMIT, abandonnée si tout est annulé.
+     *
+     * @param \Closure(): mixed $callback
+     */
+    public function afterCommit(\Closure $callback): void
+    {
+        $this->db->afterCommit($callback);
+    }
 }

@@ -64,6 +64,8 @@ export function createIdempotencyKey() {
  * - Nouveaux essais (3 au plus) sur coupure réseau, délai dépassé, 429 et 5xx ; jamais sur
  *   les autres 4xx. Seulement pour les méthodes idempotentes, ou un POST/PATCH qui porte
  *   une Idempotency-Key. Attente croissante avec une part aléatoire, ou Retry-After.
+ *   `maxAttempts` se règle aussi par requête : 1 pour une interrogation du Poller, qui gère
+ *   lui-même les échecs et la pause (sinon un nouvel essai partirait d'un onglet masqué).
  * - Jeton fourni par getToken() : le framework ne sait pas où l'application le range.
  * - Seuls les chemins de l'API ('/…') sont acceptés : le jeton ne part jamais vers un autre site.
  * - Toute erreur est une HttpError.
@@ -97,7 +99,7 @@ export class HttpClient {
       fetch: fetchImpl = (...args) => globalThis.fetch(...args),
       random = Math.random,
     } = options;
-    if (!Number.isInteger(maxAttempts) || maxAttempts < 1) throw new TypeError('[nyx] maxAttempts doit être un entier ≥ 1');
+    HttpClient.#checkAttempts(maxAttempts);
     this.#baseUrl = baseUrl.replace(/\/$/, '');
     this.#timeout = timeout;
     this.#maxAttempts = maxAttempts;
@@ -132,10 +134,11 @@ export class HttpClient {
    * @param {string} method
    * @param {string} path chemin de l'API, commençant par '/'
    * @param {{ body?: unknown, headers?: object, signal?: AbortSignal, timeout?: number,
-   *           idempotencyKey?: string, cache?: 'etag' }} options
+   *           idempotencyKey?: string, cache?: 'etag', maxAttempts?: number }} options
    * @returns {Promise<unknown>} le corps JSON de la réponse, ou null s'il est vide
    */
-  async request(method, path, { body, headers = {}, signal, timeout = this.#timeout, idempotencyKey, cache } = {}) {
+  async request(method, path, { body, headers = {}, signal, timeout = this.#timeout, idempotencyKey, cache, maxAttempts = this.#maxAttempts } = {}) {
+    HttpClient.#checkAttempts(maxAttempts);
     if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) {
       throw new TypeError(`[nyx] chemin d'API invalide : « ${String(path)} » (attendu : '/…')`);
     }
@@ -159,9 +162,13 @@ export class HttpClient {
         if (!(caught instanceof HttpError)) throw caught;
         error = caught;
       }
-      if (!retryable || attempt >= this.#maxAttempts || !isTransient(error)) throw error;
+      if (!retryable || attempt >= maxAttempts || !isTransient(error)) throw error;
       await this.#wait(this.#delay(attempt, error), signal);
     }
+  }
+
+  static #checkAttempts(value) {
+    if (!Number.isInteger(value) || value < 1) throw new TypeError('[nyx] maxAttempts doit être un entier ≥ 1');
   }
 
   #headers(extra, body, idempotencyKey, remembered) {

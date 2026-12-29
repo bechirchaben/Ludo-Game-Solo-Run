@@ -11,7 +11,9 @@ Tags Git : `js-vX.Y.Z`.
   - boucle de `setTimeout` sans chevauchement ; `setInterval(ms)` appliqué dès la requête suivante ; `now()` (différé si une requête est en cours) ; `stop()` annule la requête par un `AbortSignal` et retire les écouteurs ;
   - pause onglet masqué (`visibilitychange`) et hors ligne (`offline`), interrogation immédiate au retour ;
   - après un échec, attente doublée jusqu'à `maxBackoff` (30 s), avec ±20 % d'aléa (`random` injectable) ; une annulation n'est pas signalée à `onError` ;
-  - options vérifiées par `checkArgs` en développement ; tâche et intervalle invalides refusés dans tous les modes.
+  - options vérifiées par `checkArgs` en développement ; tâche et intervalle invalides refusés dans tous les modes ;
+  - `Retry-After` respecté (S2-06, #43) : une erreur portant `retryAfter` allonge l'attente suivante, plafonnée à `maxBackoff`.
+- **`HttpClient`** (S2-06, #43) : option `maxAttempts` par requête, prioritaire sur celle du client.
 
 ## [0.1.0] - 2026-12-27
 

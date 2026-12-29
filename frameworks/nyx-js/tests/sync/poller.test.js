@@ -245,6 +245,34 @@ describe('JS-POLLER-03 : erreurs et coupures réseau', () => {
     assert.equal(await waitAfterFailures(() => 0.999, 6), 36_000, 'plafond de 30 s + 20 %');
   });
 
+  test('Retry-After : jamais avant le délai demandé par le serveur, plafonné à maxBackoff', async () => {
+    const waitAfter = async (retryAfter) => {
+      const { task, calls } = controlledTask();
+      const { instance } = poller(task);
+      instance.start();
+      calls[0].reject(Object.assign(new Error('429'), { retryAfter }));
+      await settle();
+      let waited = 0;
+      while (calls.length === 1) {
+        timers.tick(500);
+        waited += 500;
+      }
+      // Le délai demandé ne vaut que pour cet échec-là.
+      calls[1].reject(new Error('échec'));
+      await settle();
+      timers.tick(3999);
+      assert.equal(calls.length, 2);
+      timers.tick(1);
+      assert.equal(calls.length, 3, 'échec suivant : attente doublée habituelle');
+      instance.stop();
+      return waited;
+    };
+    assert.equal(await waitAfter(12), 12_000);
+    assert.equal(await waitAfter(1), 2000, 'plus court que l\'attente normale : sans effet');
+    assert.equal(await waitAfter(600), 30_000);
+    assert.equal(await waitAfter(null), 2000);
+  });
+
   test('une erreur d\'interruption due à stop() n\'est pas signalée', async () => {
     const { task, calls } = controlledTask();
     const errors = [];

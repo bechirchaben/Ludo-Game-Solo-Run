@@ -349,7 +349,10 @@ paths:
       tags: [Salon]
       operationId: createGame
       summary: Créer une partie publique ou privée (transition P1)
-      description: Le créateur devient hôte et joueur 1 (Rouge). Un code de 6 caractères est généré pour une partie privée.
+      description: |
+        Le créateur devient hôte et joueur 1 (Rouge). Un code de 6 caractères est généré pour une partie privée
+        (alphabet sans 0, O, 1 ni I ; unique parmi **toutes** les parties, anciennes comprises). Un joueur déjà
+        présent dans une partie non terminée reçoit 409 `ALREADY_IN_GAME` avec `details.gameId`.
       requestBody:
         required: true
         content:
@@ -370,7 +373,9 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/GameBusy' }
 
   /api/games/join:
     post:
@@ -379,8 +384,14 @@ paths:
       summary: Rejoindre une salle, depuis le salon (identifiant) ou par code (transition P2)
       description: |
         Corps : `{"gameId": 42}` pour une partie **publique** du salon, ou `{"code": "K7M2QX"}` pour une partie
-        **privée**. Un code inconnu renvoie 404 sans indiquer si une partie a existé.
-        **Idempotente** : rejoindre une salle dont on est déjà membre renvoie 200 et la vue de la salle.
+        **privée**. Un code inconnu renvoie 404 sans indiquer si une partie a existé ; de même pour le code d'une
+        partie terminée ou annulée, et pour une partie privée demandée **par son identifiant** par un non-membre.
+        **Idempotente** : rejoindre une salle dont on est déjà membre renvoie 200 et la vue de la salle (409
+        `GAME_ALREADY_STARTED` si elle a commencé). Le nouveau venu prend la **première place libre**, la version
+        de la salle augmente de 1 et une salle `ready` repasse `waiting`.
+        Ordre des contrôles : 404, membre (200), 409 `GAME_ALREADY_STARTED`, 409 `ALREADY_IN_GAME`, 409 `GAME_FULL`.
+        **Limite dédiée** : `RATE_LIMIT_JOIN_PER_MINUTE` (10) essais par minute et par compte, contre les essais de
+        codes au hasard ; au-delà, 429.
       requestBody:
         required: true
         content:
@@ -388,7 +399,7 @@ paths:
             schema: { $ref: '#/components/schemas/JoinGameRequest' }
       responses:
         '200':
-          description: Salle rejointe (couleur suivante attribuée, statut « pas prêt »).
+          description: Salle rejointe (première place libre et sa couleur, statut « pas prêt »).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/GameView' }
@@ -398,7 +409,9 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/GameBusy' }
 
   # ───────────────────────── Salle d'attente ─────────────────────────
   /api/games/{gameId}/ready:

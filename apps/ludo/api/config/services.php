@@ -20,6 +20,10 @@ use Ludo\Account\DatabaseSessionTokens;
 use Ludo\Account\SessionTokensInterface;
 use Ludo\Health\DatabaseProbeInterface;
 use Ludo\Health\ConnectionDatabaseProbe;
+use Ludo\Lobby\DatabaseGameRoomRepository;
+use Ludo\Lobby\GameRoomRepositoryInterface;
+use Ludo\Lobby\InviteCodeGeneratorInterface;
+use Ludo\Lobby\RandomInviteCodeGenerator;
 use Nyx\Config\Config;
 use Nyx\Container\Container;
 use Nyx\Container\ContainerInterface;
@@ -88,6 +92,10 @@ return static function (Container $container): void {
         $c->get(Config::class)->int('AUTH_TOKEN_MAX_AGE', 86400),
     ));
     $container->singleton(TokenVerifierInterface::class, static fn (ContainerInterface $c): object => $c->get(SessionTokensInterface::class));
+
+    // Salon et salles (S2-04) : codes d'invitation tirés avec random_int.
+    $container->bind(GameRoomRepositoryInterface::class, DatabaseGameRoomRepository::class);
+    $container->bind(InviteCodeGeneratorInterface::class, RandomInviteCodeGenerator::class);
 
     // Limitation du débit (contrat d'API § 8) : compteurs en base, empreintes HMAC (APP_SECRET).
     $container->singleton(RateLimiterInterface::class, static fn (ContainerInterface $c): SlidingWindowRateLimiter => new SlidingWindowRateLimiter(

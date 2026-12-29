@@ -71,7 +71,7 @@ final class GameViewBuilder
             'visibility' => $room['visibility'],
             'code' => $room['code'],
             'hostUserId' => $room['hostUserId'],
-            'serverTime' => $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format(DATE_ATOM),
+            'serverTime' => $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.vP'),
             'turnDeadline' => null,
             'players' => $players,
             'me' => ['seat' => $mySeat, 'hand' => $hands[$mySeat] ?? [], 'lastStolenCard' => null],

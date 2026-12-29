@@ -2,8 +2,10 @@
 
 Framework SASS (Dart Sass) : design system générique du Studio Nyx. Aucun mot du jeu : la feuille de l'application le configure.
 
-**Version 0.1.0** (tag `sass-v0.1.0`, fin du sprint 1 ; livrée par S1-14) : tokens en maps SASS exposés en propriétés personnalisées `--nyx-*`, 7 fonctions, 9 mixins, thèmes clair et sombre, préférences d'accessibilité du système (`prefers-color-scheme`, `prefers-contrast`, `forced-colors`, `prefers-reduced-motion`), reset, objets de mise en page dont une grille responsive, classes utilitaires générées par boucles. Toutes les dimensions en `rem`.
-**Depuis la 0.1.0** (non publié) : 14 composants BEM préfixés `nyx-` (S2-10), voir [src/components/](src/components/).
+**Version 0.2.0** (tag `sass-v0.2.0`, fin du sprint 2), voir le [CHANGELOG](CHANGELOG.md).
+
+**Contenu** : tokens en maps SASS exposés en propriétés personnalisées `--nyx-*`, 7 fonctions, 9 mixins, thèmes clair et sombre, préférences d'accessibilité du système (`prefers-color-scheme`, `prefers-contrast`, `forced-colors`, `prefers-reduced-motion`), reset, objets de mise en page dont une grille responsive, classes utilitaires générées par boucles. Toutes les dimensions en `rem`.
+**Nouveau en 0.2.0** : 14 composants BEM préfixés `nyx-` (S2-10), voir [src/components/](src/components/).
 **Prévu** : guide de style (S4-05).
 
 ## Utilisation

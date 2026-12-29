@@ -6,6 +6,10 @@ Tags Git : `sass-vX.Y.Z`.
 
 ## [Non publié]
 
+## [0.2.0] - 2026-12-29
+
+Fin du sprint 2 (S2-13, #50). Tag Git : `sass-v0.2.0`.
+
 ### Ajouté
 - **14 composants BEM** (S2-10, #47), en classes seulement, réglables par des propriétés `--nyx-<bloc>-*` : bouton, champ, groupe de choix, tuile, fenêtre, notification (et sa pile), bandeau, pastille, avatar, onglets, liste, compte à rebours, tableau (et sa zone de défilement), panneau.
 - Tests : 32 contrôles de compilation ; rendu réel vérifié par la page `ui.html` de nyx-js.

@@ -6,6 +6,10 @@ Tags Git : `php-vX.Y.Z`.
 
 ## [Non publié]
 
+## [0.2.0] - 2026-12-29
+
+Fin du sprint 2 (S2-13, #50). Tag Git : `php-v0.2.0`.
+
 ### Ajouté
 - **Règle de validation `boolean`** (S2-05, #42) : vrai booléen JSON seulement (`true` ou `false`), sans conversion de `"true"`, `1` ou `0`. Le composant compte 10 règles.
 - **`HmacSigner`** (S2-12, #49) : signe `"<horodatage>.<corps>"` en HMAC-SHA256 et vérifie une signature (temps constant, écart d'horodatage toléré). Refuse un secret de moins de 32 caractères.

@@ -18,13 +18,20 @@ const TYPES = {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** @returns {Promise<{ base: string, missing: string[], close: () => void }>} */
-export async function serveRepository(root) {
+/**
+ * Sans app, le dépôt entier est servi. Avec app ('apps/todo-demo'), cette application est à la
+ * racine, comme avec nginx : seul nyx-js s'y ajoute, et une adresse sans extension donne index.html.
+ * @returns {Promise<{ base: string, missing: string[], close: () => void }>}
+ */
+export async function serveRepository(root, { app = null, port = 0 } = {}) {
   const csp = fs.readFileSync(path.join(root, 'docker/nginx/default.conf'), 'utf8').match(/Content-Security-Policy "([^"]+)"/)[1];
   const missing = [];
   const server = http.createServer((req, res) => {
-    const file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
-    if (!file.startsWith(root) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    const asked = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const shared = app === null || asked.startsWith('/frameworks/nyx-js/src/');
+    const base = shared ? root : path.join(root, app);
+    const file = path.join(base, !shared && path.extname(asked) === '' ? 'index.html' : asked);
+    if (!file.startsWith(base + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
       if (!req.url.endsWith('favicon.ico')) missing.push(req.url);
       res.writeHead(404);
       res.end();
@@ -37,7 +44,10 @@ export async function serveRepository(root) {
       res.destroy();
     }).pipe(res);
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve, reject) => {
+    server.on('error', reject);
+    server.listen(port, '127.0.0.1', resolve);
+  });
 
   return { base: `http://127.0.0.1:${server.address().port}`, missing, close: () => server.close() };
 }

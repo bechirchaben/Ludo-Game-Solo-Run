@@ -12,6 +12,7 @@ export { asyncAction, asyncReducer, idle } from './store/async.js';
 export { Router } from './router/router.js';
 export { matchPath, parseQuery } from './router/match.js';
 export { focusHeading } from './a11y/focus.js';
+export { gridTarget } from './a11y/grid.js';
 export { HttpClient, createIdempotencyKey } from './http/http-client.js';
 export { HttpError } from './http/http-error.js';
 export { Poller } from './sync/poller.js';

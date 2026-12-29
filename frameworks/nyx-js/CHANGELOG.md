@@ -14,6 +14,7 @@ Tags Git : `js-vX.Y.Z`.
   - options vérifiées par `checkArgs` en développement ; tâche et intervalle invalides refusés dans tous les modes ;
   - `Retry-After` respecté (S2-06, #43) : une erreur portant `retryAfter` allonge l'attente suivante, plafonnée à `maxBackoff`.
 - **`HttpClient`** (S2-06, #43) : option `maxAttempts` par requête, prioritaire sur celle du client.
+- **`gridTarget(cellules, id, touche, { ctrlKey })`** (S2-09, #46) : cellule où amener le focus dans une grille ARIA (flèches, Début, Fin, Ctrl + Début, Ctrl + Fin) ; trous et cellules étendues acceptés ; fonction pure, le composant déplace le focus.
 
 ## [0.1.0] - 2026-12-27
 

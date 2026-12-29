@@ -1,6 +1,6 @@
 # Ludo: Realm of Shadows — Règles du jeu
 
-> **Statut : v1 (validée) — 18/12/2026.** Ticket S0-03 (#3), livrable A1, jalon J1.
+> **Statut : v1.1 (validée) — 29/12/2026.** Ticket S0-03 (#3), livrable A1, jalon J1.
 > Établie par entretien (une décision à la fois) à partir de la v0 et des 18 ambiguïtés relevées. La v0 reste consultable dans l'historique Git.
 
 ## 0. Principes directeurs
@@ -172,7 +172,7 @@ FIN → joueur suivant (ou tour bonus de Sprint Double)
 1. **Case occupée par un seul personnage adverse, non sécurisée** → **capture** : il retourne à sa base. Bonus de capture : **un lancer supplémentaire et une carte** (si la main n'est pas pleine).
 2. **Case sécurisée** : jamais de capture ; les personnages de joueurs différents y cohabitent.
 3. **Piège** : un piège se déclenche uniquement quand un personnage **termine un déplacement au dé** sur sa case. Le passage ne déclenche rien, et les autres mouvements (repoussé, échangé, téléporté) non plus.
-4. **Arrivée en zone de victoire** : si c'est le 4e personnage du joueur, la partie se termine (§ 9.3).
+4. **Arrivée en zone de victoire** : si c'est le 2e personnage arrivé du joueur, la partie se termine (§ 9.3).
 
 ## 6. Cartes
 
@@ -246,10 +246,8 @@ Il n'y a pas de règle spéciale de déconnexion : le minuteur s'en charge. Un j
 
 ### 9.3 Fin de partie et classement
 
-- **Victoire** : le premier joueur qui amène ses **4 personnages** en zone de victoire gagne. La partie s'arrête immédiatement.
+- **Victoire** : le premier joueur qui amène **2 de ses 4 personnages** en zone de victoire gagne. La partie s'arrête immédiatement.
 - **Limite de durée** : à la fin du **40e tour de table**, la partie s'arrête et le classement désigne le gagnant.
-
-  > **Question ouverte (S2-07, 29/12/2026).** Dans 6 000 parties simulées sans cartes, aucune n'est gagnée à 4 personnages avant cette limite. Changement proposé : victoire à **2 personnages** ([decisions.md](../pilotage/decisions.md)). La règle ci-dessus reste appliquée tant qu'il n'est pas validé.
 - **Classement** (des suivants, ou de tous à la limite) :
   1. nombre de personnages arrivés ;
   2. somme des progressions (une base compte 0) ;
@@ -300,6 +298,7 @@ Il n'y a pas de règle spéciale de déconnexion : le minuteur s'en charge. Un j
 | 16 | Action automatique | Lancer, puis le personnage le plus avancé ; aucune carte | 8 |
 | 17 | Contenu des paquets | Jour : 9 cartes différentes, 30 au total ; Sombre : 3 différentes, 12 au total | 6 |
 | 18 | Voleur « invisible » | Visible mais non ciblable la nuit | 3.1 |
+| 19 | Condition de victoire (v1.1) | 2 personnages arrivés au lieu de 4 : aucune des 6 000 parties simulées n'était gagnée avant la limite de 40 tours | 9.3 |
 
 Autres décisions de l'entretien : **minuteur de 30 s** ; **pièges visibles** (pour que l'aperçu des coups côté client reste exact) ; **cartes sombres défaussées** à la fin de la nuit.
 
@@ -318,3 +317,4 @@ Autres décisions de l'entretien : **minuteur de 30 s** ; **pièges visibles** (
 |---|---|---|
 | v0 | 18/12/2026 | Résumé des règles d'origine + 18 ambiguïtés |
 | v1 | 18/12/2026 | Ambiguïtés tranchées par entretien, plateau numéroté, paquets complets, cas particuliers |
+| v1.1 | 29/12/2026 | Victoire à **2 personnages** arrivés au lieu de 4 (§ 5, § 9.3), après simulation de 6 000 parties ([decisions.md](../pilotage/decisions.md)) |

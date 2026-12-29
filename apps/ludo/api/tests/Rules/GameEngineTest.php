@@ -236,18 +236,22 @@ final class GameEngineTest extends TestCase
         $this->assertSame([0, 2], [($end = $this->engine->timeout($this->engine->timeout($bonus)->state)->state)->players[1]['autoTurns'], $end->turn['seat']]);
     }
 
-    /** RULE-END-01 : le 4e personnage arrivé termine la partie, même sur un 6 (§ 9.3). @case RULE-END-01 */
+    /** RULE-END-01 : le 2e personnage arrivé termine la partie, même sur un 6 (§ 9.3). @case RULE-END-01 */
     public function testVictory(): void
     {
-        $state = $this->board([[1, 'horse', 56], [1, 'knight', 56], [1, 'mage', 56], [1, 'thief', 50], [2, 'mage', 30], [2, 'thief', 40], [3, 'mage', 56], [3, 'horse', -1]]);
+        $state = $this->board([[1, 'horse', -1], [1, 'knight', 10], [1, 'mage', 56], [1, 'thief', 50], [2, 'mage', 30], [2, 'thief', 40], [3, 'mage', 56], [3, 'horse', -1]]);
         $won = $this->engine->move($this->roll($state, 1, 6)->state, 1, 'thief');
 
         $this->assertSame(['piece_moved', 'game_finished'], $this->types($won));
-        $this->assertSame(['endReason' => 'all_pieces_arrived', 'ranking' => [
-            ['rank' => 1, 'seat' => 1, 'piecesArrived' => 4, 'finalProgress' => 224],
+        $this->assertSame(['endReason' => 'pieces_arrived', 'ranking' => [
+            ['rank' => 1, 'seat' => 1, 'piecesArrived' => 2, 'finalProgress' => 122],
             ['rank' => 2, 'seat' => 3, 'piecesArrived' => 1, 'finalProgress' => 56],
             ['rank' => 3, 'seat' => 2, 'piecesArrived' => 0, 'finalProgress' => 70],
         ]], $won->state->result);
+
+        // Le 1er personnage arrivé ne suffit pas.
+        $first = $this->engine->move($this->roll($this->board([[1, 'mage', 53], [2, 'mage', 30], [3, 'mage', 40]]), 1, 3)->state, 1, 'mage');
+        $this->assertSame([['piece_moved', 'turn_ended', 'card_drawn'], null], [$this->types($first), $first->state->result]);
     }
 
     /** RULE-END-02 : fin du 40e tour de table ; égalité départagée par l'ordre de passage (§ 9.3). @case RULE-END-02 */
@@ -287,7 +291,7 @@ final class GameEngineTest extends TestCase
 
     /**
      * RULE-REPLAY-01 : 60 parties entières jouées au hasard, une sur trois sans la limite de
-     * 40 tours (sinon, aucune n'atteint la victoire). À chaque événement : l'historique
+     * 40 tours (pour rejouer aussi de longues parties). À chaque événement : l'historique
      * relu depuis du JSON redonne le même état, et le plateau reste cohérent.
      *
      * @case RULE-REPLAY-01
@@ -322,7 +326,7 @@ final class GameEngineTest extends TestCase
             $this->assertSame(json_encode($state->toArray(), JSON_THROW_ON_ERROR), json_encode($replayed->toArray(), JSON_THROW_ON_ERROR), 'Rejeu identique (graine ' . $seed . ').');
         }
         ksort($reasons);
-        $this->assertSame(['all_pieces_arrived', 'last_player_standing', 'round_limit'], array_keys($reasons), 'Les trois fins possibles sont rencontrées.');
+        $this->assertSame(['last_player_standing', 'pieces_arrived', 'round_limit'], array_keys($reasons), 'Les trois fins possibles sont rencontrées.');
     }
 
     /** RULE-REPLAY-02 : l'état relu depuis JSONB est identique, même si l'ordre des clés a changé. @case RULE-REPLAY-02 */

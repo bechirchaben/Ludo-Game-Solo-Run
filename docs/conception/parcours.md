@@ -38,7 +38,7 @@ flowchart TD
     K -- "oui, l'hôte lance" --> L[Partie : tours, chat, minuteur]
     H -- quitter --> E
     L -- abandon ou exclusion --> E
-    L -- "4 personnages arrivés ou 40 tours de table" --> M[Fin de partie : classement]
+    L -- "2 personnages arrivés ou 40 tours de table" --> M[Fin de partie : classement]
     M -- revanche --> H
     M --> N[Historique de mes parties]
     N --> O[Rejeu pas à pas]

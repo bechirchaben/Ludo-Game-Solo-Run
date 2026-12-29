@@ -6,6 +6,7 @@ namespace Ludo\Seed;
 
 use Ludo\Game\DatabaseGameRepository;
 use Ludo\Game\InitialDealer;
+use Ludo\Rules\GameReducer;
 use Nyx\Database\Connection;
 use Nyx\Database\SeederInterface;
 use Nyx\Support\ClockInterface;
@@ -21,15 +22,15 @@ use Random\Randomizer;
  * jamais par rand(). Les joueurs générés partagent un mot de passe tiré par random_bytes et
  * connu de personne : seuls les comptes de test permettent de se connecter.
  *
- * **Résultats cohérents avec les règles § 9.3** : victoire (un joueur a ses 4 personnages
+ * **Résultats cohérents avec les règles § 9.3** : victoire (un joueur a 2 personnages
  * arrivés) ou limite des 40 tours de table ; classement par personnages arrivés, puis somme
  * des progressions, puis ordre de passage depuis le premier joueur ; un joueur parti (abandon
  * ou exclusion) est classé dernier, ses personnages retirés du plateau.
  *
  * **Historique** : chaque partie a son événement `game_started` (premier joueur, mains de
  * départ, ordre des paquets dans randomness), l'éventuel départ d'un joueur, puis
- * `game_finished`. Les coups intermédiaires ne sont pas inventés : sans moteur de règles
- * (S2-07), ils seraient incohérents et le rejeu les refuserait.
+ * `game_finished`. Les coups intermédiaires ne sont pas inventés : ils seraient incohérents
+ * et le rejeu les refuserait.
  *
  * @pattern Seeder
  */
@@ -181,12 +182,13 @@ final class DemoSeeder implements SeederInterface
                 $leftRound = $random->getInt(1, $lastRound);
                 $leftAt = $this->minutesAfter($startedAt, intdiv(($this->minutesBetween($startedAt, $finishedAt)) * $leftRound, $lastRound));
                 $abandoned = $random->getInt(0, 1) === 1;
-                // Un abandon est une intention du joueur ; une exclusion (3 tours automatiques), un événement du serveur.
+                // L'événement porte le joueur concerné, qu'il soit parti (abandon) ou exclu par le serveur.
                 $events[] = ['type' => $abandoned ? 'player_abandoned' : 'player_excluded', 'round' => $leftRound,
-                    'user_id' => $abandoned ? $participants[$leaver - 1] : null,
-                    'params' => $abandoned ? '{}' : ['seat' => $leaver], 'randomness' => null, 'created_at' => $leftAt];
+                    'user_id' => $participants[$leaver - 1],
+                    'params' => '{}', 'randomness' => null, 'created_at' => $leftAt];
             }
-            $events[] = ['type' => 'game_finished', 'round' => $lastRound, 'user_id' => null, 'params' => '{}',
+            $events[] = ['type' => 'game_finished', 'round' => $lastRound, 'user_id' => null,
+                'params' => ['endReason' => $roundLimit ? 'round_limit' : 'pieces_arrived'],
                 'randomness' => null, 'created_at' => $finishedAt];
 
             $gameId = (int) $db->table('games')->insertGetId([
@@ -241,8 +243,8 @@ final class DemoSeeder implements SeederInterface
         $winner = $roundLimit ? null : $active[$random->getInt(0, count($active) - 1)];
         $scores = [];
         foreach ($active as $seat) {
-            // Le gagnant a ses 4 personnages arrivés ; les autres, au plus 3 (la partie s'arrête à la victoire).
-            $pieces = $seat === $winner ? 4 : $random->getInt(0, 3);
+            // Le gagnant a 2 personnages arrivés ; les autres, au plus 1 (la partie s'arrête à la victoire).
+            $pieces = $seat === $winner ? GameReducer::PIECES_TO_WIN : $random->getInt(0, GameReducer::PIECES_TO_WIN - 1);
             // Un personnage arrivé compte 56, un autre de 0 (en base) à 55.
             $scores[$seat] = [$pieces, $pieces * self::FINISH + $random->getInt(0, (4 - $pieces) * (self::FINISH - 1))];
         }

@@ -102,7 +102,7 @@ final class GameEngine
         $moved = $this->emit($state, [], 'piece_moved', $seat, $move, null, $isAutomatic);
 
         if ($this->reducer->hasWon($moved->state, $seat)) {
-            return $this->finish($moved, 'all_pieces_arrived');
+            return $this->finish($moved, 'pieces_arrived');
         }
         // Bonus de capture : une carte, en plus du lancer supplémentaire (§ 5.2).
         $rewarded = $move['captured'] === null ? $moved : $this->drawCard($moved, $seat);

@@ -109,7 +109,7 @@ C'est l'écran le plus dense et celui que le ticket demande d'annoter. Il est de
 
 ### 3.5 E5 — Fin de partie
 
-- **Contenu** : bandeau du vainqueur (G7 `--success`, « ♛ Lina (J) gagne la partie : ses 4 personnages sont arrivés. ») ; classement final (L15, tableau G13 avec `<caption>`) : rang, joueur (L4 + G9), personnages arrivés, progression ; le vainqueur porte la pastille « ♛ Vainqueur », un joueur parti « A abandonné » ou « Exclu » ; la ligne « (vous) » est encadrée et en gras (`aria-current`). Puis « Et maintenant ? » : « Revanche » (principal), « Revoir la partie » (rejeu), « Retour au salon ».
+- **Contenu** : bandeau du vainqueur (G7 `--success`, « ♛ Lina (J) gagne la partie : 2 personnages arrivés. ») ; classement final (L15, tableau G13 avec `<caption>`) : rang, joueur (L4 + G9), personnages arrivés, progression ; le vainqueur porte la pastille « ♛ Vainqueur », un joueur parti « A abandonné » ou « Exclu » ; la ligne « (vous) » est encadrée et en gras (`aria-current`). Puis « Et maintenant ? » : « Revanche » (principal), « Revoir la partie » (rejeu), « Retour au salon ».
 - **Revanche proposée par un autre joueur** : une notification (G6) l'annonce (« Yanis propose une revanche. ») et le bouton « Revanche » est remplacé par « Accepter (Yanis) » et « Refuser » (bloc en pointillés). L'invitation reste aussi visible dans le salon.
 - **Mobile** : le tableau seul défile horizontalement (zone nommée « Classement final », atteignable au clavier, [G13](composants.md)).
 - **Ordre de tabulation** : 1 à 5 gabarit · 6 Revanche · 7 Revoir la partie · 8 Retour au salon.

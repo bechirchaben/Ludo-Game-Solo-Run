@@ -43,7 +43,7 @@ Une partie de démonstration se joue à 3 ou 4 : avec les 4 comptes, il faut 3 o
 |---|---|---|
 | Comptes | 60 | Les 4 comptes de test, et 56 joueurs générés (`Ombre_Errante`, `Lune_Sage`…, adresses `joueur01@exemple.test` à `joueur56@exemple.test`) |
 | Parties terminées | 1 200 | 3 ou 4 joueurs, réparties sur les six derniers mois ; environ 20 % privées (avec un code) |
-| Résultats | 1 200 classements | Victoire (4 personnages arrivés) dans 9 parties sur 10, limite des 40 tours de table sinon ; classement des règles § 9.3, égalités départagées par l'ordre de passage |
+| Résultats | 1 200 classements | Victoire (2 personnages arrivés) dans 9 parties sur 10, limite des 40 tours de table sinon ; classement des règles § 9.3, égalités départagées par l'ordre de passage |
 | Départs | environ 90 | Abandons et exclusions (3 tours automatiques), classés derniers |
 | Historique | environ 2 500 événements | Pour chaque partie : `game_started` (premier joueur, mains de départ, ordre des paquets), l'éventuel départ, puis `game_finished` |
 

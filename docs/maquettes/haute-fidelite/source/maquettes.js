@@ -362,15 +362,15 @@ function gameScreen(night) {
 screens.E4 = (params) => gameScreen(params.get('cycle') === 'nuit');
 
 const FINAL = [
-  { rank: 1, k: 'J', name: 'Lina', arrived: '4 sur 4', progress: '208', badge: ['Vainqueur', 'gold', 'crown'] },
-  { rank: 2, k: 'V', name: 'Sami (vous)', arrived: '2 sur 4', progress: '180', me: true },
+  { rank: 1, k: 'J', name: 'Lina', arrived: '2 sur 4', progress: '171', badge: ['Vainqueur', 'gold', 'crown'] },
+  { rank: 2, k: 'V', name: 'Sami (vous)', arrived: '1 sur 4', progress: '149', me: true },
   { rank: 3, k: 'R', name: 'Yanis', arrived: '1 sur 4', progress: '131' },
   { rank: 4, k: 'B', name: 'Nora', arrived: '0 sur 4', progress: '64', badge: ['A abandonné', 'warning'] },
 ];
 screens.E5 = () => [header(), main('',
   title('Partie terminée'),
   h('div', { class: 'hf-stack', style: { '--hf-gap': '1.25rem' } },
-    h('div', { class: 'nyx-banner nyx-banner--success', role: 'status' }, icon('crown', 'ludo-icon--lg'), h('span', { class: 'hf-winner' }, 'Lina (J) gagne la partie : ses 4 personnages sont arrivés.')),
+    h('div', { class: 'nyx-banner nyx-banner--success', role: 'status' }, icon('crown', 'ludo-icon--lg'), h('span', { class: 'hf-winner' }, 'Lina (J) gagne la partie : 2 personnages arrivés.')),
     h('div', { class: 'hf-end' },
       h('div', { class: 'nyx-table-scroll', role: 'region', 'aria-label': 'Classement final', tabindex: '0' },
         h('table', { class: 'nyx-table' }, h('caption', {}, 'Classement final'),

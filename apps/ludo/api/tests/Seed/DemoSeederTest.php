@@ -64,9 +64,9 @@ final class DemoSeederTest extends DatabaseTestCase
                 $this->assertTrue($progress >= 56 * $pieces && $progress <= 56 * $pieces + 55 * (4 - $pieces), sprintf('progression possible (partie %d)', $gameId));
             }
             $winner = array_values(array_filter($players, static fn (array $p): bool => $p['final_rank'] === 1))[0];
-            // Fin de partie (règles § 9.3) : victoire du gagnant, ou limite des 40 tours sans aucun joueur arrivé à 4.
-            $limit = (int) $winner['last_round'] === 40 && (int) $winner['pieces_arrived'] < 4;
-            $this->assertTrue($limit || (int) $winner['pieces_arrived'] === 4, sprintf('fin de la partie %d', $gameId));
+            // Fin de partie (règles § 9.3) : victoire du gagnant, ou limite des 40 tours sans aucun joueur à 2 arrivés.
+            $limit = (int) $winner['last_round'] === 40 && (int) $winner['pieces_arrived'] < 2;
+            $this->assertTrue($limit || (int) $winner['pieces_arrived'] === 2, sprintf('fin de la partie %d', $gameId));
         }
         $this->assertTrue(count($games) >= 1000);
         // Des égalités parfaites existent : sans elles, le 3e critère ne serait jamais vérifié.

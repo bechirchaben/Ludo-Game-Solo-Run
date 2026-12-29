@@ -18,11 +18,14 @@ export function createNotices() {
     list: () => items,
     /** Même interface qu'un store de nyx-js : Component.connect() peut s'y abonner. */
     getState: () => items,
-    /** Ajoute un message ; renvoie son identifiant. */
-    push(text) {
+    /**
+     * Ajoute un message ; renvoie son identifiant. Le type (info, success, warning, danger)
+     * choisit la couleur et l'icône ; warning et danger restent affichés jusqu'à « Fermer ».
+     */
+    push(text, type = 'info') {
       const id = next;
       next += 1;
-      items = [...items, { id, text }];
+      items = [...items, { id, text, type }];
       emit();
       return id;
     },

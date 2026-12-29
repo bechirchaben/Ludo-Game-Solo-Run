@@ -52,8 +52,6 @@
 .ludo-room__main { display: flex; flex-direction: column; gap: nyx.space(4); min-inline-size: 0; }
 .ludo-room__actions {
   display: flex; flex-wrap: wrap; gap: nyx.space(3);
-  // Désactivé parce que la salle n'est pas prête, pas parce qu'un envoi est en cours.
-  > .nyx-button--primary[aria-disabled='true'] { cursor: not-allowed; }
 }
 .ludo-room__hint { flex-basis: 100%; margin: 0; }
 .ludo-roster__chips { display: inline-flex; flex-wrap: wrap; gap: nyx.space(1); margin-inline-start: auto; }

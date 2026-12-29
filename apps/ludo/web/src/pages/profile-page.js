@@ -112,7 +112,7 @@ export function createProfilePage({ session, notices, accounts, layout, fragment
       }
       session.update(me);
       this.setState({ me, values: { nickname: me.nickname, avatarId: me.avatar.id }, errors: {}, banner: null, pending: false });
-      notices.push('Profil enregistré.');
+      notices.push('Profil enregistré.', 'success');
     }
 
     identity() {
@@ -127,7 +127,7 @@ export function createProfilePage({ session, notices, accounts, layout, fragment
             h('p', { class: 'ludo-muted' }, memberSince(me.createdAt)))),
         h('form', { class: 'ludo-form', id: 'profil', novalidate: '', onSubmit: (event) => this.save(event) },
           banner ? h('div', { key: `bandeau-${attempt}`, class: 'nyx-banner nyx-banner--danger', role: 'alert' },
-            icon('circle-alert'), h('p', null, banner)) : null,
+            icon('circle-alert', 'nyx-banner__icon'), h('p', { class: 'nyx-banner__text' }, banner)) : null,
           h(FormField, {
             id: 'profil-nickname',
             name: 'nickname',
@@ -185,8 +185,8 @@ export function createProfilePage({ session, notices, accounts, layout, fragment
       }
       if (status === 'error') {
         return h('div', { class: 'nyx-banner nyx-banner--danger', role: 'alert' },
-          icon('circle-alert'),
-          h('p', null, 'Le profil n\'a pas pu être chargé. Vérifiez votre connexion, puis réessayez.'),
+          icon('circle-alert', 'nyx-banner__icon'),
+          h('p', { class: 'nyx-banner__text' }, 'Le profil n\'a pas pu être chargé. Vérifiez votre connexion, puis réessayez.'),
           h('button', { type: 'button', class: 'nyx-button', onClick: () => this.load() }, 'Réessayer'));
       }
       return h('div', { class: 'ludo-profile' }, this.identity(), this.statistics());

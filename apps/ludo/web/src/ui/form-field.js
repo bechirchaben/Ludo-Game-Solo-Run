@@ -50,7 +50,7 @@ export class FormField extends Component {
         onInput,
         ref: inputRef ?? null,
       }),
-      error ? h('p', { class: 'nyx-field__error', id: errorId }, icon('circle-alert', 'ludo-icon--sm'), h('span', null, error)) : null,
+      error ? h('p', { class: 'nyx-field__error', id: errorId }, icon('circle-alert', 'ludo-icon--sm nyx-field__icon'), h('span', null, error)) : null,
       help ? h('p', { class: 'nyx-field__help', id: helpId }, help) : null);
   }
 }

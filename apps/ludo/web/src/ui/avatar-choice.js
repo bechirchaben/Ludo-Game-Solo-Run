@@ -29,7 +29,7 @@ export class AvatarChoice extends Component {
 
     return h('fieldset', { class: 'nyx-choice nyx-choice--visual', id, 'aria-describedby': errorId },
       h('legend', { class: 'nyx-choice__legend' }, legend),
-      error ? h('p', { class: 'nyx-field__error', id: errorId }, icon('circle-alert', 'ludo-icon--sm'), h('span', null, error)) : null,
+      error ? h('p', { class: 'nyx-field__error', id: errorId }, icon('circle-alert', 'ludo-icon--sm nyx-field__icon'), h('span', null, error)) : null,
       h('div', { class: 'nyx-choice__options' },
         avatars.map((avatar) => {
           const checked = avatar.id === value;

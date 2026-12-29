@@ -25,14 +25,24 @@ export function squareOf(seat, progress) {
   return progress >= 0 && progress <= LAST_ON_TRACK ? (START_SQUARES[seat] + progress) % TRACK_LENGTH : null;
 }
 
+/** Distance entre deux cases du circuit, dans le sens le plus court (§ 2.4). */
+export function squareDistance(a, b) {
+  const gap = Math.abs(a - b);
+  return Math.min(gap, TRACK_LENGTH - gap);
+}
+
 /** Valeur du dé : le tirage, divisé par 2 (arrondi au supérieur) si le joueur est maudit (§ 4.4). */
 export function dieValue(raw, cursed) {
   return cursed ? Math.ceil(raw / 2) : raw;
 }
 
-/** Cases parcourues : la valeur du dé, plus une pour le Cheval si elle est impaire (Trot). */
-export function distance(character, value) {
-  return character === 'horse' && value % 2 === 1 ? value + 1 : value;
+/**
+ * Cases parcourues (§ 4.4) : la valeur du dé, plus une pour le Cheval si elle est impaire
+ * (Trot), plus une pour le Voleur la nuit (Marche Ombragée).
+ */
+function distance(character, value, night) {
+  if (character === 'horse') return value + value % 2;
+  return character === 'thief' && night ? value + 1 : value;
 }
 
 /** Un 6 ou une capture donnent un seul lancer supplémentaire (§ 4.3). */
@@ -49,13 +59,14 @@ export function drawsCard(handCount) {
  * Coups légaux d'un joueur (§ 5.1), au plus un par personnage.
  *
  * @param {{ seat: number, character: string, progress: number }[]} pieces
+ * @param {boolean} night pendant le Tour Nocturne
  * @returns {{ character: string, to: number, captured: { seat: number, character: string } | null }[]}
  */
-export function legalMoves(pieces, seat, value) {
+export function legalMoves(pieces, seat, value, night = false) {
   const own = pieces.filter((piece) => piece.seat === seat);
   return CHARACTERS.flatMap((character) => {
     const piece = own.find((candidate) => candidate.character === character);
-    const move = piece === undefined ? null : moveOf(pieces, piece, value);
+    const move = piece === undefined ? null : moveOf(pieces, piece, value, night);
     return move === null ? [] : [move];
   });
 }
@@ -65,18 +76,18 @@ export function legalMoves(pieces, seat, value) {
  *
  * @returns {{ value: number, outcome: 'three_sixes' | 'no_move' | 'move', moves: object[] }}
  */
-export function afterRoll({ pieces, seat, raw, cursed, consecutiveSixes }) {
+export function afterRoll({ pieces, seat, raw, cursed, consecutiveSixes, night = false }) {
   const value = dieValue(raw, cursed);
   if (value === EXIT_VALUE && consecutiveSixes === 2) return { value, outcome: 'three_sixes', moves: [] };
-  const moves = legalMoves(pieces, seat, value);
+  const moves = legalMoves(pieces, seat, value, night);
   return { value, outcome: moves.length > 0 ? 'move' : 'no_move', moves };
 }
 
 /** Coup d'un personnage, ou null s'il est illégal. */
-function moveOf(pieces, piece, value) {
+function moveOf(pieces, piece, value, night) {
   if (piece.progress === BASE && value !== EXIT_VALUE) return null;
   // Le 6 est consommé par la sortie : le personnage est posé sur sa case de départ.
-  const to = piece.progress === BASE ? 0 : piece.progress + distance(piece.character, value);
+  const to = piece.progress === BASE ? 0 : piece.progress + distance(piece.character, value, night);
   // Arrivée exacte seulement ; un personnage déjà arrivé dépasse toujours.
   if (to > FINISH) return null;
 

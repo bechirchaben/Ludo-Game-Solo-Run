@@ -31,6 +31,14 @@ final class Track
         return $progress >= 0 && $progress <= self::LAST_ON_TRACK ? ($start + $progress) % self::LENGTH : null;
     }
 
+    /** Distance entre deux cases du circuit, dans le sens le plus court (§ 2.4). */
+    public function distance(int $a, int $b): int
+    {
+        $gap = abs($a - $b);
+
+        return min($gap, self::LENGTH - $gap);
+    }
+
     public function isSafe(?int $square): bool
     {
         return in_array($square, self::SAFE_SQUARES, true);

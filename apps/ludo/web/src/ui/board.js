@@ -1,7 +1,8 @@
 import { BASE_CORNERS, CELLS, ROWS, START_SEATS, centerOf, piecesByCell } from '../game/board.js';
 import { choose, sameMove } from '../game/choice.js';
 import { SAFE_SQUARES } from '../game/rules.js';
-import { cellName, seatInfo, squareNumber } from '../game/words.js';
+import { isProtected } from '../game/targets.js';
+import { CHARACTERS, cellName, pieceName, seatInfo, squareNumber } from '../game/words.js';
 import { Component, T, gridTarget, h } from '../nyx.js';
 import { icon } from './icon.js';
 import { pieceMarker } from './piece.js';
@@ -18,6 +19,9 @@ const cellIdAt = (target) => target.closest?.('[data-cell]')?.getAttribute('data
  *   premier personnage jouable.
  * - **Deux temps** : choisir un personnage montre sa case d'arrivée et y amène le focus ;
  *   valider cette case joue le coup. Échap annule. Une touche tenue enfoncée ne valide rien.
+ * - **Passifs** (US-24) : la case survolée, sinon celle qui a le focus, montre sous le plateau le
+ *   nom et le passif de ses personnages. Les lecteurs d'écran lisent le même texte, en
+ *   description de la case.
  * - Les cases ont une clé stable : le focus reste en place quand la partie avance.
  *
  * Le fond (bases, zone d'arrivée, flèches) est décoratif et caché aux lecteurs d'écran.
@@ -34,7 +38,7 @@ export class Board extends Component {
 
   constructor(props) {
     super(props);
-    this.state = { current: props.moves[0]?.fromCell ?? 'goal', selected: null };
+    this.state = { current: props.moves[0]?.fromCell ?? 'goal', selected: null, pointed: null, active: false };
     this.grid = null;
     this.setGrid = (element) => {
       this.grid = element;
@@ -43,8 +47,14 @@ export class Board extends Component {
     this.onClick = (event) => this.activate(cellIdAt(event.target));
     this.onFocusIn = (event) => {
       const id = cellIdAt(event.target);
-      if (id !== null && id !== this.state.current) this.setState({ current: id });
+      if (id !== null) this.setState({ current: id, active: true });
     };
+    this.onFocusOut = () => this.setState({ active: false });
+    this.onMouseOver = (event) => {
+      const id = cellIdAt(event.target);
+      if (id !== this.state.pointed) this.setState({ pointed: id });
+    };
+    this.onMouseLeave = () => this.setState({ pointed: null });
   }
 
   /** Nouveau choix à faire : la tabulation entre sur le premier personnage jouable. */
@@ -128,6 +138,7 @@ export class Board extends Component {
       'aria-rowspan': cell.rowSpan ?? null,
       'aria-colspan': cell.colSpan ?? null,
       'aria-selected': playable ? String(departures.some((move) => sameMove(move, this.selected))) : null,
+      'aria-describedby': occupants.length > 0 ? [...new Set(occupants.map((piece) => `passif-${piece.character}`))].join(' ') : null,
       'aria-label': cellName(cell, { ...content, arrivals: shownArrivals }),
       style: { '--row': cell.row + 1, '--col': cell.col + 1, '--rows': cell.rowSpan ?? 1, '--cols': cell.colSpan ?? 1 },
     },
@@ -149,6 +160,16 @@ export class Board extends Component {
         h('span', { key: 'label', class: 'ludo-board__goal' }, 'Arrivée')));
   }
 
+  /** Nom et passif des personnages d'une case ; sans personnage, le mode d'emploi. */
+  details(occupants, shielded) {
+    return h('div', { class: 'ludo-passives' },
+      occupants.length === 0
+        ? h('p', { key: 'aide', class: 'ludo-muted' }, 'Survolez un personnage, ou donnez-lui le focus, pour lire son passif.')
+        : occupants.map((piece) => h('p', { key: `${piece.seat}-${piece.character}` },
+          h('strong', null, `${pieceName(piece)}${shielded.includes(piece) ? ', protégé' : ''}`), `. ${CHARACTERS[piece.character].passive}`)),
+      Object.entries(CHARACTERS).map(([character, { passive }]) => h('span', { key: character, id: `passif-${character}`, hidden: '' }, passive)));
+  }
+
   /** Une flèche par coup montré, au-dessus des cases ; les clics la traversent. */
   arrows(shown) {
     return h('svg', { class: 'ludo-board__arrows', viewBox: '0 0 15 15', 'aria-hidden': 'true', focusable: 'false' },
@@ -166,22 +187,27 @@ export class Board extends Component {
     const { label, pieces, moves, hinted, busy } = this.props;
     const { selected } = this;
     const occupants = piecesByCell(pieces);
+    const shielded = pieces.filter((piece) => isProtected(pieces, piece));
+    const { pointed, active, current } = this.state;
     const focused = selected ?? moves.find((move) => move.character === hinted) ?? null;
     const shown = focused === null ? moves : [focused];
-    return h('div', { class: 'ludo-board-wrap' },
-      h('div', { class: 'ludo-board' },
+    return h('div', null,
+      h('div', { class: 'ludo-board-wrap' }, h('div', { class: 'ludo-board' },
         this.backdrop(),
         h('div', {
           class: 'ludo-board__grid', role: 'grid', 'aria-label': label, 'aria-describedby': 'aide-plateau', 'aria-busy': busy ? 'true' : null,
           'aria-rowcount': 15, 'aria-colcount': 15, ref: this.setGrid,
           onKeyDown: this.onKeyDown, onClick: this.onClick, onFocusIn: this.onFocusIn,
+          onFocusOut: this.onFocusOut, onMouseOver: this.onMouseOver, onMouseLeave: this.onMouseLeave,
         },
         ROWS.map((cells, row) => h('div', { key: row, role: 'row', class: 'ludo-board__row', 'aria-rowindex': row + 1 },
           cells.map((cell) => this.cell(cell, {
             occupants: occupants.get(cell.id),
+            shielded,
             arrivals: moves.filter((move) => move.toCell === cell.id),
             departures: moves.filter((move) => move.fromCell === cell.id),
           }, focused))))),
-        this.arrows(shown)));
+        this.arrows(shown))),
+      this.details(occupants.get(pointed ?? (active ? current : null)) ?? [], shielded));
   }
 }

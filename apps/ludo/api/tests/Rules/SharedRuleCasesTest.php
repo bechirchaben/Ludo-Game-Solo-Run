@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ludo\Tests\Rules;
 
 use Ludo\Rules\MoveRules;
+use Ludo\Rules\TargetRules;
 use Ludo\Rules\Track;
 use Nyx\Testing\TestCase;
 
@@ -24,6 +25,12 @@ final class SharedRuleCasesTest extends TestCase
     public function testMovementCases(): void
     {
         $this->assertSame(20, $this->check('RULE-MOVE'), 'Nombre de cas de déplacement.');
+    }
+
+    /** Les 4 passifs, US-24 (S3-01). @case RULE-PASSIVE-01 RULE-PASSIVE-02 RULE-PASSIVE-03 RULE-PASSIVE-04 */
+    public function testPassives(): void
+    {
+        $this->assertSame(29, $this->check('RULE-PASSIVE'), 'Nombre de cas des passifs.');
     }
 
     /** RULE-MOVE-21 : départs, boucle du circuit et hors circuit (règles § 2.3). @case RULE-MOVE-21 */
@@ -58,13 +65,19 @@ final class SharedRuleCasesTest extends TestCase
     private function check(string $family): int
     {
         $rules = new MoveRules(new Track());
+        $targets = new TargetRules(new Track());
         $json = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/shared/rule-cases.json'), true, 16, JSON_THROW_ON_ERROR);
         $cases = array_filter($json['cases'], static fn (array $case): bool => str_starts_with($case['id'], $family));
         foreach ($cases as ['id' => $id, 'title' => $title, 'kind' => $kind, 'given' => $given, 'expected' => $expected]) {
             $actual = match ($kind) {
-                'roll' => $rules->afterRoll($given['pieces'], $given['seat'], $given['raw'], $given['cursed'], $given['consecutiveSixes']),
+                'roll' => $rules->afterRoll($given['pieces'], $given['seat'], $given['raw'], $given['cursed'], $given['consecutiveSixes'], $given['night'] ?? false),
                 'draw' => ['draws' => $rules->drawsCard($given['handCount'])],
                 'extra' => ['extraRoll' => $rules->grantsExtraRoll($given['value'], $given['captured'])],
+                'target' => [
+                    'protected' => $targets->isProtected($given['pieces'], $given['target']),
+                    'targetable' => $targets->isTargetable($given['pieces'], $given['target'], $given['night']),
+                ],
+                'trap' => ['springs' => $targets->springsTraps($given['character'])],
             };
             $this->assertSame($expected, $actual, $id . ' ' . $title);
         }

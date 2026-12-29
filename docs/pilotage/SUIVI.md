@@ -6,26 +6,26 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 29/12/2026 (session 25) |
-| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-04 terminés, S2-05 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 29/12/2026 (session 26) |
+| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-05 terminés, S2-06 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | v0.2.0 des frameworks et revue du Sprint 2 le 06/01 (v0.1.0 publiée le 27/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S2-05** (#42) : valider les choix de la salle d'attente, listés dans [decisions.md](decisions.md) :
-   - quitter une partie **lancée** refusé (409) jusqu'à l'abandon (S3-04), alors que le contrat dit « toujours accepté » ;
-   - statut de la salle toujours recalculé ; transfert d'hôte au joueur arrivé le plus tôt ;
-   - `/state?since=` et `rooms:expire` (30 min) livrés ici ; ordre des contrôles du lancement ;
-   - lancement sans plateau ni minuteur : l'écran annonce le premier joueur (moteur S2-07, plateau S2-09) ;
-   - annonces réunies en une seule, son propre « prêt » non annoncé ; « Lancer » visible par tous, « Réservé à l'hôte » ;
-   - règle de validation `boolean` ajoutée à nyx-php.
+1. **S2-06** (#43) : valider les choix de la synchronisation, listés dans [decisions.md](decisions.md) :
+   - salle d'attente : 2 s, puis 5 s après 30 réponses inchangées ; salon toujours à 3 s ;
+   - après la fin : arrêt après 100 réponses inchangées (environ 5 min) ;
+   - un seul essai HTTP par interrogation ; `Retry-After` respecté ; un 429 n'affiche pas « Connexion perdue » ;
+   - `serverTime` à la milliseconde ;
+   - vérification de l'échéance par le serveur reportée au minuteur (S3-04).
 
-   Puis fusionner la PR de S2-05.
+   Puis fusionner la PR de S2-06.
 2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S2-06** (#43) : synchronisation de la partie : `/state` et le `Poller` sont livrés ; il reste le rythme adaptatif, la vérification de l'échéance et le réveil du client.
-4. **Points laissés par S1-01, S1-05 et S2-02 à S2-05** :
+3. **S2-07** (#44) : moteur de règles.
+4. **Points laissés par S1-01, S1-05 et S2-02 à S2-06** :
+   - étape 3 de `/state` (échéance dépassée : action automatique) avec S3-04 ; le réveil du client à l'échéance est prêt et testé, mais sans effet d'ici là ;
    - commandes `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune (`rooms:expire` livrée par S2-05) ;
    - quitter une partie lancée : 409 jusqu'à l'abandon (S3-04) ;
    - limite générale de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) : posée sur le profil et le salon ; à poser sur chaque nouvelle route ;
@@ -36,6 +36,24 @@
 5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 26 — 29/12/2026 — Synchronisation : état versionné, interrogation adaptative (S2-06)
+**Fait** :
+- **Ouverture.** PR #127 fusionnée (#42 terminé), choix de la salle d'attente validés ; #43 passé en cours, branche `feat/43-synchronisation`.
+- **Client** : `GameSync` ([apps/ludo/web/src/sync/game-sync.js](../../apps/ludo/web/src/sync/game-sync.js)) : rythme selon la situation, versions, réveil à l'échéance corrigé de l'écart d'horloge, connexion perdue et rétablie ; `/salle/:id` l'utilise, l'écran de partie (S2-09) le réutilisera.
+- **nyx-js** : `Poller` respecte `Retry-After` ; `HttpClient` accepte `maxAttempts` par requête (CHANGELOG, « Non publié »).
+- **API** : `serverTime` à la milliseconde.
+- **Défaut ancien corrigé** : un pseudonyme long faisait déborder l'en-tête à 320 px.
+- **Tests** : 3 tests d'API (SYNC-01 à 03), 16 tests JS (JS-SYNC-01 à 04) ; tests ajoutés au `Poller` et au client HTTP.
+- **Contre-épreuves** : 41 mutants (38 JS, 3 PHP), 41 détectés ; la première série JS en laissait survivre 4, d'où des tests ajoutés.
+- **Vérifications** : 164 tests PHP sur PostgreSQL, 0 ignoré ; PHPStan niveau 9 ; 236 tests JS ; parcours dans Chrome : synchronisation (17 vérifications : onglet masqué, hors ligne, serveur injoignable, 3G lente, ralenti), salle d'attente (33) et salon (43) rejoués.
+- **Documents mis à jour** : decisions.md, synchronisation.md, nyx-js.md, openapi.yaml, contrat-api.md, EXIGENCES, strategie-tests.md, integration-continue.md.
+
+**En cours** : PR de S2-06 en revue.
+
+**Prochaine étape** : valider les choix de S2-06, fusionner, puis S2-07 (moteur de règles).
+
+**Blocages** : aucun. Réponse de S0-01 attendue avant le 31/12.
 
 ### Session 25 — 29/12/2026 — Salle d'attente : prêt, lancement, départ, hôte (S2-05)
 **Fait** :

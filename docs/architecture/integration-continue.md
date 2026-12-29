@@ -31,7 +31,7 @@ Elles tournent **en parallèle** sur `ubuntu-latest`. La plus longue (pile Docke
 
 **Pourquoi deux versions de PHP.** `composer.json` annonce `php >= 8.2`, l'image Docker est en 8.3. La tâche PHP installe 8.2 (`shivammathur/setup-php`) : un fichier qui utiliserait une syntaxe de 8.3 échouerait au `php -l`. La tâche Docker, elle, prouve le fonctionnement dans l'environnement livré.
 
-**Pourquoi les tests PHP tournent deux fois.** Sans PostgreSQL, la tâche PHP ignore les tests d'intégration (5 au départ, 15 depuis S2-01, 24 depuis S2-02, 29 depuis S2-03, 40 depuis S2-04, 55 depuis S2-05 : transactions, limite de débit en base, schéma et jeu de démonstration, comptes, profil, salon, salle d'attente). La tâche Docker les exécute avec la vraie base et échoue si un seul test est ignoré : un `DB_HOST` manquant ne passerait pas inaperçu.
+**Pourquoi les tests PHP tournent deux fois.** Sans PostgreSQL, la tâche PHP ignore les tests d'intégration (5 au départ, 15 depuis S2-01, 24 depuis S2-02, 29 depuis S2-03, 40 depuis S2-04, 55 depuis S2-05, 57 depuis S2-06 : transactions, limite de débit en base, schéma et jeu de démonstration, comptes, profil, salon, salle d'attente). La tâche Docker les exécute avec la vraie base et échoue si un seul test est ignoré : un `DB_HOST` manquant ne passerait pas inaperçu.
 
 ## 3. Les contrôles statiques (`STAT-01` à `STAT-06`)
 
@@ -79,7 +79,7 @@ La CI elle-même a trouvé trois défauts à sa première exécution, corrigés 
 
 | Manque | Pourquoi | Quand |
 |---|---|---|
-| Cas `RULE-`, `SYNC-` et le reste des `INT-` | Le code du jeu arrive ticket par ticket ; les étapes existantes les exécutent sans changement (`bin/nyx test`, `node --test`). Déjà exécutés : `INT-DATA` (S2-01), `INT-AUTH` et `JS-AUTH` (S2-02), `INT-PROFILE` et `JS-PROFILE` (S2-03) | Sprint 2 |
+| Cas `RULE-`, `SYNC-` et le reste des `INT-` | Le code du jeu arrive ticket par ticket ; les étapes existantes les exécutent sans changement (`bin/nyx test`, `node --test`). Déjà exécutés : `INT-DATA` (S2-01), `INT-AUTH` et `JS-AUTH` (S2-02), `INT-PROFILE` et `JS-PROFILE` (S2-03), `INT-ROOM` avec `JS-LOBBY` (S2-04) et `JS-ROOM` (S2-05), `SYNC-01` à `SYNC-03` et `JS-SYNC` (S2-06) | Sprint 2 |
 | Cas `CONC-` (requêtes simultanées) | Tâche séparée contre la pile Docker, prévue par la stratégie (Q-2) | Sprint 2 (S2-08) |
 | Accessibilité réelle (NVDA, clavier) | Ne s'automatise pas : cahiers manuels | Fin de chaque sprint |
 | Coche obligatoire avant fusion | Le jeu de règles « Protection de main » exige une PR, pas encore une CI verte | Proposé à la fin de S1-16, **à valider** |

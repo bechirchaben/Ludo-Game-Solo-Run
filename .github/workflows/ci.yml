@@ -105,9 +105,7 @@ jobs:
       - name: Pages de test dans Chrome (DOM virtuel, thèmes sous 9 préférences média)
         run: node scripts/pages-de-test.mjs
       - name: Mini-application de démonstration (sans le jeu ni son API)
-        run: |
-          docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work --entrypoint sass ludo-sass:dev --no-source-map --style=compressed --fatal-deprecation=1.80.0 apps/todo-demo/styles/main.scss apps/todo-demo/dist/app.css
-          node scripts/demo.mjs --verifier
+        run: node scripts/demo.mjs --verifier
       - name: Audit des maquettes haute fidélité (contrastes, débordements), sans capture
         run: node scripts/maquettes-haute-fidelite.mjs --sans-capture
 

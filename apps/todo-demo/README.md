@@ -12,14 +12,13 @@ Une liste de tâches écrite avec **nyx-js** et **nyx-sass** seulement. Elle pro
 
 ## Lancer
 
-Depuis la racine du dépôt, avec Node 22. Docker ne sert qu'à compiler la feuille, une fois :
+Depuis la racine du dépôt, avec Node 22 :
 
 ```bash
-docker compose run --rm --entrypoint sass sass --no-source-map --style=compressed apps/todo-demo/styles/main.scss apps/todo-demo/dist/app.css
 node scripts/demo.mjs
 ```
 
-Puis ouvrir http://localhost:8090. Le jeu, son API et sa base ne tournent pas.
+Puis ouvrir http://localhost:8090. Le jeu, son API et sa base ne tournent pas, et aucun fichier `.env` n'est nécessaire. Au premier lancement, Docker sert à compiler la feuille (`dist/app.css`) ; supprimer `dist/` pour la recompiler.
 
 ## Vérifier
 

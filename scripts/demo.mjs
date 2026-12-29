@@ -5,7 +5,9 @@
 //   node scripts/demo.mjs --verifier    # parcours complet dans Chrome (CI), code de sortie 1 en cas d'échec
 //
 // Seuls apps/todo-demo et nyx-js sont servis : ni le jeu, ni son API, ni Docker ne tournent.
-// Prérequis : apps/todo-demo/dist/app.css compilé (commande dans apps/todo-demo/README.md).
+// Si apps/todo-demo/dist/app.css manque, elle est compilée une fois avec l'image Dart Sass du dépôt
+// (docker/sass), sans Compose : aucun .env n'est nécessaire. Supprimer dist/ pour recompiler.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,8 +18,17 @@ const app = 'apps/todo-demo';
 const verify = process.argv.includes('--verifier');
 
 if (!fs.existsSync(path.join(root, app, 'dist/app.css'))) {
-  console.error(`${app}/dist/app.css absent : compiler d'abord la feuille (voir ${app}/README.md).`);
-  process.exit(1);
+  console.log('Compilation de la feuille (Docker)…');
+  // Sous Linux, le fichier produit doit appartenir à l'utilisateur, pas à root.
+  const user = process.platform === 'linux' ? ['--user', `${process.getuid()}:${process.getgid()}`] : [];
+  try {
+    execFileSync('docker', ['build', '-q', '-t', 'ludo-sass:dev', 'docker/sass'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+    execFileSync('docker', ['run', '--rm', '--network', 'none', ...user, '-v', `${root}:/work`, '-w', '/work', '--entrypoint', 'sass', 'ludo-sass:dev',
+      '--no-source-map', '--style=compressed', '--fatal-deprecation=1.80.0', `${app}/styles/main.scss`, `${app}/dist/app.css`], { stdio: 'inherit' });
+  } catch (error) {
+    console.error(`Feuille non compilée. Docker est-il démarré ? (${error.message.split('\n')[0]})`);
+    process.exit(1);
+  }
 }
 const server = await serveRepository(root, { app, port: verify ? 0 : Number(process.argv[2] ?? 8090) });
 if (verify) process.exit(await check() ? 0 : 1);

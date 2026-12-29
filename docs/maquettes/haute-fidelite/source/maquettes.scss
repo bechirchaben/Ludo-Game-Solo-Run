@@ -2,7 +2,8 @@
 // (docs/maquettes/composants.md), écrits avec les tokens de nyx-sass et du jeu.
 // Ils fixent le rendu ; les vrais composants seront écrits en S2-10 (nyx-) et S2-11 (ludo-).
 // Préfixe hf- : échafaudage propre aux maquettes. Toutes les longueurs en rem.
-@use '../../../../apps/ludo/web/styles/main';
+// Le socle seulement : les styles des vrais écrans ne doivent pas modifier les maquettes.
+@use '../../../../apps/ludo/web/styles/socle';
 @use '../../../../frameworks/nyx-sass/src' as nyx;
 
 $cell: var(--hf-cell, 1.5rem);

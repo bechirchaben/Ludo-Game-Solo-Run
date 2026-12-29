@@ -67,13 +67,13 @@
 | B4 Salon continu, filtres, public/privé, en ligne | `Ludo\Lobby\` (`GET` et `POST /api/games`, `POST /api/games/join` : `ETag`, code d'invitation, limite dédiée) ; `Poller` de nyx-js ; écrans `/salon` (filtres locaux, joueurs en ligne) et `/salle/:id` provisoire ; cas INT-ROOM-01 à 03, JS-LOBBY-01 à 03, JS-POLLER-01 à 03 | S2-04 ☑ | ☑ |
 | B4 Salle d'attente, prêt, hôte, transfert | `Ludo\Lobby\RoomController` (`/ready`, `/start`, `/leave`, `/state?since=`), `Ludo\Game\` (tirages, vue par joueur), commande `rooms:expire` ; écran `/salle/:id` interrogé toutes les 2 s (5 s au repos), annonces `aria-live` ; cas INT-ROOM-04 et 05, JS-ROOM-01 à 04 | S2-05 ☑ | ☑ |
 | B4 Serveur arbitre, actions illégales refusées et journalisées | `Ludo\Rules\` : dé tiré par le serveur, coups vérifiés, refus avec un code d'erreur (cas RULE-TURN) ; `POST /actions` et journal `action_logs` (`RefusalLogMiddleware`, cas INT-X1-01, INT-X2-01) | S2-07 ☑, S2-08 ☑ | ☑ |
-| B4 ≥ 3 joueurs, minuteur, scores, annonces, déconnexion | jeu | S2-09, S3-04 | ☐ |
+| B4 ≥ 3 joueurs, minuteur, scores, annonces, déconnexion | `GameScreen` : 3 à 4 joueurs, tour, joueurs et journal, coups adverses annoncés (`aria-live`), coupure signalée (S2-06) ; minuteur et abandon en S3-04 | S2-09 ☑, S3-04 | ☐ (minuteur au Sprint 3) |
 | B4 Chat (rate limit, filtrage) | jeu | S3-05 | ☐ |
 | B4 Fin, classement, stats, revanche, historique, classement général | jeu | S3-06 | ☐ |
-| B4 ≥ 4 écrans auto-actualisés + ≥ 5 interactions locales | jeu | S2-04…09 | ☐ |
-| B4 Utilisable en 3G lente, aucune action en double | jeu | S2-09, S3-16 | ☐ |
+| B4 ≥ 4 écrans auto-actualisés + ≥ 5 interactions locales | Écrans : salon, salle d'attente, partie (3 sur 4 ; discussion en S3-05). Interactions sans serveur : filtres du salon, aperçu des coups, choix d'un personnage sur le plateau, coup mis en évidence depuis la liste, déplacement au clavier dans la grille, copie du code d'invitation | S2-04 à S2-09 ☑, S3-05 | ☐ (4e écran : discussion) |
+| B4 Utilisable en 3G lente, aucune action en double | `game/intents.js` (une clé d'idempotence par intention), boutons inactifs pendant l'envoi ; sur 3G lente dans Chrome, 5 validations du même coup donnent 1 requête et 1 coup (session 29) ; cas JS-GAME-06, CONC-03 | S2-09 ☑, S3-16 | ☐ (poids des pages en S3-16) |
 | Angle A ≥ 3 types d'actions | `Ludo\Rules\GameEngine` | S2-07, S3-02, S3-03 | ☐ (lancer et déplacer livrés en S2-07 ; cartes et capacités au Sprint 3) |
-| Angle A aperçu client revérifié serveur | jeu | S2-09 | ☐ |
+| Angle A aperçu client revérifié serveur | `apps/ludo/web/src/game/preview.js` et `rules.js` : calcul local sans requête ; serveur : `Ludo\Rules\` ; mêmes 42 cas en PHP et en JS (cas JS-GAME-02, RULE-MOVE) | S2-07 ☑, S2-09 ☑ | ☑ |
 | Angle A délai par tour + action auto | jeu | S3-04 | ☐ |
 | Angle A rejeu pas à pas depuis la BDD | jeu | S3-07 | ☐ |
 | B5 SASS maison, tokens en maps → CSS custom props | frameworks/nyx-sass ([nyx-sass.md § 11](../architecture/nyx-sass.md#11-écarts-entre-la-conception-et-le-code-s1-14-35), 26 contrôles de compilation) | S1-14 | ☑ |
@@ -81,7 +81,7 @@
 | B5 Grille responsive + ≥ 12 composants BEM | idem | S1-14, S2-10 | ☐ (grille responsive livrée en S1-14 ; composants en S2-10) |
 | B5 Thèmes clair/sombre, reduced motion, 2 supports | idem (page de test SASS-NAV-01 à 07 ; maquettes HF auditées en clair et en sombre) | S1-14, S4-04 | ☐ (thèmes et mouvement réduit livrés en S1-14 ; 2 supports en S4-04) |
 | B5 Guide de style | page de doc | S4-05 | ☐ |
-| B6 Clavier, focus visible, ordre logique | jeu | S2-09 | ☐ |
+| B6 Clavier, focus visible, ordre logique | Plateau en grille ARIA (un seul arrêt, flèches), choix en deux temps, focus rendu à la consigne du tour ; `gridTarget` de nyx-js ; cas JS-GRID-01, JS-GAME-03 et 04 ; partie complète au clavier dans 3 navigateurs (session 29) | S2-09 ☑ | ☑ (audit complet en S4-04) |
 | B6 ARIA live sans rafale | nyx-js | S3-09 | ☐ |
 | B6 Gestion du focus par le framework | nyx-js | S1-11, S3-09 | ☐ (focus après changement de page fait en S1-11, cas JS-ROUT-04 ; reste le `FocusManager` : nœud disparu, fenêtre modale, S3-09) |
 | B6 Contrastes, pas la couleur seule, formulaires | jeu | S0-17, S2-02 | ☐ (conception faite : 110 contrastes vérifiés, couleur + forme + lettre ; reste l'implémentation S2-02) |

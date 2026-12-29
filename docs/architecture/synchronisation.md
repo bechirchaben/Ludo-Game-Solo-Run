@@ -333,7 +333,7 @@ sequenceDiagram
 | SYNC-11 | Profil « 3G lente » des outils du navigateur | Jouable ; aucune requête en parallèle sur `/state` |
 | SYNC-12 | Horloge du poste décalée de 2 minutes | Compte à rebours juste |
 
-**Automatisés en S2-06** : SYNC-01 à 03 dans [RoomTest.php](../../apps/ludo/api/tests/Lobby/RoomTest.php) ; SYNC-05, 06, 07 et 12 dans [game-sync.test.js](../../apps/ludo/web/tests/game-sync.test.js) (JS-SYNC-01 à 04, horloge factice). SYNC-06, 07 et 11 ont aussi été vérifiés dans Chrome (session 26, hors CI), **sur la salle d'attente** : l'écran de partie n'existe pas encore. Restent SYNC-04 (chat), 08 et 09 (minuteur), 10 (actions).
+**Automatisés en S2-06** : SYNC-01 à 03 dans [RoomTest.php](../../apps/ludo/api/tests/Lobby/RoomTest.php) ; SYNC-05, 06, 07 et 12 dans [game-sync.test.js](../../apps/ludo/web/tests/game-sync.test.js) (JS-SYNC-01 à 04, horloge factice). SYNC-06, 07 et 11 ont aussi été vérifiés dans Chrome (session 26, hors CI), sur la salle d'attente, puis sur l'écran de partie (S2-09, session 29). Restent SYNC-04 (chat), 08 et 09 (minuteur).
 
 ## 12. Vérification
 

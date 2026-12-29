@@ -8,17 +8,17 @@
 
 const TRACK_LENGTH = 52;
 const BASE = -1;
-const LAST_ON_TRACK = 50;
-const FINISH = 56;
+export const LAST_ON_TRACK = 50;
+export const FINISH = 56;
 const EXIT_VALUE = 6;
 const HAND_LIMIT = 4;
 
 /** Case de départ de chaque place : Rouge, Vert, Jaune, Bleu (§ 2.2). */
-const START_SQUARES = { 1: 0, 2: 13, 3: 26, 4: 39 };
-const SAFE_SQUARES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+export const START_SQUARES = { 1: 0, 2: 13, 3: 26, 4: 39 };
+export const SAFE_SQUARES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 
 /** Ordre des personnages dans la liste des coups. */
-const CHARACTERS = ['horse', 'knight', 'mage', 'thief'];
+export const CHARACTERS = ['horse', 'knight', 'mage', 'thief'];
 
 /** Case absolue du circuit (0 à 51), ou null en base, dans le couloir et à l'arrivée (§ 2.3). */
 export function squareOf(seat, progress) {

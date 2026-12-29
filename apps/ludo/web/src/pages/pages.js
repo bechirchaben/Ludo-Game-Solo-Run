@@ -11,15 +11,15 @@ import { createRoomPage } from './room-page.js';
 
 /**
  * Pages de l'application (S2-02 : E1 Connexion et inscription ; S2-03 : E6 Profil ;
- * S2-04 : E2 Salon ; S2-05 : E3 Salle d'attente).
+ * S2-04 : E2 Salon ; S2-05 : E3 Salle d'attente ; S2-09 : E4 Partie).
  *
  * Les pages sont fabriquées avec les services de l'application (session, notifications,
  * API) : pas de variable globale, et un test peut leur passer des doublures. Le routeur
  * leur donne en plus params, query, url et router.
  *
- * @param {{ session: object, notices: object, accounts: object, lobby: object, room: object, rooms: object }} services
+ * @param {{ session: object, notices: object, accounts: object, lobby: object, room: object, game: object, rooms: object }} services
  */
-export function createPages({ session, notices, accounts, lobby, room, rooms }) {
+export function createPages({ session, notices, accounts, lobby, room, game, rooms }) {
   /** Gabarit commun : en-tête, contenu principal (cible du lien d'évitement), notifications. */
   const layout = (header, ...content) => [
     header,
@@ -132,7 +132,7 @@ export function createPages({ session, notices, accounts, lobby, room, rooms }) 
 
   const ProfilePage = createProfilePage({ session, notices, accounts, layout, fragment, memberHeader });
   const LobbyPage = createLobbyPage({ session, notices, lobby, rooms, layout, fragment, memberHeader });
-  const RoomPage = createRoomPage({ session, notices, room, rooms, layout, fragment, memberHeader });
+  const RoomPage = createRoomPage({ session, notices, room, game, rooms, layout, fragment, memberHeader });
 
   return { LoginPage, RegisterPage, LobbyPage, RoomPage, ProfilePage, NotFoundPage };
 }

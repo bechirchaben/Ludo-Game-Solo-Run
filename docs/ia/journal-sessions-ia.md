@@ -652,3 +652,23 @@
   - Le changement de règle repose sur des parties simulées sans cartes : à mesurer de nouveau au Sprint 3.
   - Le script de concurrence prouve ce qu'il a observé sur quelques dizaines de manches ; la garantie vient du verrou et des contraintes d'unicité, pas du script.
   - L'IA avait prévu `curl` au Sprint 0 ; ce choix ne tenait pas dès qu'il fallait lire l'état entre deux coups.
+
+**Session 29 — Écran de partie : plateau accessible et aperçu des coups (S2-09)** :
+- **Prompt** : « oui, fusionne la PR #130 et passe au ticket S2-09 ».
+- **Résultat** :
+  - écran de partie jouable au clavier, à la souris et au toucher ;
+  - aperçu des coups calculé localement ; une clé d'idempotence par intention ;
+  - `gridTarget` dans nyx-js.
+- **Vérification** :
+  - 319 tests JS ; 49 mutants, 49 détectés ;
+  - deux parties complètes à 3 navigateurs, au clavier seul, 9 contrôles sur 9 à chaque fois ;
+  - 3G lente : 5 validations, une seule requête.
+- **Corrections** :
+  - flèches cachées sous les cases, plateau coupé sur un écran de 360 : vus sur les captures, pas par les tests ;
+  - première série de mutants : 4 survivants, 3 tests ajoutés et une condition inutile retirée ;
+  - maquettes déformées par les nouveaux styles du plateau : trouvé par la CI, pas par mes vérifications locales, où cet audit avait été oublié ; styles communs séparés dans `_socle.scss` ;
+  - première partie complète bloquée par une erreur de lecture du disque partagé de Docker : script de test durci.
+- **Analyse critique** :
+  - Les parcours Chrome ne sont pas dans la CI : une régression d'affichage ne serait vue qu'au prochain parcours.
+  - Aucun lecteur d'écran réel n'a été utilisé : l'arbre d'accessibilité est vérifié, pas l'écoute avec NVDA (A11Y-GAME-01, S4-04).
+  - L'ordre des blocs sur mobile s'écarte de la maquette validée : c'est un choix à confirmer.

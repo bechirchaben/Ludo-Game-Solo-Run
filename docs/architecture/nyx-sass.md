@@ -65,13 +65,12 @@ Ainsi, une feuille du jeu peut faire `@use 'nyx'` autant de fois qu'elle veut sa
 **Configuration depuis l'application.** Les maps de tokens sont déclarées avec `!default`. L'application peut donc les surcharger **une fois**, au premier chargement :
 
 ```scss
-// apps/ludo/web/styles/main.scss
+// apps/ludo/web/styles/_socle.scss (chargé par main.scss et par les maquettes)
 @use '../../../../frameworks/nyx-sass/src/nyx' with (
   $prefix: 'nyx',
   $font-family-heading: ('Georgia', serif)
 );
 @use 'tokens';      // tokens du jeu : --ludo-seat-*, thème nuit
-@use 'board';       // styles du jeu
 ```
 
 Cette configuration se propage à tout ce que la feuille produit, y compris les propriétés `--nyx-*` (vérifié sur un prototype compilé avec Dart Sass 2.3.0).

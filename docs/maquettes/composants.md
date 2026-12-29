@@ -59,7 +59,7 @@ Cinq composants génériques ont un comportement qui serait réécrit à chaque 
 | G12 | Compte à rebours | `.nyx-countdown` | `Countdown` | `role="timer"` |
 | G13 | Tableau | `.nyx-table` | — | `<table>` |
 | G14 | Panneau repliable | `.nyx-panel` | `Disclosure` | `<section>` + bouton `aria-expanded` |
-| L1 | Plateau | `.ludo-board` | `Board` (+ `RovingGrid`) | `role="grid"` |
+| L1 | Plateau | `.ludo-board` | `Board` (+ `gridTarget`) | `role="grid"` |
 | L2 | Case | `.ludo-board__cell` | dans `Board` | `role="gridcell"` |
 | L3 | Personnage (pion) | `.ludo-piece` | — | décoratif dans la case (nom porté par la case) |
 | L4 | Marqueur de siège | `.ludo-seat` | — | SVG `aria-hidden` + texte |
@@ -174,8 +174,8 @@ Cinq composants génériques ont un comportement qui serait réécrit à chaque 
 - **Usage** : écran de partie (E4) et rejeu (E7).
 - **Structure** : grille de 15 × 15 ; seules les **cases jouables** sont des `gridcell` atteignables (circuit 00-51, chemins de finition, emplacements des bases, zone de victoire). Les autres sont décoratives (`role="presentation"`).
 - **Variantes** : `--night` (palette nuit), `--replay` (lecture seule), `--targeting` (choix d'une cible en cours : les cases non ciblables sont atténuées **et** marquées « non ciblable »).
-- **Clavier** (motif « grid », *roving tabindex*, nyx-js § 8.2) : une seule case atteignable par Tab ; les flèches vont à la case jouable suivante dans la direction ; Début et Fin vont aux bords de la ligne ; Entrée ou Espace sélectionne un personnage, puis la case d'arrivée ; Échap annule la sélection.
-- **Nom accessible** : « Plateau, tour de table 7, jour ». Chaque case a un nom complet (L2).
+- **Clavier** (motif « grid », *roving tabindex*, nyx-js § 8.2) : une seule case atteignable par Tab ; les flèches vont à la case jouable suivante dans la direction ; Début et Fin vont aux bords de la ligne ; Entrée ou Espace sélectionne un personnage, puis la case d'arrivée ; Échap annule la sélection. **Livré en S2-09** : le premier appui choisit et amène le focus sur la case d'arrivée, le second joue ; une touche maintenue ne valide rien.
+- **Nom accessible** : « Plateau. Jour : tour de table 7 sur 40 ». Chaque case a un nom complet (L2).
 - **Règle** : le plateau n'est pas le seul moyen de jouer. Tout coup est aussi disponible dans la liste des coups (L10), et toute cible dans le choix de la cible (L9).
 
 ### L2 — Case `.ludo-board__cell`
@@ -316,5 +316,6 @@ Lecture rapide : E1 couvre les deux routes `/connexion` et `/inscription` ; E2 a
 
 - **S0-19** : maquettes fil de fer des 7 écrans, construites uniquement avec ces composants (vérification par la matrice du § 5).
 - **S1-14 / S2-10** : tokens puis blocs `nyx-` ; composants `src/ui/` de nyx-js (D3).
-- **S2-09, S2-10** : composants `ludo-` ; écran de partie jouable au clavier.
+- **S2-09** : livré ; plateau (L1 à L3), dé (L6), main en lecture seule (L7), coups possibles (L10), journal (L11). Sur mobile, l'ordre est plateau, actions, main, joueurs, journal.
+- **S2-10** : les autres composants.
 - **S4-04** : audit RGAA ; chaque fiche ci-dessus sert de liste de contrôle (rôle, clavier, annonces).

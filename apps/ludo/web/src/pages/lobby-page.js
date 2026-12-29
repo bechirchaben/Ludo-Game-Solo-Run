@@ -244,13 +244,13 @@ export function createLobbyPage({ session, notices, lobby, rooms, layout, fragme
       const { now, busyGameId, pending } = this.state;
       const host = game.host.nickname;
       const full = freeSeats(game) === 0;
-      return h('li', { key: game.id, class: 'nyx-tile ludo-game' },
-        h('div', { class: 'ludo-game__head' },
+      return h('li', { key: game.id, class: 'nyx-tile ludo-open-game' },
+        h('div', { class: 'ludo-open-game__head' },
           avatarBadge(game.host.avatar),
           h('div', null,
-            h('h3', { class: 'ludo-game__title' }, `Partie de ${host}`),
+            h('h3', { class: 'ludo-open-game__title' }, `Partie de ${host}`),
             h('p', { class: 'ludo-muted' }, createdAgo(game.createdAt, new Date(now))))),
-        h('div', { class: 'ludo-game__foot' },
+        h('div', { class: 'ludo-open-game__foot' },
           h('span', { class: 'nyx-chip' }, `${game.playerCount} sur 4 joueurs`),
           full
             ? h('span', { class: 'nyx-chip nyx-chip--muted' }, 'Complète')

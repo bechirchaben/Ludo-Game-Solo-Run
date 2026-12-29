@@ -12,7 +12,6 @@ use Nyx\Http\HttpException;
 use Nyx\Http\JsonResponse;
 use Nyx\Http\Request;
 use Nyx\Http\Response;
-use Nyx\Middleware\AuthMiddleware;
 use Nyx\Support\ClockInterface;
 use Nyx\Validation\Validator;
 
@@ -119,11 +118,7 @@ final class AuthController
     /** POST /api/auth/logout → 204 ; seule la session utilisée est révoquée. */
     public function logout(Request $request): Response
     {
-        $identity = $request->attribute(AuthMiddleware::IDENTITY_ATTRIBUTE);
-        if (!$identity instanceof AuthenticatedUser) {
-            throw new \LogicException('POST /api/auth/logout doit passer par AuthMiddleware.');
-        }
-        $this->tokens->revoke($identity->tokenId);
+        $this->tokens->revoke(AuthenticatedUser::of($request)->tokenId);
 
         return EmptyResponse::noContent();
     }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ludo\Seed;
 
+use Ludo\Game\DatabaseGameRepository;
+use Ludo\Game\InitialDealer;
 use Nyx\Database\Connection;
 use Nyx\Database\SeederInterface;
 use Nyx\Support\ClockInterface;
@@ -88,7 +90,7 @@ final class DemoSeeder implements SeederInterface
         if ($users === []) {
             throw new \LogicException('Aucun compte chargé : impossible de composer des parties.');
         }
-        $this->seedFinishedGames($db, $random, $now, $users, $this->decks($db));
+        $this->seedFinishedGames($db, $random, $now, $users, (new DatabaseGameRepository($db))->decks());
     }
 
     /**
@@ -147,25 +149,6 @@ final class DemoSeeder implements SeederInterface
     }
 
     /**
-     * Cartes des deux paquets, un code par exemplaire, lues dans le catalogue.
-     *
-     * @return array{day: list<string>, dark: list<string>}
-     */
-    private function decks(Connection $db): array
-    {
-        $decks = ['day' => [], 'dark' => []];
-        foreach ($db->select('SELECT code, deck, quantity FROM cards ORDER BY id') as $card) {
-            $deck = $card['deck'] === 'dark' ? 'dark' : 'day';
-            $quantity = is_numeric($card['quantity']) ? (int) $card['quantity'] : 0;
-            for ($copy = 0; $copy < $quantity; $copy++) {
-                $decks[$deck][] = is_string($card['code']) ? $card['code'] : '';
-            }
-        }
-
-        return $decks;
-    }
-
-    /**
      * @param non-empty-list<int> $users
      * @param array{day: list<string>, dark: list<string>} $decks
      */
@@ -174,6 +157,7 @@ final class DemoSeeder implements SeederInterface
         $codes = [];
         $players = [];
         $moves = [];
+        $dealer = new InitialDealer($random);
         for ($index = 0; $index < self::FINISHED_GAMES; $index++) {
             $count = $random->getInt(3, 4);
             $participants = $random->shuffleArray(array_map(
@@ -190,8 +174,8 @@ final class DemoSeeder implements SeederInterface
             $leaver = $random->getInt(1, 100) <= 8 ? $random->getInt(1, $count) : null;
 
             $results = $this->results($random, $count, $firstSeat, $roundLimit, $leaver);
-            $events = [['type' => 'game_started', 'round' => 0, 'user_id' => null, 'params' => '{}',
-                'randomness' => $this->deal($random, $decks, $count, $firstSeat), 'created_at' => $startedAt]];
+            $events = [['type' => 'game_started', 'round' => 0, 'user_id' => null, 'params' => json_encode(['firstSeat' => $firstSeat], JSON_THROW_ON_ERROR),
+                'randomness' => $dealer->deal($decks, range(1, $count), $firstSeat), 'created_at' => $startedAt]];
             $leftAt = null;
             if ($leaver !== null) {
                 $leftRound = $random->getInt(1, $lastRound);
@@ -284,25 +268,6 @@ final class DemoSeeder implements SeederInterface
         }
 
         return $results;
-    }
-
-    /**
-     * Aléas du lancement (`game_started`) : premier joueur, deux cartes Jour par joueur
-     * (distribuées par place depuis le dessus du paquet mélangé), ordre des deux pioches.
-     * Format provisoire : le moteur de règles (S2-07) le fixera.
-     *
-     * @param array{day: list<string>, dark: list<string>} $decks
-     * @return array{firstSeat: int, hands: array<int, list<string>>, decks: array{day: list<string>, dark: list<string>}}
-     */
-    private function deal(Randomizer $random, array $decks, int $count, int $firstSeat): array
-    {
-        $day = $random->shuffleArray($decks['day']);
-        $hands = [];
-        for ($seat = 1; $seat <= $count; $seat++) {
-            $hands[$seat] = array_splice($day, 0, 2);
-        }
-
-        return ['firstSeat' => $firstSeat, 'hands' => $hands, 'decks' => ['day' => $day, 'dark' => $random->shuffleArray($decks['dark'])]];
     }
 
     /** @param array<string, true> $used */

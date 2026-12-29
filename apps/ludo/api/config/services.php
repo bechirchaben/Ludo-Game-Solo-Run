@@ -18,6 +18,8 @@ use Ludo\Account\AccountRepositoryInterface;
 use Ludo\Account\DatabaseAccountRepository;
 use Ludo\Account\DatabaseSessionTokens;
 use Ludo\Account\SessionTokensInterface;
+use Ludo\Game\DatabaseGameRepository;
+use Ludo\Game\GameRepositoryInterface;
 use Ludo\Health\DatabaseProbeInterface;
 use Ludo\Health\ConnectionDatabaseProbe;
 use Ludo\Lobby\DatabaseGameRoomRepository;
@@ -52,6 +54,8 @@ use Nyx\Support\ClockInterface;
 use Nyx\Support\LoggerInterface;
 use Nyx\Support\SystemClock;
 use Nyx\Validation\RuleFactory;
+use Random\Engine\Secure;
+use Random\Randomizer;
 
 return static function (Container $container): void {
     $container->singleton(ClockInterface::class, SystemClock::class);
@@ -96,6 +100,9 @@ return static function (Container $container): void {
     // Salon et salles (S2-04) : codes d'invitation tirés avec random_int.
     $container->bind(GameRoomRepositoryInterface::class, DatabaseGameRoomRepository::class);
     $container->bind(InviteCodeGeneratorInterface::class, RandomInviteCodeGenerator::class);
+    $container->bind(GameRepositoryInterface::class, DatabaseGameRepository::class);
+    // Tirages du jeu (S2-05) : le moteur par défaut est cryptographiquement sûr, comme random_int.
+    $container->singleton(Randomizer::class, static fn (): Randomizer => new Randomizer(new Secure()));
 
     // Limitation du débit (contrat d'API § 8) : compteurs en base, empreintes HMAC (APP_SECRET).
     $container->singleton(RateLimiterInterface::class, static fn (ContainerInterface $c): SlidingWindowRateLimiter => new SlidingWindowRateLimiter(

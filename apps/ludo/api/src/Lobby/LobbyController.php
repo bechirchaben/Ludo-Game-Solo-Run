@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace Ludo\Lobby;
 
 use Ludo\Account\AuthenticatedUser;
-use Nyx\Database\Connection;
-use Nyx\Database\LockTimeoutException;
+use Ludo\Game\GameViewBuilder;
 use Nyx\Http\HttpException;
 use Nyx\Http\JsonResponse;
 use Nyx\Http\Request;
 use Nyx\Http\Response;
-use Nyx\Middleware\AuthMiddleware;
 use Nyx\Support\ClockInterface;
 use Nyx\Validation\Rule\InRule;
 use Nyx\Validation\ValidationException;
@@ -27,10 +25,7 @@ use Nyx\Validation\Validator;
  *
  * Les écritures suivent concurrence.md : une transaction, le verrou du joueur puis celui de la
  * partie (C5 : deux joueurs pour la dernière place ; C6 : un joueur dans deux salles), un
- * délai d'attente de 2 s, puis 503 GAME_BUSY.
- *
- * @phpstan-import-type Room from GameRoomRepositoryInterface
- * @phpstan-import-type Member from GameRoomRepositoryInterface
+ * délai d'attente de 2 s, puis 503 GAME_BUSY (RoomTransaction).
  */
 final class LobbyController
 {
@@ -44,15 +39,14 @@ final class LobbyController
     /** Essais de tirage d'un code libre ; une collision est déjà très improbable. */
     private const CODE_ATTEMPTS = 5;
 
-    private const LOCK_TIMEOUT_MS = 2000;
-
     private const NO_STORE = ['Cache-Control' => 'no-store'];
 
     public function __construct(
         private readonly Validator $validator,
         private readonly GameRoomRepositoryInterface $rooms,
         private readonly InviteCodeGeneratorInterface $codes,
-        private readonly Connection $db,
+        private readonly GameViewBuilder $views,
+        private readonly RoomTransaction $transaction,
         private readonly ClockInterface $clock,
     ) {
     }
@@ -86,14 +80,14 @@ final class LobbyController
     /** POST /api/games → 201 GameView, Location vers l'état de la salle. */
     public function create(Request $request): Response
     {
-        $userId = self::userId($request);
+        $userId = AuthenticatedUser::of($request)->userId;
         $data = $this->validator->validate($request->body(), [
             'visibility' => ['required', 'string', new InRule(['public', 'private'])],
         ]);
         $visibility = $data['visibility'] === 'private' ? 'private' : 'public';
         $now = $this->clock->now();
 
-        $gameId = $this->write(function () use ($userId, $visibility, $now): int {
+        $gameId = $this->transaction->run(function () use ($userId, $visibility, $now): int {
             $this->rooms->lockPlayer($userId);
             $this->refuseIfAlreadyPlaying($userId);
             $code = $visibility === 'private' ? $this->unusedCode() : null;
@@ -101,7 +95,7 @@ final class LobbyController
             return $this->rooms->create($userId, $visibility, $code, $now);
         });
 
-        return JsonResponse::fromData($this->view($gameId, $userId), 201, self::NO_STORE + ['Location' => '/api/games/' . $gameId . '/state']);
+        return JsonResponse::fromData($this->views->build($gameId, $userId), 201, self::NO_STORE + ['Location' => '/api/games/' . $gameId . '/state']);
     }
 
     /**
@@ -112,7 +106,7 @@ final class LobbyController
      */
     public function join(Request $request): Response
     {
-        $userId = self::userId($request);
+        $userId = AuthenticatedUser::of($request)->userId;
         $body = $request->body();
         if (is_string($body['code'] ?? null)) {
             // Le code se recopie depuis un message : espaces et minuscules sont tolérés.
@@ -131,7 +125,7 @@ final class LobbyController
         $byId = is_numeric($data['gameId'] ?? null) ? (int) $data['gameId'] : null;
         $now = $this->clock->now();
 
-        $gameId = $this->write(function () use ($userId, $byCode, $byId, $now): int {
+        $gameId = $this->transaction->run(function () use ($userId, $byCode, $byId, $now): int {
             $this->rooms->lockPlayer($userId);
             $game = $byCode !== null ? $this->rooms->lockByCode($byCode) : $this->rooms->lockById((int) $byId);
             $member = $game !== null && $this->rooms->isActiveMember($game['id'], $userId);
@@ -156,21 +150,7 @@ final class LobbyController
             return $game['id'];
         });
 
-        return JsonResponse::fromData($this->view($gameId, $userId), 200, self::NO_STORE);
-    }
-
-    /**
-     * Transaction d'écriture avec délai d'attente des verrous (concurrence.md § 2.4).
-     *
-     * @param \Closure(): int $work
-     */
-    private function write(\Closure $work): int
-    {
-        try {
-            return $this->db->transaction(static fn (): int => $work(), self::LOCK_TIMEOUT_MS);
-        } catch (LockTimeoutException) {
-            throw HttpException::serviceUnavailable('GAME_BUSY', 'La salle est occupée, réessayez dans un instant.', 1);
-        }
+        return JsonResponse::fromData($this->views->build($gameId, $userId), 200, self::NO_STORE);
     }
 
     private function refuseIfAlreadyPlaying(int $userId): void
@@ -192,63 +172,5 @@ final class LobbyController
         }
 
         throw new \RuntimeException('Aucun code d\'invitation libre après ' . self::CODE_ATTEMPTS . ' tirages.');
-    }
-
-    /**
-     * Vue de la salle d'attente pour le joueur qui la demande (schéma GameView). Avant le
-     * lancement, plateau, tour, événements et résultat sont vides ; seul un membre la reçoit,
-     * donc le code d'une partie privée peut y figurer.
-     *
-     * @return array<string, mixed>
-     */
-    private function view(int $gameId, int $viewerId): array
-    {
-        $room = $this->rooms->room($gameId) ?? throw new \LogicException('Salle introuvable après écriture.');
-        $players = [];
-        $mySeat = null;
-        foreach ($this->rooms->members($gameId) as $member) {
-            if ($member['user']['id'] === $viewerId) {
-                $mySeat = $member['seat'];
-            }
-            $players[] = [
-                'seat' => $member['seat'],
-                'color' => $member['color'],
-                'user' => $member['user'],
-                'isHost' => $member['user']['id'] === $room['hostUserId'],
-                'isReady' => $member['isReady'],
-                'status' => $member['status'],
-                'cardCount' => 0,
-                'isCursed' => false,
-                'skipNextTurn' => false,
-                'autoTurns' => 0,
-            ];
-        }
-
-        return [
-            'gameId' => $room['id'],
-            'version' => $room['version'],
-            'status' => $room['status'],
-            'visibility' => $room['visibility'],
-            'code' => $room['code'],
-            'hostUserId' => $room['hostUserId'],
-            'serverTime' => $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format(DATE_ATOM),
-            'turnDeadline' => null,
-            'players' => $players,
-            'me' => ['seat' => $mySeat ?? throw new \LogicException('Le demandeur n\'est pas dans la salle.'), 'hand' => [], 'lastStolenCard' => null],
-            'board' => null,
-            'turn' => null,
-            'recentEvents' => [],
-            'result' => null,
-        ];
-    }
-
-    private static function userId(Request $request): int
-    {
-        $identity = $request->attribute(AuthMiddleware::IDENTITY_ATTRIBUTE);
-        if (!$identity instanceof AuthenticatedUser) {
-            throw new \LogicException('Les routes du salon doivent passer par AuthMiddleware.');
-        }
-
-        return $identity->userId;
     }
 }

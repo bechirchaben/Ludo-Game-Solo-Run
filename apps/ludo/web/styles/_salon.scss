@@ -43,12 +43,21 @@
 .ludo-online__list { display: flex; flex-wrap: wrap; gap: nyx.space(2) nyx.space(5); margin: 0; padding: 0; list-style: none; }
 .ludo-online__player { display: inline-flex; align-items: center; gap: nyx.space(2); font-weight: var(--nyx-font-weight-medium); }
 
-// Salle d'attente (première version) : joueurs et invitation.
+// Salle d'attente (S2-05) : joueurs et actions, invitation à côté.
 .ludo-room {
   display: grid; gap: nyx.space(5);
   h2 { margin: 0 0 nyx.space(3); font-size: nyx.font-size(lg); }
-  @include nyx.breakpoint(lg) { grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; > p { grid-column: 1 / -1; } }
+  @include nyx.breakpoint(lg) { grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; }
 }
+.ludo-room__main { display: flex; flex-direction: column; gap: nyx.space(4); min-inline-size: 0; }
+.ludo-room__actions {
+  display: flex; flex-wrap: wrap; gap: nyx.space(3);
+  // Désactivé parce que la salle n'est pas prête, pas parce qu'un envoi est en cours.
+  > .nyx-button--primary[aria-disabled='true'] { cursor: not-allowed; }
+}
+.ludo-room__hint { flex-basis: 100%; margin: 0; }
+.ludo-room__started { border-color: nyx.color(primary); p { margin: 0 0 nyx.space(2); } }
+.ludo-roster__chips { display: inline-flex; flex-wrap: wrap; gap: nyx.space(1); margin-inline-start: auto; }
 .ludo-roster { display: flex; flex-direction: column; gap: nyx.space(2); margin: 0 0 nyx.space(3); padding: 0; list-style: none; }
 .ludo-roster__item {
   display: flex; align-items: center; flex-wrap: wrap; gap: nyx.space(2) nyx.space(3);

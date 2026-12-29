@@ -15,6 +15,9 @@
   font: inherit; font-weight: var(--nyx-font-weight-medium); text-decoration: none; white-space: nowrap;
   &--primary { background-color: nyx.color(primary); border-color: nyx.color(primary); color: nyx.color(on-primary); font-weight: var(--nyx-font-weight-bold); }
   &--ghost { background-color: transparent; border-color: transparent; }
+  &--danger { border-color: nyx.color(danger); color: nyx.color(danger); }
+  // Bascule enfoncée (« Je suis prêt ») : fond, bordure et coche, pas seulement une couleur.
+  &[aria-pressed='true'] { background-color: nyx.color(primary-soft); border-color: nyx.color(primary); }
   &--icon { inline-size: var(--nyx-touch-target); padding: 0; }
   &--block { inline-size: 100%; }
   &--lg { min-block-size: var(--nyx-control-height-lg); }
@@ -107,6 +110,7 @@
   font-size: nyx.font-size(sm); font-weight: var(--nyx-font-weight-medium); white-space: nowrap;
   > .ludo-icon { inline-size: 1em; block-size: 1em; }
   &--muted { background-color: nyx.color(surface-sunken); }
+  &--success { background-color: nyx.color(success-soft); color: nyx.color(success); }
 }
 
 // Compteur à côté d'un titre (« Parties ouvertes 4 »).
@@ -115,3 +119,15 @@
   border-radius: nyx.radius(full); background-color: nyx.color(surface-sunken); color: nyx.color(text);
   font-size: nyx.font-size(sm); font-variant-numeric: tabular-nums;
 }
+
+// Fenêtre modale (G5, S2-05) : <dialog> natif, ouvert par showModal().
+.nyx-modal {
+  inline-size: min(100% - 2rem, 28rem); padding: nyx.space(5);
+  border: var(--nyx-border-width-thin) solid nyx.color(border); border-radius: nyx.radius(lg);
+  background-color: nyx.color(surface-raised); color: nyx.color(text); box-shadow: var(--nyx-shadow-lg);
+  h2 { margin: 0 0 nyx.space(2); font-size: nyx.font-size(lg); }
+  p { margin: 0 0 nyx.space(4); }
+  // Voile : la couleur de fond du thème, translucide (clair le jour, sombre la nuit).
+  &::backdrop { background-color: nyx.color(bg); opacity: 0.75; }
+}
+.nyx-modal__actions { display: flex; flex-wrap: wrap; gap: nyx.space(2); }

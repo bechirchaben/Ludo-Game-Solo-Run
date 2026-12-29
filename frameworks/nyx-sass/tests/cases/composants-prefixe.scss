@@ -1,0 +1,8 @@
+// Le préfixe configuré s'applique aux composants : classes, réglages et animations.
+// attendu: .acme-button--primary {
+// attendu: --acme-button-bg: var(--acme-color-primary);
+// attendu: @keyframes acme-spin {
+// attendu: .acme-tabs__tab[aria-selected=true] {
+// absent: .nyx-
+// absent: --nyx-
+@use '../../src/nyx' with ($prefix: 'acme');

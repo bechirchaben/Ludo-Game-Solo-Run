@@ -1,0 +1,25 @@
+// Composants de message et d'information (S2-10) : fenêtre, notification, bandeau, pastille, avatar.
+// attendu: .nyx-modal::backdrop {
+// attendu: .nyx-modal--sm {
+// attendu: .nyx-modal--lg {
+// attendu: .nyx-modal__actions {
+// La pile de notifications passe au-dessus de tout, fenêtres non modales comprises.
+// attendu: z-index: var(--nyx-z-toast);
+// attendu: .nyx-toast--info {
+// attendu: .nyx-toast--success {
+// attendu: .nyx-toast--warning {
+// attendu: .nyx-toast--danger {
+// attendu: .nyx-banner--info {
+// attendu: .nyx-banner--success {
+// attendu: .nyx-banner--warning {
+// attendu: .nyx-banner--danger {
+// attendu: --nyx-banner-tone: var(--nyx-color-danger);
+// attendu: .nyx-badge--neutral {
+// attendu: .nyx-badge--info {
+// attendu: .nyx-badge--count {
+// Les trois tailles de l'inventaire (G9) : 1.5rem, 2.5rem (par défaut) et 4rem.
+// attendu: --nyx-avatar-size: 1.5rem;
+// attendu: --nyx-avatar-size: 2.5rem;
+// attendu: --nyx-avatar-size: 4rem;
+// attendu: .nyx-avatar.is-offline {
+@use '../../src/nyx';

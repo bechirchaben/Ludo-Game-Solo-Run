@@ -1,0 +1,61 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+@use '../tools/mixins';
+
+// G5 : fenêtre modale. <dialog> natif ouvert par showModal() : le navigateur garde le focus à
+// l'intérieur, ferme avec Échap et rend le focus. Aucun display ici : il montrerait un <dialog> fermé.
+$p: config.$prefix;
+
+.#{$p}-modal {
+  inline-size: min(100% - #{fn.space(8)}, var(--#{$p}-modal-size, 28rem));
+  max-block-size: calc(100dvh - #{fn.space(8)});
+  padding: fn.space(5);
+  overflow: auto;
+  border: var(--#{$p}-border-width-thin) solid fn.color(border);
+  border-radius: fn.radius(lg);
+  background-color: fn.color(surface-raised);
+  color: fn.color(text);
+  box-shadow: var(--#{$p}-shadow-lg);
+
+  // Voile : la couleur de fond du thème, translucide (clair le jour, sombre la nuit).
+  &::backdrop {
+    background-color: fn.color(bg);
+    opacity: 0.75;
+  }
+
+  &[open] {
+    @include mixins.motion-safe {
+      animation: #{$p}-modal-enter fn.duration(base) var(--#{$p}-easing-enter);
+    }
+  }
+}
+
+.#{$p}-modal--sm {
+  --#{$p}-modal-size: 24rem;
+}
+
+.#{$p}-modal--lg {
+  --#{$p}-modal-size: 42rem;
+}
+
+.#{$p}-modal__title {
+  margin: 0 0 fn.space(2);
+  font-size: fn.font-size(lg);
+}
+
+.#{$p}-modal__body {
+  margin: 0 0 fn.space(4);
+}
+
+.#{$p}-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: fn.space(2);
+}
+
+@keyframes #{$p}-modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(#{fn.space(2)});
+  }
+}

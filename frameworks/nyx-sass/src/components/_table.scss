@@ -1,0 +1,97 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+
+// G13 : tableau. Sur un écran étroit, seul .nyx-table-scroll défile (zone nommée, tabindex="0").
+// Réglages : --nyx-table-cell-padding et --nyx-table-stripe.
+$p: config.$prefix;
+
+.#{$p}-table-scroll {
+  overflow-x: auto;
+}
+
+.#{$p}-table {
+  --#{$p}-table-cell-padding: #{fn.space(2)} #{fn.space(3)};
+  --#{$p}-table-stripe: transparent;
+
+  inline-size: 100%;
+  border-collapse: collapse;
+  background-color: fn.color(surface);
+  color: fn.color(text);
+}
+
+.#{$p}-table--compact {
+  --#{$p}-table-cell-padding: #{fn.space(1)} #{fn.space(2)};
+}
+
+.#{$p}-table--striped {
+  --#{$p}-table-stripe: #{fn.color(surface-sunken)};
+}
+
+.#{$p}-table__caption {
+  padding-block-end: fn.space(2);
+  font-weight: var(--#{$p}-font-weight-bold);
+  text-align: start;
+}
+
+.#{$p}-table__head,
+.#{$p}-table__cell {
+  padding: var(--#{$p}-table-cell-padding);
+  border-block-end: var(--#{$p}-border-width-thin) solid fn.color(border);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.#{$p}-table__head {
+  background-color: fn.color(surface-sunken);
+  font-size: fn.font-size(sm);
+}
+
+.#{$p}-table__cell--number {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.#{$p}-table__row {
+  &:nth-child(even) {
+    background-color: var(--#{$p}-table-stripe);
+  }
+
+  // Ligne courante : fond, barre et gras ; le texte le dit aussi (« (vous) »).
+  &[aria-current] {
+    --#{$p}-avatar-bg: #{fn.color(surface)};
+
+    background-color: fn.color(primary-soft);
+    box-shadow: inset 0.25rem 0 0 fn.color(primary);
+    font-weight: var(--#{$p}-font-weight-bold);
+  }
+}
+
+// Bouton de tri dans un <th aria-sort>. La flèche est décorative : aria-sort est annoncé.
+.#{$p}-table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: fn.space(1);
+  min-block-size: var(--#{$p}-touch-target);
+  // La cible de 2.75rem déborde sur le remplissage de la cellule : la ligne ne grandit pas.
+  margin-block: calc(-1 * #{fn.space(2)});
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  font-weight: var(--#{$p}-font-weight-bold);
+  cursor: pointer;
+
+  &::after {
+    content: '↕' / '';
+    color: fn.color(text-muted);
+  }
+}
+
+.#{$p}-table__head[aria-sort='ascending'] .#{$p}-table__sort::after {
+  content: '↑' / '';
+  color: fn.color(primary);
+}
+
+.#{$p}-table__head[aria-sort='descending'] .#{$p}-table__sort::after {
+  content: '↓' / '';
+  color: fn.color(primary);
+}

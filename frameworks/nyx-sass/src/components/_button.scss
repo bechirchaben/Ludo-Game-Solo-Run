@@ -1,0 +1,143 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+@use '../tools/mixins';
+
+// G1 : bouton. Chaque variante ne change que les réglages --nyx-button-* ; les états (survol,
+// bascule, inactif, chargement) sont écrits une seule fois.
+$p: config.$prefix;
+
+.#{$p}-button {
+  --#{$p}-button-bg: #{fn.color(surface)};
+  --#{$p}-button-bg-hover: #{fn.color(surface-sunken)};
+  --#{$p}-button-border: #{fn.color(border-strong)};
+  --#{$p}-button-text: #{fn.color(text)};
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: fn.space(2);
+  min-block-size: var(--#{$p}-control-height-md);
+  padding-block: 0;
+  padding-inline: fn.space(4);
+  border: var(--#{$p}-border-width-thin) solid var(--#{$p}-button-border);
+  border-radius: fn.radius(md);
+  background-color: var(--#{$p}-button-bg);
+  color: var(--#{$p}-button-text);
+  font-weight: var(--#{$p}-font-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color fn.duration(fast) var(--#{$p}-easing-standard);
+
+  // Un lien habillé en bouton garde la couleur du bouton, pas celle des liens au survol.
+  &:hover {
+    color: var(--#{$p}-button-text);
+  }
+
+  // hover: hover écarte les écrans tactiles, où le survol resterait « collé » après un appui.
+  @media (hover: hover) {
+    &:hover:not(:disabled, [aria-disabled='true']) {
+      background-color: var(--#{$p}-button-bg-hover);
+    }
+  }
+
+  // Bascule enfoncée : fond et bordure ; l'écran ajoute une coche (jamais la couleur seule).
+  &[aria-pressed='true'] {
+    --#{$p}-button-bg: #{fn.color(primary-soft)};
+    --#{$p}-button-bg-hover: #{fn.color(primary-soft)};
+    --#{$p}-button-border: #{fn.color(primary)};
+  }
+
+  // aria-disabled : inactif mais atteignable au clavier, pour lire pourquoi ou garder le focus.
+  &:disabled,
+  &[aria-disabled='true'] {
+    --#{$p}-button-bg: #{fn.color(disabled-bg)};
+    --#{$p}-button-border: transparent;
+    --#{$p}-button-text: #{fn.color(disabled-text)};
+
+    cursor: default;
+  }
+
+  // Chargement (avec aria-busy) : le texte reste en place, invisible, donc la largeur ne change pas.
+  &.is-loading {
+    color: transparent;
+    cursor: progress;
+  }
+
+  &.is-loading::before {
+    content: '';
+    position: absolute;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    border: var(--#{$p}-border-width-thick) solid var(--#{$p}-button-text);
+    border-block-start-color: transparent;
+    border-radius: fn.radius(full);
+    animation: #{$p}-spin 800ms linear infinite;
+  }
+}
+
+.#{$p}-button--primary {
+  --#{$p}-button-bg: #{fn.color(primary)};
+  --#{$p}-button-bg-hover: #{fn.color(primary-hover)};
+  --#{$p}-button-border: #{fn.color(primary)};
+  --#{$p}-button-text: #{fn.color(on-primary)};
+
+  font-weight: var(--#{$p}-font-weight-bold);
+}
+
+// Contour coloré sans fond plein : entre le bouton neutre et l'action principale.
+.#{$p}-button--secondary {
+  --#{$p}-button-border: #{fn.color(primary)};
+  --#{$p}-button-text: #{fn.color(primary)};
+}
+
+.#{$p}-button--ghost {
+  --#{$p}-button-bg: transparent;
+  --#{$p}-button-border: transparent;
+}
+
+.#{$p}-button--danger {
+  --#{$p}-button-border: #{fn.color(danger)};
+  --#{$p}-button-text: #{fn.color(danger)};
+}
+
+// Petit à l'œil, mais la zone cliquable garde la taille minimale.
+.#{$p}-button--sm {
+  @include mixins.touch-target;
+
+  min-block-size: var(--#{$p}-control-height-sm);
+  padding-inline: fn.space(3);
+  font-size: fn.font-size(sm);
+}
+
+.#{$p}-button--lg {
+  min-block-size: var(--#{$p}-control-height-lg);
+}
+
+// Icône seule : aria-label obligatoire.
+.#{$p}-button--icon {
+  inline-size: var(--#{$p}-touch-target);
+  padding-inline: 0;
+}
+
+.#{$p}-button--block {
+  inline-size: 100%;
+}
+
+@keyframes #{$p}-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+// Couleurs forcées : le texte reste visible et remplace l'indicateur.
+@include mixins.forced-colors {
+  .#{$p}-button.is-loading {
+    color: ButtonText;
+  }
+
+  .#{$p}-button.is-loading::before {
+    content: none;
+  }
+}

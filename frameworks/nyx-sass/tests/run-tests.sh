@@ -93,6 +93,22 @@ if [ -z "$FILTER" ]; then
   report "au moins 3 fonctions ($functions) et 5 mixins ($mixins) publics" \
     "$([ "$functions" -ge 3 ] && [ "$mixins" -ge 5 ] || echo " trop peu")"
 
+  # Couche components (S2-10) : au moins 12 blocs, un fichier par bloc, et des classes seulement
+  # (ni balise, ni identifiant : la spécificité reste constante, nyx-sass.md § 3.1).
+  blocks=0
+  problems=""
+  for file in "$SRC"/components/_*.scss; do
+    name=$(basename "$file" .scss | sed 's/^_//')
+    [ "$name" = index ] && continue
+    blocks=$((blocks + 1))
+    grep -qE "^\\.nyx-$name( \\{|,)" "$OUT" || problems="$problems .nyx-$name absent ;"
+  done
+  report "au moins 12 composants ($blocks), chacun avec son bloc" \
+    "$([ "$blocks" -ge 12 ] || echo " trop peu ;")$problems"
+  compile "$SRC/components/_index.scss"
+  bare=$(grep -E '(\{|,)$' "$OUT" | grep -vE '^ *(\.|@|from|to|[0-9]+%|--|[a-z-]+:)' | head -n 3)
+  report "composants : sélecteurs de classe uniquement" "$([ -s "$OUT" ] || echo " rien de compilé")$([ -z "$bare" ] || echo " $bare")"
+
   important=$(grep -rln '!important' "$SRC" | grep -vE 'utilities/|generic/_motion|generic/_reset|tools/_mixins' | head -n 3)
   report "!important seulement dans utilities (et les exceptions documentées)" "$([ -z "$important" ] || echo " $important")"
 fi

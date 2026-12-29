@@ -1,0 +1,36 @@
+@use '../settings/config';
+@use '../tools/functions' as fn;
+
+// G11 : liste (<ul> ou <ol>). Sans puce, Safari retire le rôle : ajouter role="list".
+$p: config.$prefix;
+
+.#{$p}-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.#{$p}-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: fn.space(2);
+  min-block-size: var(--#{$p}-touch-target);
+  padding: fn.space(2) fn.space(3);
+
+  // Élément courant : fond teinté et barre ; le texte le dit aussi (« (vous) »).
+  &[aria-current] {
+    background-color: fn.color(primary-soft);
+    box-shadow: inset 0.25rem 0 0 fn.color(primary);
+  }
+}
+
+.#{$p}-list--divided .#{$p}-list__item + .#{$p}-list__item {
+  border-block-start: var(--#{$p}-border-width-thin) solid fn.color(border);
+}
+
+@media (hover: hover) {
+  .#{$p}-list--interactive .#{$p}-list__item:hover {
+    background-color: fn.color(surface-sunken);
+  }
+}

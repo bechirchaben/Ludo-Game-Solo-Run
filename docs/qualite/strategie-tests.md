@@ -39,7 +39,7 @@ Du plus rapide et nombreux au plus lent et rare :
 | **Recette** | `REC-` | Parcours complets de bout en bout, sur Firefox et Chrome ; les 2 parcours avec n8n forment la famille `REC-NC-` | Cahier manuel | Non | Fin de chaque sprint (parcours disponibles), campagne complète au Sprint 4 (S4-02) |
 | **No code** | `REC-NC-` | Scénarios n8n : déclencheur, condition, action ; webhook falsifié ou rejoué refusé | Cahier manuel + cas `INT-` côté API | En partie | Sprint 3, puis recette |
 
-**Pourquoi cette répartition.** La logique (règles, framework) est testée en masse et en millisecondes. Ce qui dépend d'un humain (lecteur d'écran, ressenti d'un parcours) est testé moins souvent, mais toujours avec le même gabarit. Le DOM est testé en partie automatiquement : un faux DOM sous Node, et des pages de test dans Chrome rejouées par la CI (ADR 008, mises à jour du 27/12/2026). Les parcours complets restent couverts par l'application de démonstration (S2-11) et par les cas `A11Y-` et `REC-`.
+**Pourquoi cette répartition.** La logique (règles, framework) est testée en masse et en millisecondes. Ce qui dépend d'un humain (lecteur d'écran, ressenti d'un parcours) est testé moins souvent, mais toujours avec le même gabarit. Le DOM est testé en partie automatiquement : un faux DOM sous Node, et des pages de test dans Chrome rejouées par la CI (ADR 008, mises à jour du 27/12/2026). Les parcours complets restent couverts par l'application de démonstration (S2-11, parcours `JS-TODO-NAV` rejoué par la CI) et par les cas `A11Y-` et `REC-`.
 
 ## 3. Lien avec les user stories
 
@@ -141,7 +141,7 @@ Un identifiant n'est **jamais réutilisé** : un cas supprimé garde son numéro
 | Sprint | Familles de cas ajoutées |
 |---|---|
 | 1 | `STAT-`, `PHP-` (nyx-php), `JS-` (nyx-js) |
-| 2 | `RULE-T*`, `INT-AUTH`, `JS-AUTH`, `INT-PROFILE`, `JS-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `JS-ROOM`, `JS-SYNC`, `JS-GAME`, `JS-GRID`, `JS-UI`, `INT-X*`, `INT-HMAC`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
+| 2 | `RULE-T*`, `INT-AUTH`, `JS-AUTH`, `INT-PROFILE`, `JS-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `JS-ROOM`, `JS-SYNC`, `JS-GAME`, `JS-GRID`, `JS-UI`, `JS-TODO`, `INT-X*`, `INT-HMAC`, `SYNC-`, `CONC-`, premiers `A11Y-` (formulaires, plateau au clavier), `REC-00` et `REC-01` |
 | 3 | `RULE-` des cartes, capacités, passifs et de la nuit, `RULE-AUTO`, `INT-CHAT`, `INT-GAME`, `INT-REPLAY`, `INT-AI`, `INT-GDPR`, `REC-NC-01` et `REC-NC-02`, `PERF-SQL` |
 | 4 | Campagne complète, audits, `REC-` restants |
 

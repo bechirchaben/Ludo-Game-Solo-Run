@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - name: Règle d'or, var, innerHTML, px, secrets, identifiants de cas (STAT-01 à 06)
+      - name: Règle d'or, var, innerHTML, px, secrets, identifiants de cas, mini-application (STAT-01 à 07)
         run: node scripts/controles-statiques.mjs
       - name: Contrastes des tokens de couleur (WCAG 2.2)
         run: node scripts/contraste-tokens.mjs
@@ -76,8 +76,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - name: Tests de nyx-js et du client du jeu
-        run: node --test "frameworks/nyx-js/tests/**/*.test.js" "apps/ludo/web/tests/**/*.test.js"
+      - name: Tests de nyx-js, du client du jeu et de la mini-application
+        run: node --test "frameworks/nyx-js/tests/**/*.test.js" "apps/ludo/web/tests/**/*.test.js" "apps/todo-demo/tests/**/*.test.js"
 
   sass-navigateur:
     name: SASS et navigateur — compilation, pages de test, audit des maquettes
@@ -104,6 +104,8 @@ jobs:
           echo "app.css : $(wc -c < apps/ludo/web/assets/css/app.css) octets."
       - name: Pages de test dans Chrome (DOM virtuel, thèmes sous 9 préférences média)
         run: node scripts/pages-de-test.mjs
+      - name: Mini-application de démonstration (sans le jeu ni son API)
+        run: node scripts/demo.mjs --verifier
       - name: Audit des maquettes haute fidélité (contrastes, débordements), sans capture
         run: node scripts/maquettes-haute-fidelite.mjs --sans-capture
 

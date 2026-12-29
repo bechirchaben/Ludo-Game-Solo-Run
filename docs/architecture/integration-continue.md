@@ -23,17 +23,17 @@ Elles tournent **en parallèle** sur `ubuntu-latest`. La plus longue (pile Docke
 
 | Tâche | Étapes | Familles de cas |
 |---|---|---|
-| **Contrôles statiques** | [controles-statiques.mjs](../../scripts/controles-statiques.mjs) (6 contrôles), [contraste-tokens.mjs](../../scripts/contraste-tokens.mjs) | `STAT-` |
+| **Contrôles statiques** | [controles-statiques.mjs](../../scripts/controles-statiques.mjs) (7 contrôles), [contraste-tokens.mjs](../../scripts/contraste-tokens.mjs) | `STAT-` |
 | **PHP 8.2** | `php -l` sur chaque fichier PHP et `bin/nyx` ; `composer validate --strict` ; `composer install` ; PHPStan niveau 9 ; `bin/nyx test` (les tests PostgreSQL sont ignorés ici) | `STAT-`, `PHP-` |
-| **JavaScript** | `node --test "frameworks/nyx-js/tests/**/*.test.js" "apps/ludo/web/tests/**/*.test.js"` sous Node 22 (client du jeu depuis S2-02) | `JS-` |
-| **SASS et navigateur** | Image Dart Sass ; [run-tests.sh](../../frameworks/nyx-sass/tests/run-tests.sh) ; compilation de `main.scss`, aucun `px` dans `app.css` ; [pages-de-test.mjs](../../scripts/pages-de-test.mjs) ; audit des maquettes (`--sans-capture`) | `SASS-`, `JS-VDOM-`, `JS-UI-NAV-`, `A11Y-` (contrastes des écrans) |
+| **JavaScript** | `node --test "frameworks/nyx-js/tests/**/*.test.js" "apps/ludo/web/tests/**/*.test.js" "apps/todo-demo/tests/**/*.test.js"` sous Node 22 (client du jeu depuis S2-02, mini-application depuis S2-11) | `JS-` |
+| **SASS et navigateur** | Image Dart Sass ; [run-tests.sh](../../frameworks/nyx-sass/tests/run-tests.sh) ; compilation de `main.scss`, aucun `px` dans `app.css` ; [pages-de-test.mjs](../../scripts/pages-de-test.mjs) ; mini-application compilée puis parcourue dans Chrome ([demo.mjs](../../scripts/demo.mjs), S2-11) ; audit des maquettes (`--sans-capture`) | `SASS-`, `JS-VDOM-`, `JS-UI-NAV-`, `JS-TODO-NAV-`, `A11Y-` (contrastes des écrans) |
 | **Pile Docker** | `.env` aléatoire ; `docker compose up -d --build` ; attente des contrôles de santé ; [verifier-docker.sh](../../scripts/verifier-docker.sh) ; `bin/nyx test` dans le conteneur, **0 test ignoré exigé** ; `bin/nyx migrate` puis `bin/nyx seed` sur la base de l'application en moins de 60 s, avec au moins 50 comptes et 1 000 parties terminées (S2-01) ; requêtes simultanées ([cas-concurrence.mjs](../../scripts/cas-concurrence.mjs), S2-08) ; aucune erreur PHP dans les journaux ; `down -v` | `REC-00`, `PHP-` et `INT-` avec PostgreSQL, `CONC-01` à `CONC-03` |
 
 **Pourquoi deux versions de PHP.** `composer.json` annonce `php >= 8.2`, l'image Docker est en 8.3. La tâche PHP installe 8.2 (`shivammathur/setup-php`) : un fichier qui utiliserait une syntaxe de 8.3 échouerait au `php -l`. La tâche Docker, elle, prouve le fonctionnement dans l'environnement livré.
 
 **Pourquoi les tests PHP tournent deux fois.** Sans PostgreSQL, la tâche PHP ignore les tests d'intégration (5 au départ, 15 depuis S2-01, 24 depuis S2-02, 29 depuis S2-03, 40 depuis S2-04, 55 depuis S2-05, 57 depuis S2-06, 67 depuis S2-08 : transactions, limite de débit en base, schéma et jeu de démonstration, comptes, profil, salon, salle d'attente, actions de jeu). La tâche Docker les exécute avec la vraie base et échoue si un seul test est ignoré : un `DB_HOST` manquant ne passerait pas inaperçu.
 
-## 3. Les contrôles statiques (`STAT-01` à `STAT-06`)
+## 3. Les contrôles statiques (`STAT-01` à `STAT-07`)
 
 `node scripts/controles-statiques.mjs` lit les fichiers suivis par Git (`git ls-files`) et affiche, pour chaque contrôle, les lignes fautives.
 
@@ -45,6 +45,7 @@ Elles tournent **en parallèle** sur `ubuntu-latest`. La plus longue (pile Docke
 | STAT-04 | Aucune longueur en `px` | `.scss` (sauf les cas de test de nyx-sass qui vérifient le refus) |
 | STAT-05 | Aucun secret versionné : `.env*` sauf `.env.example`, `.pem`, `.key`, clé privée, clé d'API Anthropic | Tout le dépôt |
 | STAT-06 | Identifiants de cas : chaque `Cas XXX-` du backlog et chaque identifiant `FAMILLE-SUJET-NN` des tests commence par un préfixe du tableau de la stratégie § 2 | `scripts/backlog.json`, fichiers de test |
+| STAT-07 | Mini-application `apps/todo-demo` : moins de 300 lignes de HTML, JavaScript et SASS, tests non compris ; aucune mention du jeu ni d'une autre application | `apps/todo-demo/` |
 
 STAT-06 répond à l'action **A3** de la [rétrospective du Sprint 0](../pilotage/revues/sprint-0.md#7-rétrospective) : les préfixes sont **lus dans la stratégie** elle-même. Ajouter une famille de cas, c'est ajouter une ligne au tableau ; aucune liste n'est recopiée dans le script.
 

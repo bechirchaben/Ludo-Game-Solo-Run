@@ -15,7 +15,7 @@
 
 ## Règle d'or
 
-**Le framework ne connaît pas le jeu.** Aucune notion de plateau, de pion, de carte, de joueur ou de tour n'apparaît dans `frameworks/`. Le jeu (`apps/ludo/`) est une application comme une autre, construite avec ces frameworks. La mini-application `apps/todo-demo/` le prouve.
+**Le framework ne connaît pas le jeu.** Aucune notion de plateau, de pion, de carte, de joueur ou de tour n'apparaît dans `frameworks/`. Le jeu (`apps/ludo/`) est une application comme une autre, construite avec ces frameworks. La mini-application [`apps/todo-demo/`](apps/todo-demo/README.md) le prouve.
 
 ## Arborescence
 

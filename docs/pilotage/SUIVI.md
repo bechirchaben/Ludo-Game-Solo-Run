@@ -6,20 +6,17 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 29/12/2026 (session 30) |
-| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-09 terminés, S2-10 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 29/12/2026 (session 31) |
+| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-10 terminés, S2-11 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | v0.2.0 des frameworks et revue du Sprint 2 le 06/01 (v0.1.0 publiée le 27/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S2-10** (#47) : valider les choix des composants, voir [decisions.md](decisions.md), puis fusionner la PR :
-   - les avertissements restent affichés, comme les erreurs ;
-   - la pile de notifications s'annonce elle-même jusqu'à S3-09 ;
-   - fenêtre modale confiée au `<dialog>` du navigateur.
+1. **S2-11** (#48) : valider les choix de la mini-application, voir [decisions.md](decisions.md), puis fusionner la PR.
 2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S2-11** (#48) : prochain ticket du Sprint 2.
+3. **S2-12** : prochain ticket du Sprint 2.
 4. **Points laissés par S1-01, S1-05 et S2-02 à S2-06** :
    - étape 3 de `/state` (échéance dépassée : action automatique) avec S3-04 ; le réveil du client à l'échéance est prêt et testé, mais sans effet d'ici là ;
    - commandes `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune (`rooms:expire` livrée par S2-05) ;
@@ -33,6 +30,21 @@
 5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 31 — 29/12/2026 — Mini-application de démonstration (S2-11)
+**Fait** :
+- **Ouverture.** PR #132 fusionnée (#47 terminé), choix des composants validés ; #48 passé en cours, branche `feat/48-todo-demo`.
+- **Mini-application** ([apps/todo-demo](../../apps/todo-demo/README.md)) : liste de tâches en 243 lignes, sans aucune modification des frameworks.
+- **Script** ([demo.mjs](../../scripts/demo.mjs)) : sert l'application sans le jeu, ou la vérifie dans Chrome.
+- **Tests** : 7 tests JS (JS-TODO-01 et 02), 364 au total ; parcours Chrome de 16 contrôles (JS-TODO-NAV), dans la CI.
+- **STAT-07** : moins de 300 lignes et aucun lien avec le jeu.
+- **Contre-épreuves** : 25 mutants, 25 détectés.
+
+**En cours** : PR de S2-11 en revue.
+
+**Prochaine étape** : valider les choix de S2-11, fusionner, puis S2-12.
+
+**Blocages** : aucun. Réponse de S0-01 attendue avant le 31/12.
 
 ### Session 30 — 29/12/2026 — Composants de nyx-sass et de nyx-js (S2-10)
 **Fait** :

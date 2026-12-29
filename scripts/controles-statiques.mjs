@@ -68,6 +68,17 @@ const checks = [
       return [...new Set([...backlog, ...tests])];
     },
   },
+  {
+    id: 'STAT-07', label: 'mini-application : moins de 300 lignes, tests non compris, et aucun lien avec le jeu',
+    run: () => {
+      const own = files.filter((f) => under('apps/todo-demo/')(f) && ext('.html', '.js', '.scss')(f));
+      const lines = own.filter((f) => !isTest(f)).reduce((sum, f) => sum + read(f).split('\n').length - 1, 0);
+      return [
+        ...(lines > 0 && lines < 300 ? [] : [`apps/todo-demo : ${lines} lignes`]),
+        ...grep(own, /ludo|apps\/(?!todo-demo)/i),
+      ];
+    },
+  },
 ];
 
 let failed = 0;

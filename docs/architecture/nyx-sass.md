@@ -163,7 +163,7 @@ Le primaire est volontairement **sobre** (bleu-vert), pas violet : l'identité f
 node scripts/contraste-tokens.mjs
 ```
 
-La charte (S0-17) a étendu le script au thème nuit du jeu, aux sièges et à leurs zones teintées : **110 couples, 0 échec** (détail dans [charte.md § 3.5](../maquettes/charte.md)). Si une valeur change, on le relance avant de valider.
+La charte (S0-17) a étendu le script au thème nuit du jeu, aux sièges et à leurs zones teintées : **110 couples, 0 échec**, puis **149** avec les couples des composants (S2-10) (détail dans [charte.md § 3.5](../maquettes/charte.md)). Si une valeur change, on le relance avant de valider.
 
 `disabled-text` n'a pas d'exigence de contraste (un contrôle désactivé en est exempté par le critère 1.4.3), mais on garde ≥ 3:1 pour qu'il reste lisible : 4,29:1 en clair, 4,76:1 en sombre.
 
@@ -211,6 +211,8 @@ Les interlignes sont **sans unité** : ils se calculent alors par rapport à la 
 | rem | 0 | 0.25 | 0.5 | 0.75 | 1 | 1.25 | 1.5 | 2 | 2.5 | 3 | 4 |
 
 Le nom vaut « nombre de pas de 4px » : `space-4` = 16px = 1rem. On ne crée pas d'autre valeur : si un écart ne tombe pas sur l'échelle, c'est la maquette qu'on corrige.
+
+Une application peut remplacer `$space`, mais doit garder les pas **1 à 5 et 8**, que les composants utilisent. Sinon la compilation s'arrête avec un message qui nomme le pas manquant.
 
 ### 4.4 Formes, profondeur, mouvement
 
@@ -466,7 +468,7 @@ Familles prévues : marges et remplissages (`m`, `mt`, `mb`, `p`, `px`, `py`), `
 
 ## 8. Composants et règle d'or
 
-### 8.1 Composants prévus (14, réalisés en S2-10)
+### 8.1 Les 14 composants (livrés en S2-10)
 
 L'inventaire détaillé (variantes, états, rôle ARIA, clavier, écrans) est dans [composants.md](../maquettes/composants.md) (S0-18). Il a renommé `.nyx-timer` en `.nyx-countdown` (même nom que le composant `Countdown` de nyx-js) et ajouté deux blocs (13 et 14). La liste des **blocs** :
 
@@ -542,6 +544,7 @@ Ces cas, et vingt autres contrôles, sont livrés en S1-14 : voir le [§ 11](#11
 | Contrastes | `node scripts/contraste-tokens.mjs` (code de sortie ≠ 0 en cas d'échec) |
 | Tests de compilation | `sh frameworks/nyx-sass/tests/run-tests.sh`, dans le conteneur `sass` |
 | Préférences dans un vrai navigateur | `node scripts/pages-de-test.mjs themes` (9 combinaisons) |
+| Composants dans un vrai navigateur | `node scripts/pages-de-test.mjs ui` (6 combinaisons, de 320 à 1280 de large) |
 | Où et quand | tâche « SASS et navigateur » de la [CI](integration-continue.md), à chaque PR (aucun `px` vérifié aussi dans `app.css`) |
 
 ## 10. Liens
@@ -568,7 +571,7 @@ Code : [frameworks/nyx-sass/src/](../../frameworks/nyx-sass/src/). Tests : [fram
 | Grille responsive | `.nyx-o-grid` en `auto-fit` (colonnes d'au moins `--nyx-grid-min`, 16rem), plus `--cols-1` à `--cols-6` et `--{sm,md,lg,xl}-cols-N` générées par `@for` | Le critère B5 « grille responsive » est couvert dès S1-14 ; `$grid-columns: 6` est un choix, **à valider** |
 | Utilitaires : familles du § 7.3 | Identiques : `m`, `mt`, `mb`, `p`, `px`, `py`, `gap` × chaque pas de `$space`, couleurs de texte, alignement, affichage, `visually-hidden` (94 classes) | — |
 | Palette brute « privée » | `settings/_index.scss` ne la réexporte pas | Une feuille de l'application ne peut pas écrire `palette.tone(n600)` : seuls les rôles sont publics |
-| Script de contrastes : valeurs recopiées | Palette et thèmes clair et sombre **lus dans les sources SASS** ; thème nuit et sièges restent dans le script (S2-10) | Une couleur changée dans le SASS est revérifiée sans copie à tenir à jour |
+| Script de contrastes : valeurs recopiées | Palette et thèmes clair et sombre **lus dans les sources SASS** ; thème nuit et sièges lus dans `_tokens.scss` du jeu depuis S2-10 | Une couleur changée dans le SASS est revérifiée sans copie à tenir à jour |
 
 **Règles retenues** (déduites, à valider) : valeurs des ombres ; règle `[data-nyx-theme='light']` ; liste de sélecteurs pour le contraste élevé et les couleurs forcées ; `!important` du mouvement réduit ; palette non réexportée ; `color()` validé sur le thème clair ; familles d'utilitaires et colonnes 1 à 6 par point de rupture.
 
@@ -617,3 +620,31 @@ Dans la page de test, deux défauts introduits dans la feuille compilée : retir
 **Correction en S1-15 (#36)**. Les maquettes haute fidélité ont révélé qu'une zone `[data-nyx-theme]` redéfinissait les `--nyx-color-*` sans changer la couleur du texte : celle-ci est héritée de `body`, déjà calculée. La couche `elements` redéclare donc `color` et `background-color` sur `[data-nyx-theme]`. SASS-NAV-07 lit la couleur d'un texte simple dans les zones claire et sombre de la page : en échec avant la correction, réussi après. Un cas de compilation essayé pour ce défaut a été retiré, car il réussissait même sans la correction : le sélecteur `[data-nyx-theme]` existait déjà dans une liste de sélecteurs.
 
 **Vérifié sur un clone neuf** : le service `sass` compile la feuille du jeu au démarrage ; nginx sert `/assets/css/app.css` en `text/css`, sans `px`, avec la pile des titres de la charte et les règles de thème ; les tests SASS passent par la commande documentée ; script de vérification sans échec ; journal : 0 erreur. Projet supprimé ensuite.
+
+## 12. Écarts entre la conception et le code des composants (S2-10, #47)
+
+Code : [src/components/](../../frameworks/nyx-sass/src/components/), un fichier par bloc. Comportement : [nyx-js.md § 6.5](nyx-js.md#65-les-composants-dinterface-srcui-s2-10-47).
+
+**Réglages d'un bloc.** Un bloc lit des propriétés CSS à son nom, avec une valeur par défaut. Une variante ou l'application change la propriété, pas la règle :
+
+| Bloc | Propriétés |
+|---|---|
+| Bouton | `--nyx-button-bg`, `-bg-hover`, `-border`, `-text` |
+| Tuile | `--nyx-tile-padding` |
+| Choix | `--nyx-choice-min` (largeur minimale d'un choix) |
+| Avatar | `--nyx-avatar-size`, `-bg` |
+| Fenêtre | `--nyx-modal-size` |
+| Tableau | `--nyx-table-cell-padding`, `-stripe` |
+| Compte à rebours | `--nyx-countdown-tone`, `-ratio` (part restante, écrite par nyx-js) |
+| Bandeau, notification | `--nyx-banner-tone`, `--nyx-banner-bg`, `--nyx-toast-tone` |
+
+| Conception | Code livré | Raison |
+|---|---|---|
+| 14 blocs | 14 blocs, plus `.nyx-toaster` (la pile) et `.nyx-table-scroll` (zone de défilement) dans les fichiers `toast` et `table` | Ces deux conteneurs n'ont de sens qu'avec leur bloc |
+| Espacements des tuiles selon l'écran (charte) | Aucune media query de largeur dans les composants ; le jeu change `--nyx-tile-padding` à partir de `lg` | Le framework ne connaît pas les écrans de l'application (**à valider**) |
+| Pastille et compteur : `nyx-chip` et `nyx-count` dans les styles d'attente | Un seul bloc `.nyx-badge`, avec `--neutral` et `--count` | Ce sont les noms de l'inventaire |
+| Avatar `--sm` de 1.5rem | 1.5rem (les styles d'attente avaient 1.75rem) | Retour à l'inventaire |
+| Survol stylé partout | Survol dans `@media (hover: hover)` | Sur un écran tactile, le style de survol resterait après l'appui |
+| Couleurs forcées non précisées | Onglet actif et bouton en chargement traités à part | Sans cela, l'onglet actif ne se distinguait pas et le bouton semblait vide |
+
+**Vérifié.** 32 contrôles de compilation (26 avant) : les 14 blocs sont présents, aucun sélecteur de balise dans les composants, préfixe configurable. La page [ui.html](../../frameworks/nyx-js/tests/browser/ui.html) contrôle le rendu réel (JS-UI-NAV-01 à 10). La feuille complète fait 39 481 octets (style étendu), celle du jeu 51 540 octets compressée, écrans compris.

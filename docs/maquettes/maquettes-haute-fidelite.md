@@ -94,5 +94,5 @@ En construisant la partie de nuit, une zone `[data-nyx-theme]` gardait la couleu
 
 ## 7. Suite
 
-- **S2-10** : composants de nyx-sass à partir des prototypes (§ 1) ; **S2-11** : composants du jeu et écrans de l'application.
+- **S2-10** : livré, composants de nyx-sass à partir des prototypes (§ 1) ; les maquettes gardent leurs propres prototypes, pour rester la référence visuelle d'origine ; **S2-11** : composants du jeu et écrans de l'application.
 - **S4-01, S4-04** : cahier de tests manuels d'accessibilité et audit RGAA, sur l'application et non plus sur les maquettes.

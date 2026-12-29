@@ -44,7 +44,7 @@ Ordre de lecture conseillé : du jeu (A1) vers la technique (A2, A3), puis l'int
 
 | Document | Ce qu'il établit | Ticket |
 |---|---|---|
-| [charte.md](../maquettes/charte.md) | Logo, palette, thème nuit, 4 sièges (couleur + forme + lettre), typographie, icônes ; 110 contrastes vérifiés | S0-17 |
+| [charte.md](../maquettes/charte.md) | Logo, palette, thème nuit, 4 sièges (couleur + forme + lettre), typographie, icônes ; 149 contrastes vérifiés | S0-17 |
 | [composants.md](../maquettes/composants.md) | 29 composants (14 génériques `nyx-`, 15 du jeu `ludo-`), états, rôles ARIA, clavier | S0-18 |
 | [maquettes-basse-fidelite.md](../maquettes/maquettes-basse-fidelite.md) | 16 maquettes (8 écrans × ordinateur et mobile), ordre de tabulation annoté sur toutes | S0-19 |
 
@@ -211,7 +211,7 @@ Exemple : un thème saisonnier.
 | Liens et ancres Markdown de `docs/` | Vérifiés par script, voir la [revue](../pilotage/revues/sprint-0.md#4-campagne-de-vérification-du-sprint) |
 | Diagrammes Mermaid | Validés par l'analyseur officiel de Mermaid |
 | Contrat OpenAPI | Redocly : 0 erreur, 0 avertissement (S0-11, S0-15) |
-| Contrastes de la charte | `scripts/contraste-tokens.mjs` : 110 couples, 0 échec |
+| Contrastes de la charte | `scripts/contraste-tokens.mjs` : 149 couples, 0 échec (110 avant S2-10) |
 | Identifiants de cas de test du backlog | Alignés sur la stratégie de tests (corrigés à cette revue) |
 
 ## 6. Ce qui reste ouvert après J3

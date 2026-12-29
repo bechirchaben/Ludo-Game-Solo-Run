@@ -62,3 +62,4 @@ Trois choix sont liés :
 - ⚠️ Les propriétés personnalisées ne marchent pas dans les conditions `@media`. Les points de rupture restent donc des variables SASS.
 - ⚠️ Les valeurs de couleur restent provisoires jusqu'à la charte (S0-17). Les noms des tokens, eux, sont figés.
   - *Mise à jour du 22/12/2026* : la [charte](../maquettes/charte.md) confirme les valeurs sans changement et étend le script (thème nuit du jeu, sièges, zones teintées : 110 couples, 0 échec).
+  - *Mise à jour du 29/12/2026* (S2-10) : les composants ajoutent 13 couples par thème : 149 couples, 0 échec.

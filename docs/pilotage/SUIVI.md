@@ -6,20 +6,20 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 29/12/2026 (session 29) |
-| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-08 terminés, S2-09 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 29/12/2026 (session 30) |
+| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-09 terminés, S2-10 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | v0.2.0 des frameworks et revue du Sprint 2 le 06/01 (v0.1.0 publiée le 27/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S2-09** (#46) : valider les choix de l'écran de partie, voir [decisions.md](decisions.md), puis fusionner la PR :
-   - choix en deux temps sur le plateau, jeu direct depuis la liste ;
-   - ordre des blocs sur mobile : plateau et actions avant les joueurs ;
-   - focus rendu à la consigne du tour après chaque action.
+1. **S2-10** (#47) : valider les choix des composants, voir [decisions.md](decisions.md), puis fusionner la PR :
+   - les avertissements restent affichés, comme les erreurs ;
+   - la pile de notifications s'annonce elle-même jusqu'à S3-09 ;
+   - fenêtre modale confiée au `<dialog>` du navigateur.
 2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S2-10** (#47) : nyx-sass, 12 composants et styles propres au jeu.
+3. **S2-11** (#48) : prochain ticket du Sprint 2.
 4. **Points laissés par S1-01, S1-05 et S2-02 à S2-06** :
    - étape 3 de `/state` (échéance dépassée : action automatique) avec S3-04 ; le réveil du client à l'échéance est prêt et testé, mais sans effet d'ici là ;
    - commandes `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune (`rooms:expire` livrée par S2-05) ;
@@ -28,10 +28,29 @@
    - webhook « nouveau joueur » : l'événement `UserRegistered` existe, l'envoi signé vers n8n arrive avec S2-12 ;
    - secret HMAC côté n8n sans `$env` (S2-12) ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
+   - `Toaster` : passer par la file d'annonces (prop `announce`) et retirer `role="status"` avec S3-09 ;
    - durée des parties : à mesurer de nouveau avec les cartes (Sprint 3).
 5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 30 — 29/12/2026 — Composants de nyx-sass et de nyx-js (S2-10)
+**Fait** :
+- **Ouverture.** PR #131 fusionnée (#46 terminé), choix de l'écran de partie validés ; #47 passé en cours, branche `feat/47-composants-sass`.
+- **nyx-sass** ([components/](../../frameworks/nyx-sass/src/components/)) : 14 blocs BEM, réglables par propriétés CSS.
+- **nyx-js** ([src/ui/](../../frameworks/nyx-js/src/ui/)) : `Modal`, `Tabs`, `Toaster`, `Countdown`, `Disclosure`.
+- **Jeu** : `_composants-provisoires.scss` supprimé ; confirmation de départ en `Modal`, notifications en `Toaster`, avec une icône par type.
+- **Contrastes** : 149 couples, 0 échec ; thème nuit et sièges lus dans le SASS du jeu.
+- **Tests** : 38 tests JS ajoutés (JS-UI-01 à 05), 357 au total ; 32 contrôles SASS ; page `ui.html` (JS-UI-NAV-01 à 10) sous 6 réglages, dans la CI.
+- **Contre-épreuves** : 70 mutants, 70 détectés.
+- **Vérifié dans Chrome** (hors CI) : salon, salle d'attente, écran de partie, synchronisation, et une partie complète à 3 navigateurs.
+- **Documents mis à jour** : decisions.md, EXIGENCES, nyx-sass.md, nyx-js.md, composants.md, charte.md, strategie-tests.md, integration-continue.md.
+
+**En cours** : PR de S2-10 en revue.
+
+**Prochaine étape** : valider les choix de S2-10, fusionner, puis S2-11.
+
+**Blocages** : aucun. Réponse de S0-01 attendue avant le 31/12.
 
 ### Session 29 — 29/12/2026 — Écran de partie : plateau accessible et aperçu des coups (S2-09)
 **Fait** :

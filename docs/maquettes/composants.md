@@ -109,7 +109,7 @@ Cinq composants génériques ont un comportement qui serait réécrit à chaque 
 - **Usage** : confirmation d'une action grave (abandonner la partie, supprimer son compte), signalement d'un message, règles du jeu.
 - **Variantes** : `--sm` (confirmation), `--lg` (règles).
 - **Élément** : `<dialog>` ouvert par `showModal()`, `aria-labelledby` vers son titre.
-- **Clavier** : Échap ferme ; le focus est piégé dans la fenêtre (`FocusManager.trap()`) ; à l'ouverture, le focus va au premier champ, ou au bouton **le moins dangereux** pour une confirmation ; à la fermeture, il revient au bouton qui l'a ouverte.
+- **Clavier** : Échap ferme ; le focus reste dans la fenêtre (comportement natif de `<dialog>`) ; à l'ouverture, le focus va au premier champ, ou au bouton **le moins dangereux** pour une confirmation ; à la fermeture, il revient au bouton qui l'a ouverte.
 - **Règle** : une partie en cours **continue** derrière la fenêtre (le minuteur tourne). Les fenêtres sont donc évitées pendant son propre tour, sauf pour l'abandon.
 
 ### G6 — Notification `.nyx-toast` · `Toaster`
@@ -317,5 +317,5 @@ Lecture rapide : E1 couvre les deux routes `/connexion` et `/inscription` ; E2 a
 - **S0-19** : maquettes fil de fer des 7 écrans, construites uniquement avec ces composants (vérification par la matrice du § 5).
 - **S1-14 / S2-10** : tokens puis blocs `nyx-` ; composants `src/ui/` de nyx-js (D3).
 - **S2-09** : livré ; plateau (L1 à L3), dé (L6), main en lecture seule (L7), coups possibles (L10), journal (L11). Sur mobile, l'ordre est plateau, actions, main, joueurs, journal.
-- **S2-10** : les autres composants.
+- **S2-10** : livré ; les 14 blocs `nyx-` et les 5 composants de `src/ui/`. Écarts : [nyx-sass.md § 12](../architecture/nyx-sass.md#12-écarts-entre-la-conception-et-le-code-des-composants-s2-10-47) et [nyx-js.md § 6.5](../architecture/nyx-js.md#65-les-composants-dinterface-srcui-s2-10-47). `Tabs`, `Countdown` et `Disclosure` attendent leurs écrans (S3-04 et suivants).
 - **S4-04** : audit RGAA ; chaque fiche ci-dessus sert de liste de contrôle (rôle, clavier, annonces).

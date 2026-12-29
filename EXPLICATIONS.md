@@ -53,6 +53,7 @@
 | 29/12/2026 | 27 — Moteur de règles : Ludo classique (S2-07) | Choix de la synchronisation validés ; ajout de §4.30 « Le moteur de règles : décider, enregistrer, rejouer » ; §5.19 complété ; §9 : questions 96 à 99 |
 | 29/12/2026 | 28 — Actions de jeu par l'API, victoire à 2 personnages (S2-08) | Choix du moteur validés ; ajout de §4.31 « Jouer un coup par l'API : verrou, version, clé d'idempotence, journal » ; §4.30 et §5.19 mis à jour ; §9 : questions 100 à 104 |
 | 29/12/2026 | 29 — Écran de partie : plateau accessible et aperçu des coups (S2-09) | Choix des actions de jeu validés ; ajout de §4.32 « L'écran de partie : plateau au clavier, aperçu local, une seule action » ; §5.19 mis à jour ; §9 : questions 105 à 109 |
+| 29/12/2026 | 30 — Composants de nyx-sass et de nyx-js (S2-10) | Choix de l'écran de partie validés ; ajout de §4.33 « Les composants : l'apparence dans nyx-sass, le comportement dans nyx-js » ; §4.25 et §5.17 mis à jour ; §9 : questions 110 à 114 |
 
 ## Sommaire
 
@@ -1751,7 +1752,7 @@ Le paramètre `retour` est un piège classique : `/connexion?retour=https://site
 
 **La session dans le navigateur.** `session.js` garde le jeton et un profil réduit (identifiant, pseudonyme, avatar, rôle) dans `localStorage`, **sans l'e-mail** : une donnée personnelle de moins lisible par un script injecté. Si `localStorage` est indisponible (navigation privée stricte), la session vit en mémoire au lieu de faire planter l'application.
 
-**Les styles.** Les composants de nyx-sass (bouton, champ, bandeau) arrivent en S2-10. En attendant, `_composants-provisoires.scss` reprend les classes `.nyx-*` des maquettes, avec les tokens du jeu : les écrans de S2-10 n'auront pas à changer leurs classes.
+**Les styles.** Les composants de nyx-sass (bouton, champ, bandeau) sont arrivés en S2-10 (§ 4.33). En attendant, un fichier d'attente reprenait les classes `.nyx-*` des maquettes : les écrans n'ont presque pas changé quand il a été supprimé.
 
 **Comment c'est testé.** La nouvelle classe `ApiTestCase` fabrique une vraie requête HTTP (`Request::create`) et la fait passer dans le noyau, avec ses middlewares, son routeur et la base PostgreSQL de test. L'horloge est figée (`FrozenClock`) : le test avance le temps de 61 min, de 25 h, sans attendre.
 - **INT-AUTH-01** : inscription, profil exact, aucun hash ni jeton en base en clair, événement émis après validation ; chaque règle de validation ; 409 sur les deux champs.
@@ -2180,6 +2181,53 @@ La logique est dans des fonctions pures : elle se teste avec `node --test`, en m
 
 **Ce qui n'est pas livré ici.** Jouer une carte (S3-02) et une capacité (S3-03) : la main est visible, sans bouton. Le minuteur et l'abandon (S3-04), l'écran de fin complet (S3-06), la file d'annonces (S3-09).
 
+### 4.33 Les composants : l'apparence dans nyx-sass, le comportement dans nyx-js (S2-10)
+
+> Fichiers : [components/](frameworks/nyx-sass/src/components/) (14 blocs), [src/ui/](frameworks/nyx-js/src/ui/) (5 composants), [toasts.js](apps/ludo/web/src/ui/toasts.js), [room-page.js](apps/ludo/web/src/pages/room-page.js). Tests : [cas SASS](frameworks/nyx-sass/tests/cases/), [tests/ui/](frameworks/nyx-js/tests/ui/), page [ui.html](frameworks/nyx-js/tests/browser/ui.html).
+
+**Le problème.** Depuis S2-02, les écrans utilisaient des styles d'attente écrits dans l'application (`_composants-provisoires.scss`). Le framework SASS n'avait donc aucun composant, et un autre projet aurait dû tout réécrire. Ce fichier est supprimé : les 14 blocs sont dans nyx-sass.
+
+**Qui fait quoi.**
+
+| Couche | Contient | Exemple |
+|---|---|---|
+| nyx-sass | L'apparence d'un élément générique | `.nyx-button`, `.nyx-modal` |
+| nyx-js | Le comportement qu'on réécrirait à chaque fois | `Modal`, `Tabs` |
+| Application | Ce qui n'existe que dans ce jeu | `.ludo-board`, `.ludo-seat` |
+
+Neuf blocs sur quatorze n'ont **pas de JavaScript** : un bouton ou un tableau HTML sait déjà se comporter. Les cinq composants de nyx-js produisent exactement les classes de nyx-sass.
+
+**Régler un bloc sans le réécrire.** Chaque bloc lit des propriétés CSS à son nom, avec une valeur par défaut. Le bouton lit `--nyx-button-bg` ; la variante « danger » ne fait que changer cette valeur. L'application fait pareil : elle agrandit les tuiles sur grand écran avec une seule ligne, `--nyx-tile-padding`. Le framework n'a donc aucune media query de largeur dans ses composants : c'est l'application qui connaît ses écrans.
+
+**Des classes seulement.** Un sélecteur comme `button { … }` toucherait tous les boutons de la page, y compris ceux du plateau. Les composants ne visent donc que des classes. Un test le vérifie.
+
+**La fenêtre (`Modal`).** Elle utilise l'élément `<dialog>` et sa méthode `showModal()`. Le navigateur fait alors le travail difficile : il rend le reste de la page inaccessible, garde le focus dans la fenêtre, la ferme avec Échap et rend le focus au bouton de départ. La conception prévoyait de l'écrire à la main (`FocusManager.trap()`) : c'était inutile. Le composant relie seulement cet état à la prop `open`. Dans « Quitter la salle ? », le bouton « Rester » est le premier, donc c'est lui qui reçoit le focus.
+
+**Les onglets (`Tabs`).** Tab entre sur l'onglet actif, les flèches changent d'onglet, Début et Fin vont aux extrémités. La touche est traduite en onglet par une fonction pure, `tabTarget`. Les panneaux cachés restent dans la page avec `hidden` : un texte commencé dans une discussion n'est pas perdu.
+
+**Les notifications (`Toaster`).**
+- Trois au plus, les plus récentes.
+- Une réussite ou une information part après 5 s. Un avertissement ou une erreur **reste** jusqu'à ce qu'on la ferme : on doit avoir le temps de la lire.
+- La souris ou le focus sur la pile arrête tous les délais ; ils repartent ensuite de 5 s.
+- Chaque type a sa couleur **et** son icône.
+
+**Le compte à rebours (`Countdown`).** Il reçoit une **échéance**, pas une durée. À chaque affichage, il calcule « échéance moins maintenant ». S'il retirait 1 toutes les secondes, il prendrait du retard dans un onglet caché, où le navigateur ralentit les minuteurs. L'horloge peut être celle du serveur. Il signale 10 s et 5 s une seule fois chacun. Il servira au minuteur de tour (S3-04).
+
+**Le panneau repliable (`Disclosure`).** Un titre qui contient un bouton avec `aria-expanded`, et un contenu masqué par `hidden`. Il servira au journal et à la discussion.
+
+**Vérifier ce que Node ne voit pas.** Un test Node ne sait pas si un élément est visible. La page `ui.html` affiche tous les composants et se contrôle elle-même dans Chrome : cibles assez grandes, contenu masqué vraiment masqué, focus rendu, jauge appliquée malgré la CSP. Elle passe sous 6 réglages, de 320 à 1280 de large, dont le mode sombre et les couleurs forcées. La CI la lance à chaque PR.
+
+**Trois défauts vus à l'écran, pas par les tests :**
+- la pastille neutre était invisible sur le fond sombre : elle a maintenant une bordure ;
+- l'en-tête d'un tableau triable était trop haut ;
+- en couleurs forcées, un bouton en chargement semblait vide.
+
+**Les contrastes.** Un composant crée de nouveaux couples de couleurs : le texte d'un bandeau, un bouton survolé. Le script en vérifie 13 de plus par thème, soit **149 couples, 0 échec**. Il lit aussi le thème nuit et les sièges dans le SASS du jeu : il n'y a plus de copie à tenir à jour.
+
+**Contre-épreuves.** 70 défauts introduits exprès dans les composants, 70 détectés. La première série en laissait passer six : cinq tests ont été renforcés, et une condition inutile de `Modal` a été retirée.
+
+**Ce qui n'est pas livré ici.** `Tabs`, `Countdown` et `Disclosure` sont prêts et testés, mais aucun écran du jeu ne les utilise encore. La file d'annonces arrive en S3-09 : d'ici là, la pile de notifications est elle-même une région `role="status"`.
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -2337,6 +2385,7 @@ Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation court
 - **`!default` et `with`** : les maps du framework sont des valeurs par défaut ; l'application les remplace au premier `@use 'nyx' with (...)`.
 - **Ta règle perso** : tout en `rem`, jamais de `px`. `nyx.rem(24)` → `1.5rem` ; `nyx.rem(24px)` → erreur de compilation.
 - **Réalisé en S1-14** : 7 fonctions, 9 mixins, thèmes, préférences d'accessibilité, grille, utilitaires ; voir §4.21.
+- **Réalisé en S2-10** : 14 composants, réglables par des propriétés CSS à leur nom ; voir §4.33.
 
 ### 5.18 Accessibilité (RGAA)
 - **Clavier** : tout doit être faisable sans souris. Le plateau est une grille où l'on se déplace avec les flèches, Entrée pour sélectionner.
@@ -2577,3 +2626,8 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 107. L'aperçu des coups est calculé par le client : un tricheur peut-il en profiter ? (Non. L'aperçu ne sert qu'à l'affichage. Le client envoie seulement « déplacer le Mage » ; le serveur recalcule la case d'arrivée et refuse un coup illégal. Les règles PHP et JavaScript passent les mêmes 42 cas.)
 108. Que se passe-t-il si la connexion coupe juste après l'envoi d'un coup ? (Le client ne sait pas s'il a été joué. Il garde la clé d'idempotence : redemander la même action renvoie la même clé, et le serveur ne joue pas deux fois.)
 109. Pourquoi `aria-disabled` et pas `disabled` sur les boutons pendant l'envoi ? (Un bouton `disabled` perd le focus : un joueur au clavier serait renvoyé au début de la page. Avec `aria-disabled`, le focus reste, l'état est annoncé, et c'est le code qui ignore l'appui.)
+110. Pourquoi séparer les composants entre deux frameworks ? (nyx-sass donne l'apparence, nyx-js le comportement. Neuf blocs sur quatorze n'ont pas besoin de JavaScript : un bouton HTML sait déjà se comporter.)
+111. Comment le focus reste-t-il dans la fenêtre modale ? (C'est le navigateur qui s'en charge : `<dialog>` ouvert par `showModal()` rend le reste de la page inerte, se ferme avec Échap et rend le focus au bouton de départ. J'avais prévu de l'écrire, c'était inutile.)
+112. Pourquoi une erreur ne disparaît-elle pas toute seule ? (Critère 2.2.1 des WCAG : laisser assez de temps pour lire. Une réussite part après 5 s, une erreur ou un avertissement reste jusqu'à ce qu'on ferme.)
+113. Pourquoi le compte à rebours reçoit-il une échéance et pas une durée ? (Un onglet caché ralentit ses minuteurs : en retirant 1 à chaque seconde, il prendrait du retard. En recalculant « échéance moins maintenant », il est toujours juste.)
+114. Comment l'application change-t-elle un composant sans modifier le framework ? (Par une propriété CSS : `--nyx-tile-padding` agrandit les tuiles sur grand écran. Le framework garde la règle, l'application donne la valeur.)

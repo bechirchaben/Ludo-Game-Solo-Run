@@ -54,6 +54,7 @@
 | 29/12/2026 | 28 — Actions de jeu par l'API, victoire à 2 personnages (S2-08) | Choix du moteur validés ; ajout de §4.31 « Jouer un coup par l'API : verrou, version, clé d'idempotence, journal » ; §4.30 et §5.19 mis à jour ; §9 : questions 100 à 104 |
 | 29/12/2026 | 29 — Écran de partie : plateau accessible et aperçu des coups (S2-09) | Choix des actions de jeu validés ; ajout de §4.32 « L'écran de partie : plateau au clavier, aperçu local, une seule action » ; §5.19 mis à jour ; §9 : questions 105 à 109 |
 | 29/12/2026 | 30 — Composants de nyx-sass et de nyx-js (S2-10) | Choix de l'écran de partie validés ; ajout de §4.33 « Les composants : l'apparence dans nyx-sass, le comportement dans nyx-js » ; §4.25 et §5.17 mis à jour ; §9 : questions 110 à 114 |
+| 29/12/2026 | 31 — Mini-application de démonstration (S2-11) | Choix des composants validés ; ajout de §4.34 « La mini-application : prouver que les frameworks sont génériques » ; §9 : questions 115 à 117 |
 
 ## Sommaire
 
@@ -2228,6 +2229,38 @@ Neuf blocs sur quatorze n'ont **pas de JavaScript** : un bouton ou un tableau HT
 
 **Ce qui n'est pas livré ici.** `Tabs`, `Countdown` et `Disclosure` sont prêts et testés, mais aucun écran du jeu ne les utilise encore. La file d'annonces arrive en S3-09 : d'ici là, la pile de notifications est elle-même une région `role="status"`.
 
+### 4.34 La mini-application : prouver que les frameworks sont génériques (S2-11)
+
+> Fichiers : [apps/todo-demo/](apps/todo-demo/README.md) ([tasks.js](apps/todo-demo/src/tasks.js), [components.js](apps/todo-demo/src/components.js), [pages.js](apps/todo-demo/src/pages.js), [main.js](apps/todo-demo/src/main.js)), [demo.mjs](scripts/demo.mjs). Tests : [tasks.test.js](apps/todo-demo/tests/tasks.test.js).
+
+**Le problème.** Dire « mon framework est générique » ne prouve rien si une seule application l'utilise. Il en faut une deuxième, sans rapport avec le jeu : une liste de tâches, en moins de 300 lignes. Elle en fait 243.
+
+**Ce qu'elle utilise.**
+
+| Brique | Dans l'application |
+|---|---|
+| Store | Un reducer pur : ajouter, modifier, supprimer, notifier |
+| Routeur | La liste (`/`), le filtre (`/?filtre=a-faire`), une tâche (`/taches/2`), la page introuvable |
+| Composants | Formulaire, ligne de tâche ; `Modal` et `Toaster` repris de nyx-js |
+| type_checker | `static props` : une tâche sans titre lève une erreur en développement |
+| nyx-sass | Tous les styles ; l'application n'ajoute que deux règles de mise en page |
+
+**Le vrai résultat** : je n'ai pas eu à modifier une seule ligne des frameworks. S'il avait fallu, c'est qu'une idée du jeu s'y était glissée.
+
+**Le trajet d'une action.** On valide « Écrire le plan ». Le formulaire envoie `{ type: 'add', title }` au store. Le reducer renvoie un nouvel état. Deux abonnés réagissent : la page se redessine, et `main.js` enregistre les tâches dans le navigateur. Le formulaire ne connaît ni la liste, ni le stockage.
+
+**Le filtre est dans l'adresse.** On peut recharger la page, partager le lien ou revenir en arrière : le filtre reste. S'il était dans l'état du composant, il serait perdu.
+
+**Lire un stockage abîmé.** Les données du navigateur peuvent être refusées, vides ou modifiées à la main. `loadTasks` écarte tout élément mal formé et ne fait jamais planter la page.
+
+**Un détail de focus.** Dans « À faire », cocher une tâche la fait disparaître, avec la case qui avait le focus. Un utilisateur au clavier serait renvoyé en haut du document. L'application met alors le focus sur le titre.
+
+**Fonctionne sans le jeu.** `node scripts/demo.mjs` sert seulement l'application et nyx-js, avec la même politique de sécurité que nginx. Ni PHP, ni base de données, ni Docker. La CI y joue un parcours complet dans Chrome à chaque PR, et le contrôle STAT-07 refuse 300 lignes ou plus, ou une mention du jeu.
+
+**Un test instable, et pourquoi.** Mon parcours échouait une fois sur deux. Après Échap, le navigateur ferme la fenêtre tout de suite, mais prévient l'application quelques millisecondes plus tard ; le script appuyait déjà sur Entrée. Il attend maintenant cet événement. Augmenter un délai au hasard aurait seulement caché le problème.
+
+**Contre-épreuves.** 25 défauts introduits exprès, 25 détectés. La première série en laissait passer trois : deux contrôles ont été ajoutés et une condition inutile retirée.
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -2631,3 +2664,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 112. Pourquoi une erreur ne disparaît-elle pas toute seule ? (Critère 2.2.1 des WCAG : laisser assez de temps pour lire. Une réussite part après 5 s, une erreur ou un avertissement reste jusqu'à ce qu'on ferme.)
 113. Pourquoi le compte à rebours reçoit-il une échéance et pas une durée ? (Un onglet caché ralentit ses minuteurs : en retirant 1 à chaque seconde, il prendrait du retard. En recalculant « échéance moins maintenant », il est toujours juste.)
 114. Comment l'application change-t-elle un composant sans modifier le framework ? (Par une propriété CSS : `--nyx-tile-padding` agrandit les tuiles sur grand écran. Le framework garde la règle, l'application donne la valeur.)
+115. Comment prouves-tu que tes frameworks sont génériques ? (Par une deuxième application sans rapport avec le jeu : une liste de tâches de 243 lignes. Je n'ai rien eu à changer dans les frameworks pour l'écrire, et la CI la vérifie à chaque PR.)
+116. Pourquoi mettre le filtre dans l'adresse plutôt que dans l'état du composant ? (Il survit au rechargement, au bouton « Précédent » et au partage du lien. L'adresse est déjà un état : le routeur le lit.)
+117. Que prouve la mini-application, et que ne prouve-t-elle pas ? (Que nyx-js et nyx-sass servent ailleurs. Elle n'a pas de serveur, donc elle ne dit rien de nyx-php.)

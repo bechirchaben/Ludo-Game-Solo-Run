@@ -691,3 +691,12 @@
   - Trois composants sur cinq ne servent encore à aucun écran : leur interface pourra bouger au Sprint 3.
   - La pile de notifications est sa propre région live, contrairement à la décision D4 : à reprendre en S3-09.
   - Toujours aucune écoute avec un vrai lecteur d'écran (S4-04).
+
+**Session 31 — Mini-application de démonstration (S2-11)** :
+- **Prompt** : « oui, fusionne la PR #132 et passe au ticket S2-11 ».
+- **Résultat** : liste de tâches en 243 lignes, script qui la sert et la vérifie, contrôle STAT-07.
+- **Vérification** : 7 tests, 16 contrôles dans Chrome, 25 mutants détectés sur 25.
+- **Corrections** :
+  - première série de mutants : 3 survivants ; deux contrôles ajoutés au parcours, une condition inutile retirée ;
+  - parcours instable (2 échecs sur 4) : il appuyait sur Entrée avant l'événement `close` de la fenêtre. Il l'attend maintenant ; 12 passages sur 12 ensuite.
+- **Analyse critique** : l'application prouve la généricité de nyx-js et nyx-sass, pas celle de nyx-php, qu'elle n'utilise pas.

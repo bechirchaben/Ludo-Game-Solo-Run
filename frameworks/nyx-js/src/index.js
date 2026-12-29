@@ -17,3 +17,8 @@ export { HttpClient, createIdempotencyKey } from './http/http-client.js';
 export { HttpError } from './http/http-error.js';
 export { Poller } from './sync/poller.js';
 export { T, checkArgs, checkProps } from './types/types.js';
+export { Modal } from './ui/modal.js';
+export { Tabs } from './ui/tabs.js';
+export { Toaster } from './ui/toaster.js';
+export { Countdown } from './ui/countdown.js';
+export { Disclosure } from './ui/disclosure.js';

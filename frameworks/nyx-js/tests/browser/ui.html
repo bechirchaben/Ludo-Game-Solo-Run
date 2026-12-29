@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nyx : composants d'interface</title>
+  <!-- Galerie et page de test des 14 composants de nyx-sass et des 5 composants de nyx-js (S2-10).
+       1. Compiler la feuille : les tests de compilation de nyx-sass écrivent dist/nyx.css.
+       2. Servir le dépôt en HTTP, ouvrir frameworks/nyx-js/tests/browser/ui.html.
+       ?racine=light ou ?racine=dark impose un thème ; ?ouvert=modal garde la fenêtre ouverte.
+       Aucun script ni style en ligne : la page fonctionne sous la CSP de nginx. -->
+  <link rel="stylesheet" href="../../../nyx-sass/dist/nyx.css">
+  <link rel="stylesheet" href="ui.page.css">
+  <script type="module" src="ui.page.js"></script>
+</head>
+<body>
+  <main class="nyx-o-container nyx-o-stack">
+    <h1>Composants d'interface</h1>
+    <p id="summary" role="status">Vérifications en cours…</p>
+    <ul id="results"></ul>
+    <div id="stage"></div>
+  </main>
+</body>
+</html>

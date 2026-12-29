@@ -5,18 +5,21 @@ import { AppHeader } from '../ui/app-header.js';
 import { icon } from '../ui/icon.js';
 import { Toasts } from '../ui/toasts.js';
 import { AccountForm } from './account-form.js';
+import { createLobbyPage } from './lobby-page.js';
 import { createProfilePage } from './profile-page.js';
+import { createRoomPage } from './room-page.js';
 
 /**
- * Pages de l'application (S2-02 : E1 Connexion, inscription, salon provisoire ; S2-03 : E6 Profil).
+ * Pages de l'application (S2-02 : E1 Connexion et inscription ; S2-03 : E6 Profil ;
+ * S2-04 : E2 Salon et première version de la salle d'attente E3).
  *
  * Les pages sont fabriquées avec les services de l'application (session, notifications,
  * API) : pas de variable globale, et un test peut leur passer des doublures. Le routeur
  * leur donne en plus params, query, url et router.
  *
- * @param {{ session: object, notices: object, accounts: object }} services
+ * @param {{ session: object, notices: object, accounts: object, lobby: object, rooms: object }} services
  */
-export function createPages({ session, notices, accounts }) {
+export function createPages({ session, notices, accounts, lobby, rooms }) {
   /** Gabarit commun : en-tête, contenu principal (cible du lien d'évitement), notifications. */
   const layout = (header, ...content) => [
     header,
@@ -119,23 +122,6 @@ export function createPages({ session, notices, accounts }) {
     }
   }
 
-  /** Salon provisoire : la liste des parties arrive avec S2-04. */
-  class LobbyPage extends Component {
-    constructor(props) {
-      super(props);
-      this.state = { leaving: false };
-    }
-
-    render() {
-      const user = session.user();
-      return fragment(layout(memberHeader(this, 'salon'),
-        h('h1', null, 'Salon'),
-        h('section', { class: 'nyx-tile' },
-          h('p', null, `Bienvenue, ${user?.nickname ?? ''}. Vous êtes connecté.`),
-          h('p', { class: 'ludo-muted' }, 'La liste des parties ouvertes et la création de partie arrivent au prochain incrément (ticket S2-04).'))));
-    }
-  }
-
   class NotFoundPage extends Component {
     render() {
       return fragment(layout(h(AppHeader, { user: session.user() ?? undefined }),
@@ -145,6 +131,8 @@ export function createPages({ session, notices, accounts }) {
   }
 
   const ProfilePage = createProfilePage({ session, notices, accounts, layout, fragment, memberHeader });
+  const LobbyPage = createLobbyPage({ session, notices, lobby, rooms, layout, fragment, memberHeader });
+  const RoomPage = createRoomPage({ session, notices, accounts, lobby, rooms, layout, fragment, memberHeader });
 
-  return { LoginPage, RegisterPage, LobbyPage, ProfilePage, NotFoundPage };
+  return { LoginPage, RegisterPage, LobbyPage, RoomPage, ProfilePage, NotFoundPage };
 }

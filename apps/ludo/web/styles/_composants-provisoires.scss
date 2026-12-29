@@ -92,3 +92,26 @@
 // Sur le fond teinté de l'option cochée, le disque de l'avatar reprend la couleur de surface.
 .nyx-choice__input:checked ~ .nyx-avatar { background-color: nyx.color(surface); }
 .nyx-choice__input:checked ~ .nyx-choice__check { visibility: visible; }
+
+// Variante en deux colonnes égales (visibilité publique / privée, S2-04), avec une aide sous le libellé.
+.nyx-choice--segmented .nyx-choice__options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nyx-choice__help { display: block; color: nyx.color(text-muted); font-size: nyx.font-size(sm); font-weight: var(--nyx-font-weight-regular); }
+
+// Bandeau d'avertissement (connexion perdue, S2-04) : icône et texte, en plus de la couleur.
+.nyx-banner--warning { border-inline-start-color: nyx.color(warning); background-color: nyx.color(warning-soft); > .ludo-icon { color: nyx.color(warning); } }
+
+// Pastille (G10, S2-04) : nombre de joueurs, rôle d'hôte, état « prêt ».
+.nyx-chip {
+  display: inline-flex; align-items: center; gap: nyx.space(1); padding: 0.125rem nyx.space(2);
+  border-radius: nyx.radius(full); background-color: nyx.color(primary-soft); color: nyx.color(text);
+  font-size: nyx.font-size(sm); font-weight: var(--nyx-font-weight-medium); white-space: nowrap;
+  > .ludo-icon { inline-size: 1em; block-size: 1em; }
+  &--muted { background-color: nyx.color(surface-sunken); }
+}
+
+// Compteur à côté d'un titre (« Parties ouvertes 4 »).
+.nyx-count {
+  display: inline-grid; place-items: center; min-inline-size: 1.5rem; padding: 0 nyx.space(1);
+  border-radius: nyx.radius(full); background-color: nyx.color(surface-sunken); color: nyx.color(text);
+  font-size: nyx.font-size(sm); font-variant-numeric: tabular-nums;
+}

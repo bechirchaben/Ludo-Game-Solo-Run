@@ -47,6 +47,7 @@
 | 27/12/2026 | 21 — Schéma SQL et jeu de démonstration (S2-01) | Choix de la CI validés ; ajout de §4.24 « Le schéma SQL et le jeu de démonstration » ; §9 : questions 77 à 79 |
 | 28/12/2026 | 22 — Comptes : inscription, connexion, déconnexion (S2-02) | Choix du schéma et du jeu de démonstration validés ; ajout de §4.25 « Les comptes : inscription, connexion, déconnexion » ; §9 : questions 80 à 82 |
 | 28/12/2026 | 23 — Profil : pseudonyme, avatar, statistiques (S2-03) | Choix des comptes validés ; ajout de §4.26 « Le profil : pseudonyme, avatar, statistiques » ; §9 : questions 83 à 85 |
+| 29/12/2026 | 24 — Salon : parties ouvertes, création, code d'invitation (S2-04) | Choix du profil validés ; ajout de §4.27 « Le salon : parties ouvertes, création, code d'invitation » ; §5.16 complété (`Poller` livré) ; §9 : questions 86 à 88 |
 
 ## Sommaire
 
@@ -1820,6 +1821,76 @@ Un PATCH **sans aucun champ** est refusé (422, règle `required` sur les deux c
 
 **Ce qui reste.** L'onglet « Historique » de la maquette arrive avec S3-06 (`GET /api/me/games`), la page des données personnelles avec S3-14, le profil public d'un autre joueur avec US-23.
 
+### 4.27 Le salon : parties ouvertes, création, code d'invitation (S2-04)
+
+> Fichiers : [LobbyController.php](apps/ludo/api/src/Lobby/LobbyController.php), [DatabaseGameRoomRepository.php](apps/ludo/api/src/Lobby/DatabaseGameRoomRepository.php), [RandomInviteCodeGenerator.php](apps/ludo/api/src/Lobby/RandomInviteCodeGenerator.php), [poller.js](frameworks/nyx-js/src/sync/poller.js) (nyx-js), [lobby-page.js](apps/ludo/web/src/pages/lobby-page.js), [room-page.js](apps/ludo/web/src/pages/room-page.js), [lobby.js](apps/ludo/web/src/lobby/lobby.js), [seat-marker.js](apps/ludo/web/src/ui/seat-marker.js), [_salon.scss](apps/ludo/web/styles/_salon.scss). Tests : [LobbyTest.php](apps/ludo/api/tests/Lobby/LobbyTest.php), [lobby.test.js](apps/ludo/web/tests/lobby.test.js), [poller.test.js](frameworks/nyx-js/tests/sync/poller.test.js).
+
+**Le problème.** Trois user stories : US-04 « voir les parties ouvertes **sans recharger** », US-05 « créer une partie publique ou privée », US-06 « rejoindre par code ». Le ticket fixe trois critères : une partie créée **apparaît chez les autres sans rechargement**, le **code privé est à usage contrôlé**, et les **filtres ne font aucun appel au serveur**.
+
+**Les trois routes.**
+
+| Route | Réponse | Ce qui se passe |
+|---|---|---|
+| `GET /api/games` | 200 + `Lobby` ou **304** | Parties **publiques** en attente (`waiting`, `ready`), les plus récentes d'abord, et joueurs en ligne (vus il y a moins de 2 minutes). Empreinte `ETag` |
+| `POST /api/games` | 201 + `GameView` | Crée la salle : le créateur est hôte, joueur 1, Rouge. Partie privée : un code de 6 caractères |
+| `POST /api/games/join` | 200 + `GameView` | Rejoindre par `{"gameId": 42}` (depuis la liste) ou par `{"code": "K7M2QX"}` |
+
+**« Sans rechargement » : l'interrogation courte et l'`ETag`.** Le salon n'a pas de numéro de version : il change pour des raisons variées (une partie créée, un joueur qui arrive, quelqu'un qui se connecte). Le serveur calcule donc la réponse, en fait une **empreinte** (SHA-1 du corps) et l'envoie dans l'en-tête `ETag`. Toutes les 3 s, le client redemande le salon en renvoyant cette empreinte dans `If-None-Match`. Si rien n'a changé, la réponse est **304**, sans corps (quelques centaines d'octets). Deux détails rendent cela efficace :
+- le corps ne contient **pas l'heure du serveur** : sinon l'empreinte changerait à chaque seconde et il n'y aurait jamais de 304 ;
+- les joueurs en ligne sont triés **par pseudonyme**, pas par heure de dernière visite : l'ordre ne bouge pas quand quelqu'un rafraîchit sa page.
+
+Le client HTTP de nyx-js (S1-12) gère déjà l'`ETag` : avec `{ cache: 'etag' }`, sur un 304, il renvoie **le même objet** que la fois précédente. La page compare donc simplement `response === this.lastResponse` : même objet, rien à redessiner.
+
+**Le `Poller` (nyx-js).** C'est la boucle d'interrogation, écrite dans le framework (elle ne connaît pas le jeu : elle reçoit une fonction `task`). Elle était prévue pour S2-06 ; le salon en a besoin dès maintenant, elle est donc livrée ici.
+- **Pas de chevauchement** : une boucle de `setTimeout` (jamais `setInterval`) programme la requête suivante **après** la fin de la précédente. En 3G lente, l'intervalle réel devient « 3 s + temps de réponse », et les requêtes ne s'empilent jamais.
+- **Onglet masqué** (`visibilitychange`) ou **hors ligne** (`offline`) : pause, aucune requête ; au retour, interrogation **immédiate**.
+- **Échec** : l'attente double (6 s, 12 s, 24 s, puis 30 s au plus) avec **±20 % d'aléa**, pour que tous les joueurs coupés en même temps ne reviennent pas à la même milliseconde ; un succès remet le rythme normal.
+- `now()` force une interrogation (si une requête est en cours, juste après elle) ; `setInterval(ms)` change le rythme ; `stop()` annule la requête en cours par un `AbortSignal` et retire les écouteurs. Une annulation n'est pas une erreur : elle n'est pas signalée.
+- Les tests remplacent `setTimeout` par une **horloge factice** et le hasard par une fonction fixe : on vérifie à la milliseconde près les attentes 2 s, 4 s, 8 s, 16 s, 30 s.
+
+**« Connexion perdue ».** Un échec isolé est normal en 3G : le bandeau n'apparaît qu'après **2 échecs consécutifs**, ou tout de suite si le navigateur signale `offline`. La liste reste affichée. Au retour, le bandeau disparaît et « Connexion rétablie » est annoncé **une fois** (pas une annonce par essai).
+
+**Filtres sans appel serveur.** La recherche (sur le pseudonyme de l'hôte, sans tenir compte des accents ni des majuscules) et le tri (« Plus récentes », « Places libres », « Bientôt complètes ») sont des **fonctions pures** de [lobby.js](apps/ludo/web/src/lobby/lobby.js), appliquées à la liste déjà reçue. Elles ne modifient pas la liste d'origine (elles travaillent sur une copie filtrée). Le parcours Chrome vérifie qu'aucune requête nouvelle ne part quand on tape ou qu'on change le tri : les seules requêtes restent celles de l'interrogation, toujours à la même adresse.
+
+**Créer une partie.** Tout se passe dans **une transaction** :
+1. `SELECT … FROM users WHERE id = :id FOR UPDATE` **verrouille la ligne du joueur** : deux clics simultanés sur « Créer » passent l'un après l'autre ;
+2. si le joueur est déjà dans une partie non terminée : 409 `ALREADY_IN_GAME`, avec l'identifiant de cette partie dans `details.gameId` (le client affiche un lien « Retourner à votre salle ») ;
+3. partie privée : tirage du **code** ;
+4. insertion de la partie et de l'hôte (place 1, Rouge).
+
+**Le code d'invitation.** Six caractères tirés avec `random_int` (jamais `rand`) dans un alphabet de 32 signes **sans 0, O, 1 ni I**, qu'on confond à la lecture ou à la dictée. Cela fait 32⁶ ≈ 1 milliard de codes. Le code est **unique parmi toutes les parties**, anciennes comprises : un vieux code ne doit jamais ouvrir une nouvelle salle. En cas de collision, on retire (5 essais au plus ; la probabilité d'en avoir besoin est négligeable). Le générateur est derrière une interface (`InviteCodeGeneratorInterface`) : les tests injectent des codes choisis pour provoquer une collision.
+
+**« Code privé à usage contrôlé ».**
+- Une partie privée **n'apparaît jamais** dans le salon, et son code n'est renvoyé qu'à ses membres.
+- Demandée **par son identifiant** par quelqu'un qui n'en est pas membre, elle répond **404**, comme si elle n'existait pas : seul le code ouvre la porte.
+- Le code d'une partie **terminée ou annulée** répond aussi 404.
+- Rejoindre a sa **propre limite de débit** : 10 essais par minute et par compte (`RATE_LIMIT_JOIN_PER_MINUTE`). Avec un milliard de codes et 10 essais par minute, deviner un code au hasard prendrait des siècles.
+
+**Rejoindre.** Le code se recopie souvent depuis un message : le serveur **retire les espaces et met en majuscules** avant de le valider. Ensuite, dans une transaction, avec le joueur puis la partie verrouillés (`FOR UPDATE`), les contrôles se font dans cet ordre :
+1. partie introuvable, cachée ou finie → 404 `GAME_NOT_FOUND` ;
+2. déjà membre (et partie pas commencée) → 200 et la vue de la salle : la requête est **idempotente**, un double clic ne fait rien de plus ;
+3. partie commencée → 409 `GAME_ALREADY_STARTED` ;
+4. déjà dans une autre partie → 409 `ALREADY_IN_GAME` ;
+5. 4 joueurs → 409 `GAME_FULL` ;
+6. sinon, le joueur prend la **première place libre** (et sa couleur), la **version** de la salle augmente de 1, et une salle `ready` repasse `waiting` : le nouveau venu n'est pas prêt.
+
+Le verrou sur la partie empêche deux joueurs de prendre la dernière place en même temps (le cas de concurrence `CONC-01` sera testé avec S2-08). Si le verrou n'est pas obtenu en 2 s : 503 `GAME_BUSY`.
+
+**Les écrans.**
+- **`/salon`** (maquette E2) : à gauche « Créer une partie » (deux boutons radio Publique / Privée dans un `fieldset`, flèches du clavier) et « Rejoindre par code » ; à droite les parties ouvertes, avec recherche et tri ; en bas, les joueurs en ligne. Chaque carte dit « Partie de X », « Créée il y a 3 min », « 2 sur 4 joueurs », et son bouton s'appelle, pour un lecteur d'écran, « Rejoindre la partie de X ». Une erreur de code s'affiche **sous le champ**, avec le focus remis dessus ; les autres refus en bandeau `role="alert"`.
+- **`/salle/:id`**, salle d'attente **provisoire** : les joueurs avec leur **marqueur de siège** (forme + lettre + couleur, charte § 3.4 : cercle R, triangle V, carré J, losange B), l'hôte avec une couronne, « Pas prêt », les places libres ; le code d'invitation avec un bouton « Copier le code ». Prêt, Lancer, Quitter et la mise à jour en direct arrivent avec S2-05. Après un rechargement, la page relit `currentGameId` dans `/api/me` puis redemande la salle (rejoindre est idempotent) ; un joueur qui ouvre la salle d'un autre est renvoyé au salon avec un message.
+
+**Comment c'est testé.**
+- **INT-ROOM-01** : création publique et privée (réponse complète, `Location`, `no-store`, ligne en base), collision de code, alphabet couvert en 200 tirages, refus quand on joue déjà (une partie terminée ou abandonnée ne bloque pas), validation.
+- **INT-ROOM-02** : rejoindre par un code tapé « ` k7m2 qx ` », places et couleurs successives, version, idempotence, place libérée reprise, salle `ready` remise en attente ; dix refus différents, sans rien écrire (la somme des versions reste 0).
+- **INT-ROOM-03** : liste, ordre, pagination, joueurs en ligne (dans la fenêtre de 2 minutes ou juste en dehors), **aucun e-mail ni code privé** dans la réponse ; 304 tant que rien ne change ; limite de 10 essais par minute pour rejoindre.
+- **JS-LOBBY-01 à 03** : filtres et tris, code normalisé et validé, messages d'erreur, « Créée il y a … » ; **JS-POLLER-01 à 03** : pas de chevauchement, pause, attente croissante et son aléa, hors ligne.
+- Un **parcours dans Chrome** (43 vérifications) avec quatre comptes : une partie créée par un autre apparaît en moins de 3,5 s sans rechargement ; des 304 ; une partie privée jamais listée ; filtres sans requête ; code invalide puis inconnu ; code en minuscules avec espaces ; salle d'attente ; copie du code ; rechargement ; salle d'un autre ; connexion coupée puis rétablie ; mobile 375 px et thème sombre.
+
+**Contre-épreuves.** 54 défauts introduits exprès, 54 détectés : par exemple lister les parties privées ou en cours, oublier le décalage de pagination, compter en ligne sans fenêtre de temps, retirer l'`ETag`, réutiliser un code déjà pris, tirer dans un alphabet ambigu, laisser créer deux parties à la fois, accepter le code d'une partie terminée, ouvrir une partie privée par son identifiant, dépasser 4 joueurs, prendre la place la plus haute, oublier la version, retirer la limite dédiée ; côté client, une recherche sensible aux accents, une liste triée sur place, un 404 affiché en bandeau ; côté `Poller`, l'attente sans plafond ou l'interrogation pendant une requête.
+
+**Ce qui reste.** La salle d'attente complète (prêt, lancer, quitter, transfert d'hôte, mise à jour en direct) avec S2-05 ; la route `/state` versionnée avec S2-06 ; le test de concurrence de la dernière place avec S2-08 ; les invitations à une revanche dans le salon avec S3-07.
+
 ---
 
 ## 5. Les techniques expliquées
@@ -1956,7 +2027,7 @@ Vérifie au lancement que les props d'un composant ont le bon type : `{ name: T.
 ### 5.16 Synchronisation : interrogation courte adaptative + version
 Le sujet interdit le WebSocket (sauf en bonus) et autorise : interrogation courte, longue, ou SSE.
 - **Choix proposé** : interrogation courte avec numéro de version : `GET /games/42/state?since=17`. Si rien n'a changé → **304** (réponse vide, quasi gratuite). Sinon → nouvel état.
-> Document complet : [docs/architecture/synchronisation.md](docs/architecture/synchronisation.md) (ticket S0-15).
+> Document complet : [docs/architecture/synchronisation.md](docs/architecture/synchronisation.md) (ticket S0-15). Le `Poller` de nyx-js est livré depuis S2-04 et sert d'abord au salon (§ 4.27).
 
 - **Adaptative** : on interroge vite là où l'état peut changer. Pendant le tour **d'un autre** joueur : 1 s. Pendant **mon** tour : 3 s seulement, car la réponse à chacune de mes actions contient déjà le nouvel état (le ticket disait l'inverse ; c'est corrigé). Salle d'attente : 2 s. **Arrêt quand l'onglet est masqué** (API Page Visibility), reprise immédiate au retour. C'est explicitement demandé par la matière JS (« sobriété des échanges »).
 - **La règle de la version** : `games.version` augmente de 1, dans la même transaction, à **chaque** changement de ce que renvoie `/state`. Le serveur répond 304 **seulement** si `since` est exactement égal à la version actuelle. Toute autre valeur donne l'état complet : le client ne peut pas rester bloqué sur un état faux.
@@ -2195,3 +2266,6 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 83. Comment les statistiques du profil sont-elles calculées, et pourquoi ne pas les stocker dans `users` ? (Une seule requête d'agrégation sur les parties terminées du joueur : `COUNT(*)` pour les parties et `COUNT(*) FILTER (WHERE final_rank = 1)` pour les victoires, dans le même passage. Stocker des compteurs recopierait une information déjà dans `game_players` : la base ne serait plus en 3FN et les deux pourraient diverger. La requête lit une centaine de lignes indexées, c'est immédiat.)
 84. Comment choisit-on son avatar au clavier, et comment le lecteur d'écran l'annonce-t-il ? (Ce sont des boutons radio natifs dans un `fieldset` avec une légende : Tab entre une seule fois dans le groupe, les flèches changent l'option et la cochent, Entrée enregistre. Le lecteur annonce « Loup, bouton radio, coché, 3 sur 6 ». Aucun code clavier à maintenir. L'option cochée se voit par une bordure épaisse, un fond teinté et une coche, pas par la couleur seule.)
 85. Une partie abandonnée compte-t-elle dans les statistiques ? (Oui, si la partie est allée à son terme : elle compte comme jouée et perdue, puisque les règles § 9.3 classent ce joueur dernier. Sinon, on pourrait protéger son taux de victoire en quittant les parties perdues. Une partie annulée ou encore en cours ne compte pas. C'est une règle déduite, marquée « à valider ».)
+86. Comment une partie créée apparaît-elle chez les autres sans rechargement, et pourquoi cela ne surcharge-t-il pas le serveur ? (Le `Poller` de nyx-js redemande le salon toutes les 3 s, une requête à la fois. Le serveur répond avec une empreinte `ETag` ; le client la renvoie, et tant que rien n'a changé la réponse est un 304 sans corps. Pour que l'empreinte reste stable, le corps ne contient pas l'heure du serveur et les joueurs en ligne sont triés par pseudonyme. Onglet masqué ou réseau coupé : aucune requête.)
+87. Comment le code d'une partie privée est-il protégé ? (Six caractères tirés avec `random_int` parmi 32 signes sans 0, O, 1 ni I, soit environ un milliard de codes, uniques parmi toutes les parties. Rejoindre est limité à 10 essais par minute et par compte, ce qui rend la recherche au hasard inutile. Une partie privée n'est jamais listée, son code n'est renvoyé qu'à ses membres, et demandée par son identifiant elle répond 404, comme le code d'une partie finie : on ne peut pas savoir qu'elle existe.)
+88. Que se passe-t-il si deux joueurs prennent la dernière place au même instant, ou si un joueur double-clique sur « Créer » ? (Tout se passe dans une transaction qui verrouille d'abord la ligne du joueur, puis celle de la partie (`SELECT … FOR UPDATE`) : les deux demandes passent l'une après l'autre. La seconde voit la salle pleine (409 `GAME_FULL`) ou voit que le joueur est déjà dans une partie (409 `ALREADY_IN_GAME`). Rejoindre une salle dont on est membre renvoie simplement la salle : un double clic ne fait rien de plus. Le test de concurrence réel arrive avec S2-08.)

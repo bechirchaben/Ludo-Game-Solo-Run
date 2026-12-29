@@ -12,21 +12,27 @@ declare(strict_types=1);
  * - AuthMiddleware (🔑) d'abord, pour que le débit soit compté par compte et non par IP ;
  * - RateLimitMiddleware : l'inscription et la connexion ont leur propre compteur, par IP
  *   (RATE_LIMIT_AUTH_PER_MINUTE, contre la force brute) ; les autres routes partagent la
- *   limite générale (RATE_LIMIT_PER_MINUTE), comptée par compte, ou par IP sans jeton.
+ *   limite générale (RATE_LIMIT_PER_MINUTE), comptée par compte, ou par IP sans jeton ;
+ *   rejoindre une salle a aussi son compteur, par compte (RATE_LIMIT_JOIN_PER_MINUTE), contre
+ *   les essais de codes d'invitation au hasard ;
+ * - ETagMiddleware en dernier, au plus près du contrôleur : 304 si la réponse n'a pas changé.
  */
 
 use Ludo\Account\AuthController;
 use Ludo\Account\ProfileController;
 use Ludo\Health\HealthController;
+use Ludo\Lobby\LobbyController;
 use Nyx\Config\Config;
 use Nyx\Middleware\AuthMiddleware;
+use Nyx\Middleware\ETagMiddleware;
 use Nyx\Middleware\RateLimitMiddleware;
 use Nyx\Routing\Router;
 
 return static function (Router $router, Config $config): void {
     $authLimit = $config->int('RATE_LIMIT_AUTH_PER_MINUTE', 10);
+    $joinLimit = $config->int('RATE_LIMIT_JOIN_PER_MINUTE', 10);
 
-    $router->group('/api', [], static function (Router $r) use ($authLimit): void {
+    $router->group('/api', [], static function (Router $r) use ($authLimit, $joinLimit): void {
         $r->get('/health', [HealthController::class, 'show']);
 
         // Comptes (S2-02) : opérations 1 à 3.
@@ -38,5 +44,10 @@ return static function (Router $router, Config $config): void {
         $r->get('/me', [ProfileController::class, 'show'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
         $r->patch('/me', [ProfileController::class, 'update'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
         $r->get('/avatars', [ProfileController::class, 'avatars'])->middleware(RateLimitMiddleware::class);
+
+        // Salon (S2-04) : opérations 13 à 15 ; le salon est interrogé toutes les 3 s (ETag).
+        $r->get('/games', [LobbyController::class, 'index'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class, ETagMiddleware::class);
+        $r->post('/games', [LobbyController::class, 'create'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
+        $r->post('/games/join', [LobbyController::class, 'join'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class)->rateLimit($joinLimit);
     });
 };

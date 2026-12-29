@@ -6,34 +6,53 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 28/12/2026 (session 23) |
-| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 et S2-02 terminés, S2-03 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 29/12/2026 (session 24) |
+| **Sprint en cours** | Sprint 2 — Tranche verticale jouable (27/12 → 06/01) : S2-01 à S2-03 terminés, S2-04 en revue ; Sprint 1 clos à 16 tickets sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | v0.2.0 des frameworks et revue du Sprint 2 le 06/01 (v0.1.0 publiée le 27/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S2-03** (#40) : valider les choix du profil, listés dans [decisions.md](decisions.md) :
-   - statistiques sur les parties terminées ; une partie terminée après un abandon ou une exclusion compte comme perdue ;
-   - PATCH sans champ refusé (422, `required` sur les deux champs) ; unicité du pseudonyme sensible à la casse ;
-   - limite générale de 120 requêtes par minute posée sur `/api/me` et `/api/avatars` ;
-   - avatar affiché par l'initiale de l'animal (la maquette montrait celle du pseudonyme) ;
-   - onglet « Historique » et page « Mes données » reportés à S3-06 et S3-14 ; navigation Salon / Profil dans l'en-tête.
+1. **S2-04** (#41) : valider les choix du salon, listés dans [decisions.md](decisions.md) :
+   - `Poller` de nyx-js livré dès S2-04 (S2-06 garde la route `/state`) ; ±20 % d'aléa sur l'attente ;
+   - bandeau « Connexion perdue » après 2 échecs ou sur `offline`, sans compte à rebours ;
+   - code d'invitation unique parmi toutes les parties ; limite dédiée de 10 essais par minute pour rejoindre ; 404 pour une partie privée demandée par identifiant et pour le code d'une partie finie ;
+   - ordre des contrôles pour rejoindre, première place libre, salle `ready` remise en attente ;
+   - une seule page de 50 parties, filtres et tris locaux ; joueurs en ligne sans statut ;
+   - salle d'attente provisoire `/salle/:id` (complète en S2-05).
 
-   Puis fusionner la PR de S2-03.
+   Puis fusionner la PR de S2-04.
 2. **S0-01** (#1, action B1 de la rétrospective du Sprint 1) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S2-04** (#41) : salon (parties ouvertes, création d'une partie publique ou privée), sur les comptes et le profil.
-4. **Points laissés par S1-01, S1-05, S2-02 et S2-03** :
+3. **S2-05** (#42) : salle d'attente (prêt, lancer, quitter, transfert d'hôte, mise à jour en direct par le `Poller`), à partir de la page provisoire `/salle/:id`.
+4. **Points laissés par S1-01, S1-05, S2-02, S2-03 et S2-04** :
    - commandes `rooms:expire` (S2-05), `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune ;
-   - limite générale de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) : posée sur les routes du profil (S2-03) ; à poser sur chaque nouvelle route, à commencer par celles du salon (S2-04) ;
+   - limite générale de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) : posée sur le profil et le salon ; à poser sur chaque nouvelle route ;
    - webhook « nouveau joueur » : l'événement `UserRegistered` existe, l'envoi signé vers n8n arrive avec S2-12 ;
    - secret HMAC côté n8n sans `$env` (S2-12) ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
-   - cas `CONC-` dans une tâche CI séparée (S2-08).
+   - cas `CONC-` dans une tâche CI séparée (S2-08), dont `CONC-01` (deux joueurs pour la dernière place : les verrous sont déjà en place) ;
+   - S2-06 (#43) : le `Poller` est livré, il reste la route `/state` versionnée et l'écran de partie.
 5. **Actions de la rétrospective du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 24 — 29/12/2026 — Salon : parties ouvertes, création, code d'invitation (S2-04)
+**Fait** :
+- **Ouverture.** PR #125 fusionnée (#40 terminé), choix du profil validés ; #41 passé en cours, branche `feat/41-salon`.
+- **API** ([apps/ludo/api/src/Lobby/](../../apps/ludo/api/src/Lobby/)) : `GET /api/games` (parties publiques en attente, joueurs en ligne, `ETag` et 304), `POST /api/games` (partie publique ou privée, code de 6 caractères), `POST /api/games/join` (par identifiant ou par code, idempotent, limite dédiée de 10 essais par minute) ; transactions avec verrous `FOR UPDATE`, 503 `GAME_BUSY`.
+- **nyx-js** : `Poller` (prévu en S2-06) : pas de chevauchement, pause onglet masqué ou hors ligne, attente doublée plafonnée avec ±20 % d'aléa, options vérifiées par `checkArgs` (CHANGELOG, « Non publié »).
+- **Client** : `/salon` (maquette E2) mis à jour toutes les 3 s sans rechargement, recherche et tri locaux, création publique ou privée, rejoindre depuis la liste ou par code, joueurs en ligne, bandeau « Connexion perdue » ; `/salle/:id` provisoire (joueurs avec marqueurs de siège forme + lettre, code, « Copier le code »).
+- **Tests** : 11 tests d'API (INT-ROOM-01 à 03), 13 tests JS du salon (JS-LOBBY-01 à 03), 14 tests du `Poller` (JS-POLLER-01 à 03).
+- **Contre-épreuves** : 54 mutants, 54 détectés (31 PHP, 12 client, 11 `Poller`) ; une première série en laissait survivre 5, d'où 4 tests complétés.
+- **Vérifications** : 147 tests PHP sur PostgreSQL, 0 ignoré ; PHPStan niveau 9 ; 203 tests JS ; contrôles statiques 6 sur 6 ; contrat OpenAPI validé (Redocly) ; parcours dans Chrome (43 vérifications avec quatre comptes : partie d'un autre visible en moins de 3,5 s, 304, partie privée jamais listée, filtres sans requête, code tapé en minuscules avec espaces, copie du code, rechargement, coupure du réseau ; mobile 375 px, thèmes clair et sombre).
+- **Documents mis à jour** : decisions.md, openapi.yaml, contrat-api.md, nyx-js.md (§ 15.6), EXIGENCES (B4 salon), strategie-tests.md, integration-continue.md.
+
+**En cours** : PR de S2-04 en revue.
+
+**Prochaine étape** : valider les choix de S2-04, fusionner, puis S2-05 (salle d'attente).
+
+**Blocages** : aucun. Réponse de S0-01 attendue avant le 31/12.
 
 ### Session 23 — 28/12/2026 — Profil : pseudonyme, avatar, statistiques (S2-03)
 **Fait** :

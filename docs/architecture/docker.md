@@ -96,6 +96,7 @@ flowchart LR
 
 - Tant que `bin/nyx` n'existe pas (S1-08), le service attend sans rien lancer.
 - Une commande en échec n'est signalée qu'**une fois**, puis une seconde fois quand elle refonctionne. Les journaux ne sont donc pas inondés toutes les 15 s par une commande pas encore écrite.
+- Au tout premier démarrage, avant `bin/nyx migrate`, `rooms:expire` échoue une fois (table `games` absente). C'est attendu : le journal indique « fonctionne de nouveau » au passage suivant, 5 min plus tard.
 - Ce qu'une commande affiche est repris dans le journal. **Règle pour S3-04** : `timers:tick` ne doit rien afficher quand il n'a rien fait.
 - `sleep … & wait` : le signal d'arrêt est traité immédiatement (arrêt mesuré : 4 s, contre 10 s si Docker devait forcer l'arrêt).
 - Lancer deux fois la même commande en même temps est sans danger : chaque commande verrouille la partie et re-teste l'échéance ([concurrence.md § 2.4](../donnees/concurrence.md)).

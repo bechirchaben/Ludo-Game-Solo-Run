@@ -82,6 +82,7 @@ La CI elle-même a trouvé trois défauts à sa première exécution, corrigés 
 | Manque | Pourquoi | Quand |
 |---|---|---|
 | Le reste des cas `RULE-`, `SYNC-` et `INT-` | Le code du jeu arrive ticket par ticket ; les étapes existantes les exécutent sans changement (`bin/nyx test`, `node --test`). Déjà exécutés : `INT-DATA` (S2-01), `INT-AUTH` et `JS-AUTH` (S2-02), `INT-PROFILE` et `JS-PROFILE` (S2-03), `INT-ROOM` avec `JS-LOBBY` (S2-04) et `JS-ROOM` (S2-05), `SYNC-01` à `SYNC-03` et `JS-SYNC` (S2-06), `RULE-T`, `RULE-MOVE`, `RULE-TURN`, `RULE-AUTO`, `RULE-END` et `RULE-REPLAY` (S2-07, sans base), `INT-ACTION`, `INT-X1`, `INT-X2` et `INT-X17` (S2-08) | Sprint 2 |
+| Parcours Chrome du jeu (inscription, salon, salle, partie) | Écrits pendant le Sprint 2 comme scripts de vérification, hors du dépôt | Début du Sprint 3, **à valider** ([revue du Sprint 2](../pilotage/revues/sprint-2.md), action C3) |
 | Accessibilité réelle (NVDA, clavier) | Ne s'automatise pas : cahiers manuels | Fin de chaque sprint |
 | Coche obligatoire avant fusion | Le jeu de règles « Protection de main » exige une PR, pas encore une CI verte | Proposé à la fin de S1-16, **à valider** |
 
@@ -95,17 +96,17 @@ Les trois frameworks sont versionnés séparément ([SemVer](https://semver.org/
 ```sh
 git switch main && git pull
 gh run list --branch main --limit 1          # la dernière CI de main doit être verte
-git tag -a php-v0.1.0 -m "nyx-php 0.1.0"
-git tag -a js-v0.1.0 -m "nyx-js 0.1.0"
-git tag -a sass-v0.1.0 -m "nyx-sass 0.1.0"
-git push origin php-v0.1.0 js-v0.1.0 sass-v0.1.0
+git tag -a php-vX.Y.Z -m "nyx-php X.Y.Z"
+git tag -a js-vX.Y.Z -m "nyx-js X.Y.Z"
+git tag -a sass-vX.Y.Z -m "nyx-sass X.Y.Z"
+git push origin php-vX.Y.Z js-vX.Y.Z sass-vX.Y.Z
 ```
 
 | Version | Sprint | Contenu |
 |---|---|---|
 | 0.1.0 | 1 (S1-16) | Socle des trois frameworks (S1-02 à S1-14) |
-| 0.2.0 | 2 (S2-13) | Prévu : `Poller`, composants nyx-sass, briques de S2-12 |
-| 0.3.0 | 3 (S3-16) | Prévu : accessibilité (`Announcer`, grille au clavier) |
+| 0.2.0 | 2 (S2-13) | nyx-php : clé d'API, signature HMAC, client HTTP, règle `boolean` ; nyx-js : `Poller`, `gridTarget`, 5 composants ; nyx-sass : 14 composants |
+| 0.3.0 | 3 (S3-16) | Prévu : accessibilité (`Announcer`) |
 | 1.0.0 | 4 (S4-08) | Prévu : version livrée |
 
 L'exigence Q2 (au moins 3 tags par framework) est atteinte au Sprint 3.

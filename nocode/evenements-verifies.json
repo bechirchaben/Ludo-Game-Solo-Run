@@ -1,0 +1,261 @@
+{
+  "id": "ludoEvenements01",
+  "name": "Ludo : événements vérifiés",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ludo-events",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "1a4f0f0e-0001-4000-8000-000000000001",
+      "name": "Webhook du jeu",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "1a4f0f0e-1000-4000-8000-000000000001"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Texte signé par l'API : \"<horodatage>.<corps brut>\". Le corps est lu octet pour octet :\n// le relire en JSON puis le réécrire changerait la signature.\nconst { headers } = $input.first().json;\nconst raw = $input.first().binary?.data === undefined\n  ? ''\n  : (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst timestamp = String(headers['x-nyx-timestamp'] ?? '');\n\nreturn [{\n  json: {\n    raw,\n    signedText: `${timestamp}.${raw}`,\n    received: String(headers['x-nyx-signature'] ?? ''),\n    // Anti-rejeu : plus de 5 minutes d'écart, refusé.\n    isFresh: /^\\d{1,12}$/.test(timestamp) && Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300,\n  },\n}];\n"
+      },
+      "id": "1a4f0f0e-0002-4000-8000-000000000002",
+      "name": "Préparer le texte signé",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "binaryData": false,
+        "type": "SHA256",
+        "value": "={{ $json.signedText }}",
+        "dataPropertyName": "computed",
+        "encoding": "hex"
+      },
+      "id": "1a4f0f0e-0003-4000-8000-000000000003",
+      "name": "Calculer le HMAC",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "ludoWebhookSecr1",
+          "name": "Ludo : secret des webhooks"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Comparaison en temps constant : sa durée ne dit pas combien de caractères sont justes.\nconst { raw, received, isFresh, computed } = $input.first().json;\nconst expected = `sha256=${computed}`;\nlet difference = expected.length ^ received.length;\nfor (let i = 0; i < expected.length; i += 1) {\n  difference |= expected.charCodeAt(i) ^ (received.charCodeAt(i) || 0);\n}\nconst isValid = isFresh && difference === 0;\n\n// Rien du corps n'est transmis si la signature est fausse.\nreturn [{ json: isValid ? { isValid, ...JSON.parse(raw) } : { isValid } }];\n"
+      },
+      "id": "1a4f0f0e-0004-4000-8000-000000000004",
+      "name": "Comparer les signatures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1a4f0f0e-2000-4000-8000-000000000001",
+              "leftValue": "={{ $json.isValid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1a4f0f0e-0005-4000-8000-000000000005",
+      "name": "Signature valide ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"received\":true}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "1a4f0f0e-0006-4000-8000-000000000006",
+      "name": "Répondre 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"received\":false}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "1a4f0f0e-0007-4000-8000-000000000007",
+      "name": "Répondre 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.id }}",
+        "options": {}
+      },
+      "id": "1a4f0f0e-0008-4000-8000-000000000008",
+      "name": "Ignorer un envoi déjà traité",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "1a4f0f0e-0009-4000-8000-000000000009",
+      "name": "Événement vérifié",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        -100
+      ],
+      "notesInFlow": true,
+      "notes": "Les automatisations (S3-10) partent d'ici."
+    }
+  ],
+  "connections": {
+    "Webhook du jeu": {
+      "main": [
+        [
+          {
+            "node": "Préparer le texte signé",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer le texte signé": {
+      "main": [
+        [
+          {
+            "node": "Calculer le HMAC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculer le HMAC": {
+      "main": [
+        [
+          {
+            "node": "Comparer les signatures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comparer les signatures": {
+      "main": [
+        [
+          {
+            "node": "Signature valide ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valide ?": {
+      "main": [
+        [
+          {
+            "node": "Répondre 200",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Répondre 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Répondre 200": {
+      "main": [
+        [
+          {
+            "node": "Ignorer un envoi déjà traité",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ignorer un envoi déjà traité": {
+      "main": [
+        [
+          {
+            "node": "Événement vérifié",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

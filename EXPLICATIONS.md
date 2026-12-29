@@ -57,6 +57,7 @@
 | 29/12/2026 | 31 — Mini-application de démonstration (S2-11) | Choix des composants validés ; ajout de §4.34 « La mini-application : prouver que les frameworks sont génériques » ; §9 : questions 115 à 117 |
 | 29/12/2026 | 32 — Webhooks signés et routes d'administration (S2-12) | Choix de la mini-application validés ; ajout de §4.35 « Les webhooks : prévenir n8n sans faire attendre le joueur » ; §5.5 mis à jour ; §9 : questions 118 à 122 |
 | 29/12/2026 | 33 — Version 0.2.0 et revue du Sprint 2 (S2-13) | Choix des webhooks validés ; ajout de §4.36 « La fin du Sprint 2 : version 0.2.0, campagne, anomalie mal corrigée » ; §6 mis à jour ; §9 : questions 123 à 126 |
+| 29/12/2026 | 34 — Passifs et parcours Chrome (S3-01) | §4 : ajout de §4.37 « Les passifs des quatre personnages » ; §9 : questions 127 à 130 |
 
 ## Sommaire
 
@@ -2336,6 +2337,34 @@ La différence compte dans une boîte *flex* : elle refuse de devenir plus étro
 
 **Limite.** Aucun test de la CI ne surveille encore ce défaut. L'action C3 propose d'y mettre un parcours Chrome du jeu. L'écoute avec NVDA reste aussi à faire.
 
+### 4.37 Les passifs des quatre personnages (S3-01)
+
+**Un passif** est un avantage permanent : le joueur n'a rien à activer. Ils sont rangés selon ce qu'ils changent.
+
+| Passif | Ce qu'il change | Où est le code | Effet en jeu |
+|---|---|---|---|
+| Trot (Cheval) | La distance | `MoveRules`, `rules.js` | Oui |
+| Armure Lourde (Chevalier) | Les captures permises | `MoveRules`, `rules.js` | Oui |
+| Protection Arcanique (Mage) | Qui peut être visé | `TargetRules`, `targets.js` | Avec S3-02 et S3-03 |
+| Marche Ombragée (Voleur) | Les pièges, le ciblage et la distance la nuit | Les deux | Avec S3-03 et S3-08 |
+
+**Pourquoi une classe `TargetRules` séparée ?** `MoveRules` répond à « où ce personnage peut-il aller ? ». `TargetRules` répond à « qu'est-ce qui peut l'atteindre ? ». Les cartes et les capacités poseront toutes la seconde question : la réponse est écrite une fois.
+
+**La distance sur un circuit.** De la case 49 à la case 00, il y a 3 cases, pas 49. On prend le plus court des deux sens : `min(écart, 52 − écart)`.
+
+```php
+$gap = abs($a - $b);
+return min($gap, self::LENGTH - $gap);
+```
+
+**Un piège trouvé par un mutant.** Un mutant est un défaut introduit exprès pour voir si un test échoue. J'ai retiré du JavaScript la condition « le personnage est sur le circuit », et aucun test n'a échoué. Or en JavaScript, `null` vaut 0 dans une soustraction : un personnage en base aurait été « protégé » par un Mage posé sur la case 00. Le code était juste, mais rien ne le garantissait. Le cas RULE-PASSIVE-30 le vérifie maintenant dans les deux langages.
+
+**L'affichage.** Survoler un personnage, ou lui donner le focus, affiche son nom et son passif sous le plateau. Ce n'est pas une bulle : elle cacherait des cases voisines, et il faudrait pouvoir la fermer au clavier. Pour un lecteur d'écran, la case pointe vers le même texte avec `aria-describedby`.
+
+**Le parcours Chrome dans la CI (action C3).** [parcours-jeu.mjs](scripts/parcours-jeu.mjs) ouvre trois navigateurs et joue au clavier, de l'inscription au gagnant, avec des pseudonymes de 20 lettres larges. Une partie entière durerait trop longtemps à chaque PR : après les premiers tours, le script avance les personnages dans la base de test, puis joue la fin à l'écran. Pour savoir s'il sert à quelque chose, j'ai remis trois défauts dans l'application : le débordement de #135, un plateau sourd à la touche Entrée, un passif qui ne s'affiche pas. Le parcours a échoué les trois fois, à l'étape attendue.
+
+**Limite.** Le serveur ne connaît pas encore la nuit : c'est S3-08 qui la transmettra aux règles.
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -2751,3 +2780,7 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 124. Quelle différence entre ta CI et ta campagne de fin de sprint ? (La CI rejoue les tests automatiques à chaque PR. La campagne part d'un clone neuf et vérifie en plus les écrans et une partie complète, de l'inscription au gagnant.)
 125. Donne un exemple d'anomalie mal corrigée. (#135 : un pseudonyme long débordait. Seul l'en-tête avait été corrigé. En rejouant avec 20 W, cinq écrans avaient encore le défaut. La règle est maintenant posée sur toute la zone principale.)
 126. Ton jeu est-il accessible à un joueur aveugle ? (Je ne peux pas encore l'affirmer. Une partie se joue au clavier seul et l'arbre d'accessibilité est contrôlé, mais l'écoute avec NVDA n'est pas faite. Le cas est noté « Bloqué », et c'est une action datée.)
+127. Deux passifs ne servent encore à rien : pourquoi les avoir codés ? (Le ticket demande les quatre, et les cartes comme les capacités s'appuieront dessus. Ils sont déjà testés par 30 cas ; il restera à les appeler.)
+128. Pourquoi le passif s'affiche-t-il sous le plateau et pas dans une bulle ? (Une bulle cacherait des cases et devrait pouvoir se fermer au clavier. Un texte à place fixe fonctionne de la même façon à la souris, au clavier et au doigt.)
+129. À quoi t'ont servi les mutants ici ? (À trouver un cas oublié : un Mage sur la case 00 et un allié en base. En JavaScript, une case absente compte comme 0, donc retirer un contrôle aurait créé une fausse protection sans qu'aucun test échoue.)
+130. Ton parcours dans la CI triche-t-il en modifiant la base ? (Il abrège : les premiers coups et les derniers sont joués à l'écran, le milieu est sauté. La partie entière reste jouée à chaque fin de sprint, avec REC-01.)

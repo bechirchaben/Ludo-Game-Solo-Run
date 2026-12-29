@@ -170,7 +170,7 @@ La campagne a montré que la correction de #135 ne couvrait que l'en-tête : tit
 |---|---|---|---|
 | C1 | Rendre le projet n°3 visible, envoyer le message de S0-01, archiver la réponse | 30/12 (envoi), 31/12 (réponse) | Ligne datée dans [decisions.md](../decisions.md) |
 | C2 | Installer Firefox, jouer un tour avec NVDA (cas [A11Y-GAME-01](../../qualite/cahier-de-tests.md)) et rejouer REC-01 | Avant S3-09, qui refait les annonces | Fiche remplie, anomalies ouvertes si besoin |
-| C3 | Mettre dans le dépôt et dans la CI un parcours Chrome du jeu, de l'inscription à la fin de partie avec des pseudonymes de 20 caractères (**à valider**) | Début du Sprint 3 | Le parcours échoue si le plateau n'est plus jouable au clavier ou si un texte déborde |
+| C3 | Mettre dans le dépôt et dans la CI un parcours Chrome du jeu, de l'inscription à la fin de partie avec des pseudonymes de 20 caractères (validée ; livrée avec S3-01) | Début du Sprint 3 | Le parcours échoue si le plateau n'est plus jouable au clavier ou si un texte déborde |
 
 ## 8. Ce qui passe au Sprint 3
 

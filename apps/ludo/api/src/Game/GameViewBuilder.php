@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ludo\Game;
 
 use Ludo\Lobby\GameRoomRepositoryInterface;
+use Ludo\Rules\GameState;
+use Ludo\Rules\MoveRules;
 use Nyx\Http\HttpException;
 use Nyx\Support\ClockInterface;
 
@@ -15,8 +17,11 @@ use Nyx\Support\ClockInterface;
  * et seulement le nombre de cartes des autres. Le code d'une partie privée y figure, car
  * seul un membre reçoit cette vue.
  *
- * Une fois la partie lancée, `board` et `turn` restent vides jusqu'au branchement du
- * moteur de règles (S2-08) : la vue contient déjà les mains, le premier joueur et l'événement `game_started`.
+ * `board` et `turn` viennent de l'état courant : ils valent null en salle d'attente et une fois
+ * la partie finie, où `result` les remplace.
+ *
+ * @phpstan-import-type Room from GameRoomRepositoryInterface
+ * @phpstan-import-type PublicUser from GameRoomRepositoryInterface
  */
 final class GameViewBuilder
 {
@@ -26,6 +31,7 @@ final class GameViewBuilder
     public function __construct(
         private readonly GameRoomRepositoryInterface $rooms,
         private readonly GameRepositoryInterface $games,
+        private readonly MoveRules $rules,
         private readonly ClockInterface $clock,
     ) {
     }
@@ -39,25 +45,30 @@ final class GameViewBuilder
      */
     public function build(int $gameId, int $viewerId): array
     {
-        $room = $this->rooms->room($gameId) ?? throw new \LogicException('Partie introuvable : son existence se vérifie avant la vue.');
-        $hands = $room['status'] === 'in_progress' ? $this->games->startingHands($gameId) : [];
+        $room = $this->room($gameId);
+        $state = $room['status'] === 'in_progress' ? $this->games->state($gameId) : null;
+        if ($room['status'] === 'in_progress' && $state === null) {
+            // La partie s'est terminée entre les deux lectures : sans cela, la vue dirait
+            // « en cours, mais au tour de personne », et le client cesserait d'interroger.
+            $room = $this->room($gameId);
+        }
         $players = [];
         $mySeat = null;
         foreach ($this->rooms->members($gameId) as $member) {
             if ($member['user']['id'] === $viewerId) {
                 $mySeat = $member['seat'];
             }
-            $players[] = [
+            $players[$member['seat']] = [
                 'seat' => $member['seat'],
                 'color' => $member['color'],
                 'user' => $member['user'],
                 'isHost' => $member['user']['id'] === $room['hostUserId'],
                 'isReady' => $member['isReady'],
                 'status' => $member['status'],
-                'cardCount' => count($hands[$member['seat']] ?? []),
-                'isCursed' => false,
+                'cardCount' => count($state->players[$member['seat']]['hand'] ?? []),
+                'isCursed' => $state->players[$member['seat']]['cursed'] ?? false,
                 'skipNextTurn' => false,
-                'autoTurns' => 0,
+                'autoTurns' => $state->players[$member['seat']]['autoTurns'] ?? 0,
             ];
         }
         if ($mySeat === null) {
@@ -73,12 +84,70 @@ final class GameViewBuilder
             'hostUserId' => $room['hostUserId'],
             'serverTime' => $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.vP'),
             'turnDeadline' => null,
-            'players' => $players,
-            'me' => ['seat' => $mySeat, 'hand' => $hands[$mySeat] ?? [], 'lastStolenCard' => null],
-            'board' => null,
-            'turn' => null,
+            'players' => array_values($players),
+            'me' => ['seat' => $mySeat, 'hand' => $state->players[$mySeat]['hand'] ?? [], 'lastStolenCard' => null],
+            'board' => $state === null ? null : self::board($state),
+            'turn' => $state === null ? null : $this->turn($state),
             'recentEvents' => $this->games->recentEvents($gameId, self::RECENT_EVENTS),
-            'result' => null,
+            'result' => $room['status'] === 'finished' ? $this->result($gameId, $players) : null,
+        ];
+    }
+
+    /** @return Room */
+    private function room(int $gameId): array
+    {
+        return $this->rooms->room($gameId) ?? throw new \LogicException('Partie introuvable : son existence se vérifie avant la vue.');
+    }
+
+    /**
+     * Plateau visible par tous. Le cycle jour et nuit et les pièges gardent leur valeur de
+     * départ jusqu'aux tickets qui les font vivre (S3-02, S3-08).
+     *
+     * @return array<string, mixed>
+     */
+    private static function board(GameState $state): array
+    {
+        return [
+            'round' => $state->round,
+            'cycle' => ['phase' => 'day', 'dayRounds' => 0, 'nightRoundsLeft' => 0, 'eclipsePending' => false],
+            'pieces' => $state->pieces,
+            'traps' => [],
+            'nightTraps' => [],
+            // Le nombre de cartes seulement : jamais leur ordre (règles § 10).
+            'decks' => array_map(static fn (array $deck): array => ['drawCount' => count($deck['draw']), 'discardCount' => count($deck['discard'])], $state->decks),
+        ];
+    }
+
+    /** @return array<string, mixed> tour en cours, avec les coups légaux recalculés */
+    private function turn(GameState $state): array
+    {
+        $turn = $state->turn;
+        $moves = $turn['state'] === 'move' ? $this->rules->legalMoves($state->pieces, $turn['seat'], $turn['dice']['value'] ?? 0) : [];
+
+        return [
+            'seat' => $turn['seat'],
+            'state' => $turn['state'],
+            'isBonusTurn' => false,
+            'cardPlayed' => false,
+            'abilityUsed' => false,
+            'consecutiveSixes' => $turn['consecutiveSixes'],
+            'dice' => $turn['dice'] === null ? null : $turn['dice'] + ['forced' => false],
+            'legalMoves' => array_map(static fn (array $move): array => ['character' => $move['character'], 'to' => $move['to']], $moves),
+        ];
+    }
+
+    /**
+     * @param array<int, array{user: PublicUser, ...}> $players par place
+     * @return array<string, mixed>|null
+     */
+    private function result(int $gameId, array $players): ?array
+    {
+        $result = $this->games->result($gameId);
+
+        return $result === null ? null : [
+            'endReason' => $result['endReason'],
+            'ranking' => array_map(static fn (array $entry): array => $entry + ['user' => $players[$entry['seat']]['user']], $result['ranking']),
+            'rematchGameId' => null,
         ];
     }
 }

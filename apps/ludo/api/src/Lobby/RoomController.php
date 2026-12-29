@@ -8,6 +8,7 @@ use Ludo\Account\AuthenticatedUser;
 use Ludo\Game\GameRepositoryInterface;
 use Ludo\Game\GameViewBuilder;
 use Ludo\Game\InitialDealer;
+use Ludo\Rules\GameEngine;
 use Nyx\Http\EmptyResponse;
 use Nyx\Http\HttpException;
 use Nyx\Http\JsonResponse;
@@ -42,6 +43,7 @@ final class RoomController
         private readonly GameRepositoryInterface $games,
         private readonly GameViewBuilder $views,
         private readonly InitialDealer $dealer,
+        private readonly GameEngine $engine,
         private readonly RoomTransaction $transaction,
         private readonly ClockInterface $clock,
     ) {
@@ -70,7 +72,7 @@ final class RoomController
      * change rien.
      *
      * Partie lancée : l'abandon (règles § 9.2 : pions et pièges retirés, tour suivant,
-     * victoire du dernier joueur) demande le moteur ; il arrive avec S3-04. D'ici là, 409.
+     * victoire du dernier joueur) arrive avec le minuteur (S3-04). D'ici là, 409.
      */
     public function leave(Request $request): Response
     {
@@ -118,7 +120,7 @@ final class RoomController
                 throw HttpException::conflict('NOT_ENOUGH_PLAYERS', 'Il faut 3 ou 4 joueurs, tous prêts, pour lancer la partie.');
             }
             $deal = $this->dealer->deal($this->games->decks(), $seats, $this->dealer->drawFirstSeat($seats));
-            $this->games->start($gameId, $deal, $this->clock->now());
+            $this->games->start($gameId, $this->engine->start($deal), $this->clock->now());
         });
 
         return JsonResponse::fromData($this->views->build($gameId, $userId), 200, self::NO_STORE);

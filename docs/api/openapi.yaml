@@ -457,8 +457,8 @@ paths:
         prêts (409 `NOT_ENOUGH_PLAYERS`, X14). Tirage du premier joueur, mélange des paquets,
         2 cartes Jour par joueur, premier tour. Tous les tirages sont enregistrés dans `game_started`.
 
-        Depuis S2-05, la vue renvoyée contient les mains et le premier joueur ; `board` et `turn`
-        restent `null` jusqu'au branchement du moteur de règles (S2-08).
+        Le premier joueur pioche aussitôt : la vue renvoyée contient déjà `board`, `turn` et sa main de
+        3 cartes (S2-08).
       parameters:
         - $ref: '#/components/parameters/GameId'
       responses:
@@ -547,13 +547,22 @@ paths:
         Les trois types d'actions de l'angle A : `play_card`, `use_ability`, `roll` puis `move`.
         La **pioche** n'est pas une action : elle est automatique au début du tour (règles v1 § 4.3).
 
+        **Livré en S2-08** : `roll` et `move`. `play_card` et `use_ability` répondent 422
+        `VALIDATION_FAILED` jusqu'à S3-02 et S3-03. Le client n'envoie qu'une intention : un champ en trop
+        (une valeur de dé, par exemple) est ignoré.
+
         Ordre des contrôles, sous verrou de la partie (`SELECT … FOR UPDATE`) :
-        1. clé d'idempotence déjà enregistrée → **200** avec l'état actuel, sans nouvel effet (X17) ;
+        1. partie inconnue → 404 ; demandeur non membre → 403 `NOT_A_MEMBER` ;
+        2. clé d'idempotence déjà enregistrée → **200** avec l'état actuel, sans nouvel effet (X17) ;
            même clé mais intention différente → 422 `IDEMPOTENCY_KEY_REUSED` ;
-        2. échéance du minuteur dépassée → action automatique d'abord ;
-        3. `expectedVersion` ≠ version courante → 409 `STALE_VERSION` (X3) ;
-        4. moteur de règles → 403 / 409 / 422 (X1 à X16), requête refusée **journalisée** (`action_logs`) ;
-        5. écriture des événements (`moves`), version + 1, COMMIT, puis webhooks éventuels.
+        3. échéance du minuteur dépassée → action automatique d'abord (S3-04) ;
+        4. partie pas en cours → 409 `GAME_NOT_IN_PROGRESS` (X2) ;
+           `expectedVersion` ≠ version courante → 409 `STALE_VERSION` (X3) ;
+        5. moteur de règles → 403 / 409 / 422 (X1 à X16) ;
+        6. écriture des événements (`moves`), version + 1, COMMIT, puis webhooks éventuels.
+
+        Chaque refus 403, 409 ou 422 est **journalisé** (`action_logs`), sans le corps reçu.
+        Clé absente ou mal formée → 422 `VALIDATION_FAILED` (champ `idempotencyKey`).
 
         Verrou non obtenu en 2 s → 503 `GAME_BUSY` avec `Retry-After: 1`.
       parameters:
@@ -616,7 +625,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example:
-                error: { code: ILLEGAL_MOVE, message: Ce déplacement n'est pas permis., details: { character: knight, reason: knight_needs_six } }
+                error: { code: ILLEGAL_MOVE, message: Ce déplacement n'est pas permis., details: { character: knight } }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/GameBusy' }
@@ -1526,12 +1535,12 @@ components:
       enum: [active, excluded, abandoned]
     EndReason:
       type: string
-      enum: [all_pieces_arrived, round_limit, last_player_standing]
+      enum: [pieces_arrived, round_limit, last_player_standing]
     GameView:
       type: object
       description: |
         Projection de l'état **pour le joueur qui demande** (salle d'attente ou partie). `board` et `turn` sont
-        `null` avant le lancement. Seul `me.hand` contient des cartes ; les autres joueurs n'exposent que
+        `null` avant le lancement et une fois la partie finie (`result` les remplace). Seul `me.hand` contient des cartes ; les autres joueurs n'exposent que
         `cardCount`.
       required: [gameId, version, status, visibility, hostUserId, serverTime, players, me, board, turn, recentEvents, result]
       properties:

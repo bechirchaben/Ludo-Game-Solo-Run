@@ -13,7 +13,7 @@ namespace Ludo\Lobby;
  * @phpstan-type PublicUser array{id: int, nickname: string, avatar: array{id: int, code: string, label: string}}
  * @phpstan-type GameSummary array{id: int, status: string, host: PublicUser, playerCount: int, players: list<PublicUser>, createdAt: string}
  * @phpstan-type Room array{id: int, version: int, status: string, visibility: string, code: string|null, hostUserId: int}
- * @phpstan-type LockedRoom array{id: int, status: string, visibility: string, hostUserId: int}
+ * @phpstan-type LockedRoom array{id: int, version: int, status: string, visibility: string, hostUserId: int}
  * @phpstan-type Member array{seat: int, color: string, isReady: bool, status: string, user: PublicUser}
  *
  * @pattern Repository

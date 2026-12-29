@@ -160,7 +160,7 @@ Toutes les erreurs ont la même forme :
 
 Le cas **X17** (requête rejouée) n'est **pas** une erreur : il renvoie 200 avec l'état actuel.
 
-Toute requête refusée avec un code 403, 409 ou 422 sur une action de jeu est **journalisée** dans `action_logs` (risque R02).
+Toute requête refusée avec un code 403, 409 ou 422 sur une action de jeu est **journalisée** dans `action_logs` (risque R02), après l'annulation de la transaction et sans le corps reçu (`RefusalLogMiddleware`, S2-08).
 
 ## 6. Synchronisation
 

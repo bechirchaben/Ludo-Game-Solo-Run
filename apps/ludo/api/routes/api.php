@@ -20,6 +20,8 @@ declare(strict_types=1);
 
 use Ludo\Account\AuthController;
 use Ludo\Account\ProfileController;
+use Ludo\Game\ActionController;
+use Ludo\Game\RefusalLogMiddleware;
 use Ludo\Health\HealthController;
 use Ludo\Lobby\LobbyController;
 use Ludo\Lobby\RoomController;
@@ -56,5 +58,8 @@ return static function (Router $router, Config $config): void {
         $r->post('/games/{gameId:int}/leave', [RoomController::class, 'leave'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
         $r->post('/games/{gameId:int}/start', [RoomController::class, 'start'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
         $r->get('/games/{gameId:int}/state', [RoomController::class, 'state'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
+
+        // Partie (S2-08) : opération 20, seul point d'entrée des actions ; chaque refus est journalisé.
+        $r->post('/games/{gameId:int}/actions', [ActionController::class, 'submit'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class, RefusalLogMiddleware::class);
     });
 };

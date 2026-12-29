@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace Ludo\Game;
 
+use Ludo\Rules\GameEvent;
+use Ludo\Rules\GameState;
+use Ludo\Rules\Transition;
 use Nyx\Database\Connection;
 
 /**
  * Parties sur PostgreSQL, en requêtes préparées uniquement.
  *
  * @phpstan-import-type Decks from InitialDealer
- * @phpstan-import-type InitialDeal from InitialDealer
  * @phpstan-import-type PublicEvent from GameRepositoryInterface
  *
  * @pattern Repository
@@ -34,33 +36,98 @@ final class DatabaseGameRepository implements GameRepositoryInterface
         return $decks;
     }
 
-    public function start(int $gameId, array $deal, \DateTimeImmutable $now): void
+    public function start(int $gameId, Transition $opening, \DateTimeImmutable $now): void
     {
+        $this->db->execute('UPDATE games SET status = \'in_progress\', started_at = :now WHERE id = :game', ['game' => $gameId, 'now' => $now]);
+        $this->record($gameId, $opening, null, $now);
+    }
+
+    public function record(int $gameId, Transition $transition, ?string $idempotencyKey, \DateTimeImmutable $now): void
+    {
+        $users = array_flip($this->seats($gameId));
+        $last = $this->db->selectOne('SELECT COALESCE(MAX(seq), 0) AS seq FROM moves WHERE game_id = :game', ['game' => $gameId]);
+        $seq = self::int($last['seq'] ?? null);
+        $rows = [];
+        foreach ($transition->events as $index => $event) {
+            $rows[] = [
+                'game_id' => $gameId,
+                'seq' => $seq + $index + 1,
+                'round' => $event->round,
+                'user_id' => $event->seat === null ? null : $users[$event->seat],
+                'type' => $event->type,
+                // Un tableau vide deviendrait `[]` : la colonne exige un objet.
+                'params' => $event->params === [] ? '{}' : $event->params,
+                'randomness' => $event->randomness,
+                'is_automatic' => $event->isAutomatic,
+                'idempotency_key' => $index === 0 ? $idempotencyKey : null,
+                'created_at' => $now,
+            ];
+        }
+        $this->db->table('moves')->insert($rows);
+
+        $result = $transition->state->result;
+        if ($result === null) {
+            $this->db->execute(
+                'INSERT INTO game_states (game_id, state, updated_at) VALUES (:game, :state, :now)
+                 ON CONFLICT (game_id) DO UPDATE SET state = EXCLUDED.state, updated_at = EXCLUDED.updated_at',
+                ['game' => $gameId, 'state' => $transition->state->toArray(), 'now' => $now],
+            );
+            $this->db->execute('UPDATE games SET version = version + 1, updated_at = :now WHERE id = :game', ['game' => $gameId, 'now' => $now]);
+
+            return;
+        }
+        foreach ($result['ranking'] as $entry) {
+            $this->db->execute(
+                'UPDATE game_players SET final_rank = :rank, pieces_arrived = :pieces, final_progress = :progress WHERE game_id = :game AND seat = :seat',
+                ['rank' => $entry['rank'], 'pieces' => $entry['piecesArrived'], 'progress' => $entry['finalProgress'], 'game' => $gameId, 'seat' => $entry['seat']],
+            );
+        }
+        $this->db->execute('DELETE FROM game_states WHERE game_id = :game', ['game' => $gameId]);
         $this->db->execute(
-            'UPDATE games SET status = \'in_progress\', started_at = :now, updated_at = :now, version = version + 1 WHERE id = :game',
+            'UPDATE games SET status = \'finished\', turn_deadline = NULL, version = version + 1, updated_at = :now, finished_at = :now WHERE id = :game',
             ['game' => $gameId, 'now' => $now],
-        );
-        // Le premier joueur est public ; les mains et l'ordre des paquets restent dans randomness.
-        $this->db->execute(
-            'INSERT INTO moves (game_id, seq, round, type, params, randomness, created_at)
-             VALUES (:game, 1, 0, \'game_started\', :params, :randomness, :now)',
-            ['game' => $gameId, 'params' => ['firstSeat' => $deal['firstSeat']], 'randomness' => $deal, 'now' => $now],
         );
     }
 
-    public function startingHands(int $gameId): array
+    public function state(int $gameId): ?GameState
     {
-        $row = $this->db->selectOne(
-            'SELECT randomness->\'hands\' AS hands FROM moves WHERE game_id = :game AND seq = 1 AND type = \'game_started\'',
+        $row = $this->db->selectOne('SELECT state FROM game_states WHERE game_id = :game', ['game' => $gameId]);
+
+        return $row === null ? null : GameState::fromArray(self::json($row['state'] ?? null) ?? []);
+    }
+
+    public function seatOf(int $gameId, int $userId): ?int
+    {
+        return $this->seats($gameId)[$userId] ?? null;
+    }
+
+    public function eventByKey(int $gameId, string $idempotencyKey): ?GameEvent
+    {
+        return $this->events($gameId, 'AND m.idempotency_key = :key', ['key' => $idempotencyKey])[0] ?? null;
+    }
+
+    public function history(int $gameId): array
+    {
+        return $this->events($gameId);
+    }
+
+    public function result(int $gameId): ?array
+    {
+        $end = $this->db->selectOne('SELECT params->>\'endReason\' AS reason FROM moves WHERE game_id = :game AND type = \'game_finished\'', ['game' => $gameId]);
+        if ($end === null) {
+            return null;
+        }
+        $rows = $this->db->select(
+            'SELECT final_rank, seat, pieces_arrived, final_progress FROM game_players WHERE game_id = :game ORDER BY final_rank',
             ['game' => $gameId],
         );
-        $decoded = $row === null ? [] : json_decode(self::string($row['hands'] ?? null), true, 4, JSON_THROW_ON_ERROR);
-        $hands = [];
-        foreach (is_array($decoded) ? $decoded : [] as $seat => $hand) {
-            $hands[(int) $seat] = array_map(self::string(...), array_values(is_array($hand) ? $hand : []));
-        }
 
-        return $hands;
+        return ['endReason' => self::string($end['reason'] ?? null), 'ranking' => array_map(static fn (array $row): array => [
+            'rank' => self::int($row['final_rank'] ?? null),
+            'seat' => self::int($row['seat'] ?? null),
+            'piecesArrived' => self::int($row['pieces_arrived'] ?? null),
+            'finalProgress' => self::int($row['final_progress'] ?? null),
+        ], $rows)];
     }
 
     public function recentEvents(int $gameId, int $limit): array
@@ -89,6 +156,55 @@ final class DatabaseGameRepository implements GameRepositoryInterface
         }
 
         return $events;
+    }
+
+    /**
+     * @param string               $filter condition SQL en plus, écrite ici et jamais reçue du client
+     * @param array<string, mixed> $params
+     * @return list<GameEvent>
+     */
+    private function events(int $gameId, string $filter = '', array $params = []): array
+    {
+        $rows = $this->db->select(
+            'SELECT m.type, m.round, gp.seat, m.params, m.randomness, m.is_automatic
+               FROM moves m
+               LEFT JOIN game_players gp ON gp.game_id = m.game_id AND gp.user_id = m.user_id
+              WHERE m.game_id = :game ' . $filter . '
+              ORDER BY m.seq',
+            ['game' => $gameId] + $params,
+        );
+
+        return array_map(static fn (array $row): GameEvent => new GameEvent(
+            self::string($row['type'] ?? null),
+            self::int($row['round'] ?? null),
+            isset($row['seat']) ? self::int($row['seat']) : null,
+            self::json($row['params'] ?? null) ?? [],
+            self::json($row['randomness'] ?? null),
+            ($row['is_automatic'] ?? false) === true,
+        ), $rows);
+    }
+
+    /** @return array<int, int> identifiant du joueur → place, départs compris */
+    private function seats(int $gameId): array
+    {
+        $seats = [];
+        foreach ($this->db->select('SELECT user_id, seat FROM game_players WHERE game_id = :game', ['game' => $gameId]) as $row) {
+            $seats[self::int($row['user_id'] ?? null)] = self::int($row['seat'] ?? null);
+        }
+
+        return $seats;
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function json(mixed $value): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+        $data = json_decode(self::string($value), true, 16, JSON_THROW_ON_ERROR);
+
+        /** @var array<string, mixed> $data */
+        return is_array($data) ? $data : throw new \UnexpectedValueException('Objet JSON attendu.');
     }
 
     private static function int(mixed $value): int

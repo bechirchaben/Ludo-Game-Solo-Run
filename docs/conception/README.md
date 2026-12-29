@@ -96,7 +96,7 @@ Un bloc est **réutilisable** s'il sert à plusieurs endroits du jeu, ou s'il se
 | `Router` | Méthodes, paramètres typés (`{gameId:int}`), groupes, 404 / 405 | Les 31 opérations du contrat | [§ 4.1](../architecture/nyx-php.md#41-http-et-routage) |
 | `Container` | Autowiring par Reflection, liaison interface → classe | Chaque contrôleur, dépôt et service | [§ 4.3](../architecture/nyx-php.md#43-conteneur-configuration-et-services-transverses) |
 | Middlewares | CORS, barrière d'erreurs, corps JSON, authentification, clé d'administration, limite de débit, `ETag` | Groupes de routes joueur et administration | [§ 4.2](../architecture/nyx-php.md#42-middlewares) |
-| `Validator` | 9 règles génériques, toutes les erreurs par champ en une fois | Inscription, profil, chat, actions | [§ 4.4](../architecture/nyx-php.md#44-validation-et-événements) |
+| `Validator` | 10 règles génériques, toutes les erreurs par champ en une fois | Inscription, profil, chat, actions | [§ 4.4](../architecture/nyx-php.md#44-validation-et-événements) |
 | `EventDispatcher` + `HmacSigner` | Événements après `COMMIT`, signature `sha256` horodatée | Les 3 webhooks vers n8n | [§ 4.4](../architecture/nyx-php.md#44-validation-et-événements) |
 | `QueryBuilder`, `Repository`, `ReflectionHydrator`, `Connection` | Requêtes préparées uniquement, transactions, `afterCommit` | Les dépôts des 13 tables | [§ 4.5](../architecture/nyx-php.md#45-accès-aux-données) |
 | `ConsoleApplication`, `Migrator`, `TestRunner`, `FrozenClock` | Commandes CLI, migrations, lanceur de tests, horloge figée | `migrate`, `seed`, `purge`, `timers:tick`, `rooms:expire`, `test` | [§ 4.6](../architecture/nyx-php.md#46-console-tests-et-appels-sortants) |

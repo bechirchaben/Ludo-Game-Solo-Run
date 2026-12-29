@@ -114,7 +114,7 @@ Toutes les erreurs ont la même forme :
 
 - `code` est **stable** : le client s'appuie dessus.
 - `message` est en français et peut s'afficher tel quel ; il peut changer.
-- `details` est facultatif. Pour `VALIDATION_FAILED` et `VALUE_TAKEN`, il contient `{"fields": {"<champ>": ["<règle>"]}}`, pour afficher chaque message sous son champ (US-01). Les règles possibles sont : `required`, `string`, `min_length`, `max_length`, `email`, `pattern`, `in`, `integer_between`, `uuid`, `taken`.
+- `details` est facultatif. Pour `VALIDATION_FAILED` et `VALUE_TAKEN`, il contient `{"fields": {"<champ>": ["<règle>"]}}`, pour afficher chaque message sous son champ (US-01). Les règles possibles sont : `required`, `string`, `min_length`, `max_length`, `email`, `pattern`, `in`, `integer_between`, `uuid`, `boolean`, `taken`.
 
 | Code | HTTP | Situation | Cas |
 |---|---|---|---|
@@ -138,7 +138,7 @@ Toutes les erreurs ont la même forme :
 | `WRONG_PHASE` | 409 | Action impossible dans l'état du tour | X4, X5, X6 |
 | `NOT_ENOUGH_PLAYERS` | 409 | Lancement avec moins de 3 joueurs prêts | X14 |
 | `GAME_FULL` | 409 | Salle de 4 joueurs | X15 |
-| `GAME_ALREADY_STARTED` | 409 | Rejoindre ou relancer une partie déjà lancée | X15 |
+| `GAME_ALREADY_STARTED` | 409 | Rejoindre ou relancer une partie déjà lancée, y changer son statut « prêt » ; la quitter, jusqu'à l'abandon (S3-04) | X15 |
 | `ALREADY_IN_GAME` | 409 | Créer ou rejoindre en étant déjà dans une partie non terminée ; supprimer son compte en pleine partie | X18 |
 | `VALUE_TAKEN` | 409 | E-mail ou pseudonyme déjà utilisé | US-01, US-03 |
 | `ALREADY_REPORTED` | 409 | Deuxième signalement du même message par le même joueur | US-16 |
@@ -184,7 +184,7 @@ Le protocole complet (version, minuteur, hors ligne, reconnexion, comparaison av
 - La clé est déjà enregistrée mais l'intention est **différente** : **422 `IDEMPOTENCY_KEY_REUSED`**. Renvoyer le premier résultat à une autre demande cacherait un bogue du client.
 - Deux copies arrivent en même temps : le verrou de la partie les **met en file**. La seconde trouve la clé et reçoit le même 200. Il n'y a pas de cas « en cours de traitement » à gérer.
 - Durée de conservation : la clé vit dans `moves`, donc **2 ans** (registre RGPD). C'est bien plus long que toute nouvelle tentative possible.
-- `expectedVersion` est dans le corps → 409 `STALE_VERSION`. Exception : l'abandon (`/leave`), toujours accepté (C7).
+- `expectedVersion` est dans le corps → 409 `STALE_VERSION`. Exception : l'abandon (`/leave`), toujours accepté (C7), livré avec S3-04 ; d'ici là, quitter une partie lancée répond 409 `GAME_ALREADY_STARTED`.
 - Les autres commandes (`join`, `ready`, `leave`, `hide`, `restore`) sont **idempotentes par nature** : refaire la même demande donne le même résultat, sans clé.
 
 ## 8. Sécurité et données

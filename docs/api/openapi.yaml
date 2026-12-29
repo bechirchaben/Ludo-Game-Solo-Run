@@ -419,7 +419,10 @@ paths:
       tags: [Salle d'attente]
       operationId: setReady
       summary: Se déclarer prêt ou pas prêt (transition P3)
-      description: Idempotente (on fixe une valeur). La salle passe `ready` quand 3 ou 4 joueurs sont tous prêts.
+      description: |
+        Idempotente (on fixe une valeur) : redire la même chose ne crée pas de nouvelle version.
+        La salle passe `ready` quand 3 ou 4 joueurs sont tous prêts, et repasse `waiting` sinon.
+        Partie déjà lancée : 409 `GAME_ALREADY_STARTED`. Salle annulée ou partie terminée : 404.
       parameters:
         - $ref: '#/components/parameters/GameId'
       requestBody:
@@ -439,7 +442,9 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/GameBusy' }
 
   /api/games/{gameId}/start:
     post:
@@ -447,9 +452,13 @@ paths:
       operationId: startGame
       summary: Lancer la partie (hôte seulement, transition P5)
       description: |
-        Gardes : demandeur = hôte (sinon 403 `NOT_HOST`, X13) ; 3 ou 4 joueurs tous prêts
-        (sinon 409 `NOT_ENOUGH_PLAYERS`, X14). Tirage du premier joueur, mélange des paquets,
-        2 cartes Jour par joueur, premier tour.
+        Gardes, dans cet ordre : membre de la salle (403 `NOT_A_MEMBER`) ; partie pas encore lancée
+        (409 `GAME_ALREADY_STARTED`) ; demandeur = hôte (403 `NOT_HOST`, X13) ; 3 ou 4 joueurs tous
+        prêts (409 `NOT_ENOUGH_PLAYERS`, X14). Tirage du premier joueur, mélange des paquets,
+        2 cartes Jour par joueur, premier tour. Tous les tirages sont enregistrés dans `game_started`.
+
+        Depuis S2-05, la vue renvoyée contient les mains et le premier joueur ; `board` et `turn`
+        restent `null` jusqu'au moteur de règles (S2-07).
       parameters:
         - $ref: '#/components/parameters/GameId'
       responses:
@@ -462,6 +471,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/GameBusy' }
 
@@ -474,7 +484,8 @@ paths:
         - En salle d'attente : la participation est supprimée ; si l'hôte part, le rôle passe au joueur arrivé
           le plus tôt ; la salle est annulée s'il ne reste personne.
         - Partie en cours : le joueur passe `abandoned` (règles § 9.2). **Toujours accepté**, sans contrôle
-          de version (concurrence.md, C7).
+          de version (concurrence.md, C7). **Livré avec S3-04** : d'ici là, quitter une partie lancée
+          répond 409 `GAME_ALREADY_STARTED`.
         **Idempotente** : quitter une partie que l'on a déjà quittée renvoie 204.
       parameters:
         - $ref: '#/components/parameters/GameId'
@@ -483,6 +494,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/GameBusy' }
 

@@ -42,7 +42,7 @@ frameworks/nyx-php/
 │   ├── Container/            conteneur d'injection, autowiring par Reflection              S1-04
 │   ├── Middleware/           pipeline et middlewares fournis                               S1-05
 │   ├── Event/                répartiteur d'événements                                      S1-05
-│   ├── Validation/           validateur et 9 règles                                        S1-06
+│   ├── Validation/           validateur et 10 règles                                       S1-06
 │   ├── Database/             connexion PDO, constructeur de requêtes, Repository, migrations S1-07
 │   ├── Console/              application CLI et commandes                                  S1-08
 │   ├── Testing/              mini lanceur de tests (avancé de S1-08 à S1-02, § 10)         S1-02
@@ -715,7 +715,7 @@ L'exigence est de 4 patrons au minimum. En voici 12 (Command ajouté en S1-08), 
 |---|---|---|---|
 | **Front Controller** | `public/index.php` + `Kernel` | Un seul endroit pour la sécurité, les erreurs et la configuration, quelle que soit l'adresse | Un fichier PHP par adresse : contrôles dupliqués, faciles à oublier |
 | **Chain of Responsibility** | `Pipeline` + `MiddlewareInterface` | Ajouter ou retirer une étape transversale (CORS, auth, débit, ETag) sans toucher aux contrôleurs ; chaque maillon peut couper court | Des `if` en tête de chaque contrôleur |
-| **Strategy** | `RuleInterface` et ses 9 règles ; `RateLimiterInterface` ; `TokenVerifierInterface` ; `HydratorInterface` | Changer un algorithme (règle, stockage du débit, vérification du jeton) sans modifier l'appelant | Un `switch` géant sur le nom de la règle |
+| **Strategy** | `RuleInterface` et ses 10 règles ; `RateLimiterInterface` ; `TokenVerifierInterface` ; `HydratorInterface` | Changer un algorithme (règle, stockage du débit, vérification du jeton) sans modifier l'appelant | Un `switch` géant sur le nom de la règle |
 | **Factory** | `RuleFactory::create()`, `Request::fromGlobals()`, `Connection::fromConfig()`, `Container::factory()`, `HttpException::conflict()` | Centraliser une construction compliquée ou rendre l'intention lisible | `new` dispersés, paramètres répétés |
 | **Singleton** (géré par le conteneur) | `Config`, `Connection`, `EventDispatcher` | Une seule instance partagée pendant la requête (une seule connexion PDO, donc une seule transaction) | `getInstance()` statique : état global, impossible à remplacer dans un test |
 | **Observer** | `EventDispatcher` | L'application annonce « partie terminée » sans connaître les abonnés : ajouter un webhook, c'est ajouter un écouteur, sans refonte | Appeler le webhook directement depuis le code métier |
@@ -1086,7 +1086,7 @@ Autres vérifications :
 
 | Cas | Ce qui est prouvé | Fichier |
 |---|---|---|
-| PHP-VAL-01 | **Critère du ticket** : 9 règles (au moins 8 demandées). Pour chacune, valeurs admises et refusées, dont les mauvais types (aucune erreur PHP) | `tests/Validation/ValidatorTest.php` |
+| PHP-VAL-01 | **Critère du ticket** : 10 règles (au moins 8 demandées ; `boolean` ajoutée par S2-05). Pour chacune, valeurs admises et refusées, dont les mauvais types (aucune erreur PHP) | `tests/Validation/ValidatorTest.php` |
 | PHP-VAL-02 | Tous les champs en une fois : 422 `VALIDATION_FAILED`, `details.fields` et `details.messages`, et par le noyau sans journalisation ; résultat filtré (champ en trop écarté, facultatif absent omis, rien de transformé) ; `required` seul pour un champ absent, `null`, vide ; première règle en échec seulement | idem |
 | PHP-VAL-03 | **Critère du ticket** : règle personnalisée enregistrée (avec paramètre) ou passée en objet, avec son nom et son message dans l'erreur. Refusés : nom déjà pris (règle fournie comprise), nom mal formé, fabrique qui rend une autre règle | idem |
 | PHP-VAL-04 | **Critère du ticket** : messages en français, avec les paramètres et l'accord (« 1 caractère », « 12 caractères »). 14 descriptions fausses refusées ; élément ni texte ni règle refusé ; expression avec virgule et deux-points | idem |

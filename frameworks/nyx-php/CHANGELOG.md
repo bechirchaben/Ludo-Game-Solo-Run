@@ -6,6 +6,9 @@ Tags Git : `php-vX.Y.Z`.
 
 ## [Non publié]
 
+### Ajouté
+- **Règle de validation `boolean`** (S2-05, #42) : vrai booléen JSON seulement (`true` ou `false`), sans conversion de `"true"`, `1` ou `0`. Le composant compte 10 règles.
+
 ### Modifié
 - **`SlidingWindowRateLimiter`** (S2-02, #39) : le constructeur reçoit une `Connection` au lieu d'un objet `PDO`. Les requêtes restent préparées, et la transaction devient un point de sauvegarde si l'appelant en a déjà ouvert une. Changement incompatible pour qui construisait le limiteur à la main ; aucune application publiée n'est concernée (version 0.x).
 

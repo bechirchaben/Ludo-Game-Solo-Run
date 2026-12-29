@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Ludo\Lobby;
 
 /**
- * Accès aux salles et au salon (S2-04).
+ * Accès aux salles et au salon (S2-04, S2-05).
  *
  * Les méthodes `lock*` posent un verrou `FOR UPDATE` : elles s'appellent dans une
  * transaction, dans l'ordre fixe de concurrence.md § 2.4 (d'abord le joueur, puis la partie).
@@ -13,6 +13,7 @@ namespace Ludo\Lobby;
  * @phpstan-type PublicUser array{id: int, nickname: string, avatar: array{id: int, code: string, label: string}}
  * @phpstan-type GameSummary array{id: int, status: string, host: PublicUser, playerCount: int, players: list<PublicUser>, createdAt: string}
  * @phpstan-type Room array{id: int, version: int, status: string, visibility: string, code: string|null, hostUserId: int}
+ * @phpstan-type LockedRoom array{id: int, status: string, visibility: string, hostUserId: int}
  * @phpstan-type Member array{seat: int, color: string, isReady: bool, status: string, user: PublicUser}
  *
  * @pattern Repository
@@ -45,10 +46,10 @@ interface GameRoomRepositoryInterface
     /** Crée la salle et y place l'hôte en Rouge ; renvoie son identifiant. */
     public function create(int $hostUserId, string $visibility, ?string $code, \DateTimeImmutable $now): int;
 
-    /** @return array{id: int, status: string, visibility: string}|null */
+    /** @return LockedRoom|null */
     public function lockById(int $gameId): ?array;
 
-    /** @return array{id: int, status: string, visibility: string}|null */
+    /** @return LockedRoom|null */
     public function lockByCode(string $code): ?array;
 
     public function isActiveMember(int $gameId, int $userId): bool;
@@ -61,6 +62,32 @@ interface GameRoomRepositoryInterface
      * attente, et sa version augmente de 1.
      */
     public function addPlayer(int $gameId, int $userId, int $seat, \DateTimeImmutable $now): void;
+
+    /** Fixe « prêt » ; vrai si la valeur a changé. La version ne bouge qu'avec saveRoom(). */
+    public function setReady(int $gameId, int $userId, bool $isReady): bool;
+
+    /** Supprime la participation : la place et la couleur redeviennent libres. */
+    public function removePlayer(int $gameId, int $userId): void;
+
+    /** Joueur arrivé le plus tôt (à égalité, la plus petite place) ; null si la salle est vide. */
+    public function earliestMember(int $gameId): ?int;
+
+    /** Enregistre le statut et l'hôte de la salle ; la version augmente de 1. */
+    public function saveRoom(int $gameId, string $status, int $hostUserId, \DateTimeImmutable $now): void;
+
+    /** Annule la salle ; la version augmente de 1. */
+    public function cancel(int $gameId, \DateTimeImmutable $now): void;
+
+    /** Annule les salles sans événement depuis avant $idleSince ; renvoie leur nombre. */
+    public function cancelIdle(\DateTimeImmutable $idleSince, \DateTimeImmutable $now): int;
+
+    /**
+     * Version de la partie et appartenance du joueur (quel que soit son statut : une partie
+     * terminée ou abandonnée reste lisible), en une requête sans verrou.
+     *
+     * @return array{version: int, isMember: bool}|null null si la partie n'existe pas
+     */
+    public function versionFor(int $gameId, int $userId): ?array;
 
     /** @return Room|null */
     public function room(int $gameId): ?array;

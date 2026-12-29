@@ -34,7 +34,7 @@ final class ValidatorTest extends TestCase
 
     /**
      * @case PHP-VAL-01
-     * Critère du ticket : au moins 8 règles. Chacune des 9 règles du contrat, valeurs admises
+     * Critère du ticket : au moins 8 règles. Chacune des 10 règles du contrat, valeurs admises
      * et refusées (une règle ne lève jamais d'erreur PHP, quel que soit le type reçu).
      */
     public function testEachBuiltInRuleAcceptsAndRefuses(): void
@@ -42,6 +42,7 @@ final class ValidatorTest extends TestCase
         $cases = [
             'required' => [['x', 0, '0', false, [1]], ['', []]],
             'string' => [['', 'abc', 'é'], [1, 1.5, true, ['a'], null]],
+            'boolean' => [[true, false], [1, 0, 'true', '', null, []]],
             'min_length:3' => [['abc', 'éèà', 'abcd'], ['ab', 'é', 'éé', 123, ['a', 'b', 'c']]],
             'max_length:4' => [['', 'abcd', 'éèàù'], ['abcde', 'ééééé', 12345, []]],
             'email' => [['ada@example.org', 'a.b+c@sub.example.fr'], ['ada', 'ada@', '@example.org', 'a b@example.org', 42]],
@@ -64,7 +65,7 @@ final class ValidatorTest extends TestCase
             }
         }
         $this->assertSame(
-            ['required', 'string', 'min_length', 'max_length', 'email', 'pattern', 'in', 'integer_between', 'uuid'],
+            ['required', 'string', 'boolean', 'min_length', 'max_length', 'email', 'pattern', 'in', 'integer_between', 'uuid'],
             $factory->names(),
         );
     }
@@ -199,7 +200,7 @@ final class ValidatorTest extends TestCase
         $error = $this->assertThrows(ValidationException::class, fn () => $validator->validate(['seconds' => 20, 'nickname' => 'supprime-7'], $spec));
         $this->assertSame(['seconds' => ['multiple_of'], 'nickname' => ['not_reserved']], $error->fields);
         $this->assertSame(['seconds' => ['Doit être un multiple de 15.'], 'nickname' => ['Ce pseudonyme est réservé.']], $error->messages);
-        $this->assertSame('multiple_of', $factory->names()[9]);
+        $this->assertSame('multiple_of', $factory->names()[10]);
     }
 
     /**
@@ -231,6 +232,7 @@ final class ValidatorTest extends TestCase
         $expected = [
             'required' => 'Ce champ est obligatoire.',
             'string' => 'Doit être un texte.',
+            'boolean' => 'Doit être vrai ou faux.',
             'min_length:12' => 'Au moins 12 caractères.',
             'min_length:1' => 'Au moins 1 caractère.',
             'max_length:280' => '280 caractères au plus.',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nyx\Validation;
 
+use Nyx\Validation\Rule\BooleanRule;
 use Nyx\Validation\Rule\EmailRule;
 use Nyx\Validation\Rule\InRule;
 use Nyx\Validation\Rule\IntegerBetweenRule;
@@ -36,6 +37,7 @@ final class RuleFactory
         $this->factories = [
             'required' => static fn (array $p): RuleInterface => self::none('required', $p, new RequiredRule()),
             'string' => static fn (array $p): RuleInterface => self::none('string', $p, new StringRule()),
+            'boolean' => static fn (array $p): RuleInterface => self::none('boolean', $p, new BooleanRule()),
             'min_length' => static fn (array $p): RuleInterface => new MinLengthRule(self::natural('min_length', self::one('min_length', $p))),
             'max_length' => static fn (array $p): RuleInterface => new MaxLengthRule(self::natural('max_length', self::one('max_length', $p))),
             'email' => static fn (array $p): RuleInterface => self::none('email', $p, new EmailRule()),

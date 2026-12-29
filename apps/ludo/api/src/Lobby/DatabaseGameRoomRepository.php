@@ -11,6 +11,7 @@ use Nyx\Database\Connection;
  *
  * @phpstan-import-type PublicUser from GameRoomRepositoryInterface
  * @phpstan-import-type GameSummary from GameRoomRepositoryInterface
+ * @phpstan-import-type LockedRoom from GameRoomRepositoryInterface
  * @phpstan-import-type Room from GameRoomRepositoryInterface
  * @phpstan-import-type Member from GameRoomRepositoryInterface
  *
@@ -20,7 +21,6 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
 {
     /** Couleur liée à chaque place (contrainte de `game_players`). */
     private const COLORS = [1 => 'red', 2 => 'green', 3 => 'yellow', 4 => 'blue'];
-
 
     public function __construct(private readonly Connection $db)
     {
@@ -97,9 +97,15 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
         return ['count' => $rows === [] ? 0 : self::int($rows[0]['total'] ?? null), 'players' => $players];
     }
 
+    /**
+     * `NO KEY UPDATE` : deux demandes du même joueur s'attendent toujours, mais une clé
+     * étrangère vers son compte (nouvel hôte d'une salle) ne l'attend pas. Avec `FOR UPDATE`,
+     * « l'hôte quitte » (partie, puis compte du suivant) et « le suivant rejoint » (compte, puis
+     * partie) pouvaient se bloquer l'un l'autre.
+     */
     public function lockPlayer(int $userId): void
     {
-        $this->db->select('SELECT id FROM users WHERE id = :id FOR UPDATE', ['id' => $userId]);
+        $this->db->select('SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE', ['id' => $userId]);
     }
 
     public function unfinishedGameOf(int $userId): ?int
@@ -129,7 +135,7 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
         $gameId = self::int($row['id'] ?? null);
         $this->db->execute(
             'INSERT INTO game_players (game_id, user_id, color, seat, joined_at) VALUES (:game, :user, :color, 1, :now)',
-            ['game' => $gameId, 'user' => $hostUserId, 'color' => self::COLORS[1], 'now' => $now->format(DATE_ATOM)],
+            ['game' => $gameId, 'user' => $hostUserId, 'color' => self::COLORS[1], 'now' => $now],
         );
 
         return $gameId;
@@ -137,12 +143,12 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
 
     public function lockById(int $gameId): ?array
     {
-        return self::lockedRoom($this->db->selectOne('SELECT id, status, visibility FROM games WHERE id = :id FOR UPDATE', ['id' => $gameId]));
+        return self::lockedRoom($this->db->selectOne('SELECT id, status, visibility, host_user_id FROM games WHERE id = :id FOR UPDATE', ['id' => $gameId]));
     }
 
     public function lockByCode(string $code): ?array
     {
-        return self::lockedRoom($this->db->selectOne('SELECT id, status, visibility FROM games WHERE code = :code FOR UPDATE', ['code' => $code]));
+        return self::lockedRoom($this->db->selectOne('SELECT id, status, visibility, host_user_id FROM games WHERE code = :code FOR UPDATE', ['code' => $code]));
     }
 
     public function isActiveMember(int $gameId, int $userId): bool
@@ -167,13 +173,78 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
     {
         $this->db->execute(
             'INSERT INTO game_players (game_id, user_id, color, seat, joined_at) VALUES (:game, :user, :color, :seat, :now)',
-            ['game' => $gameId, 'user' => $userId, 'color' => self::COLORS[$seat] ?? throw new \InvalidArgumentException('Place inconnue : ' . $seat), 'seat' => $seat, 'now' => $now->format(DATE_ATOM)],
+            ['game' => $gameId, 'user' => $userId, 'color' => self::COLORS[$seat] ?? throw new \InvalidArgumentException('Place inconnue : ' . $seat), 'seat' => $seat, 'now' => $now],
         );
         // Transition P2 : le nouveau venu n'est pas prêt, la salle repasse donc « en attente ».
         $this->db->execute(
             'UPDATE games SET status = \'waiting\', version = version + 1, updated_at = :now WHERE id = :game',
             ['game' => $gameId, 'now' => $now->format(DATE_ATOM)],
         );
+    }
+
+    public function setReady(int $gameId, int $userId, bool $isReady): bool
+    {
+        return $this->db->execute(
+            'UPDATE game_players SET is_ready = :ready WHERE game_id = :game AND user_id = :user AND is_ready <> :ready',
+            ['game' => $gameId, 'user' => $userId, 'ready' => $isReady],
+        ) === 1;
+    }
+
+    public function removePlayer(int $gameId, int $userId): void
+    {
+        $this->db->execute('DELETE FROM game_players WHERE game_id = :game AND user_id = :user', ['game' => $gameId, 'user' => $userId]);
+    }
+
+    public function earliestMember(int $gameId): ?int
+    {
+        $row = $this->db->selectOne(
+            'SELECT user_id FROM game_players WHERE game_id = :game ORDER BY joined_at, seat LIMIT 1',
+            ['game' => $gameId],
+        );
+
+        return $row === null ? null : self::int($row['user_id'] ?? null);
+    }
+
+    public function saveRoom(int $gameId, string $status, int $hostUserId, \DateTimeImmutable $now): void
+    {
+        $this->db->execute(
+            'UPDATE games SET status = :status, host_user_id = :host, version = version + 1, updated_at = :now WHERE id = :game',
+            ['game' => $gameId, 'status' => $status, 'host' => $hostUserId, 'now' => $now],
+        );
+    }
+
+    public function cancel(int $gameId, \DateTimeImmutable $now): void
+    {
+        $this->db->execute(
+            'UPDATE games SET status = \'cancelled\', version = version + 1, updated_at = :now, finished_at = :now WHERE id = :game',
+            ['game' => $gameId, 'now' => $now],
+        );
+    }
+
+    /**
+     * Une seule instruction : si un joueur agit au même moment, PostgreSQL attend son verrou
+     * puis reteste la condition sur la ligne à jour ; la salle active n'est pas annulée.
+     */
+    public function cancelIdle(\DateTimeImmutable $idleSince, \DateTimeImmutable $now): int
+    {
+        return $this->db->execute(
+            'UPDATE games SET status = \'cancelled\', version = version + 1, updated_at = :now, finished_at = :now
+              WHERE status IN (\'waiting\', \'ready\') AND updated_at < :since',
+            ['since' => $idleSince, 'now' => $now],
+        );
+    }
+
+    public function versionFor(int $gameId, int $userId): ?array
+    {
+        $row = $this->db->selectOne(
+            'SELECT g.version, gp.user_id IS NOT NULL AS is_member
+               FROM games g
+               LEFT JOIN game_players gp ON gp.game_id = g.id AND gp.user_id = :user
+              WHERE g.id = :game',
+            ['game' => $gameId, 'user' => $userId],
+        );
+
+        return $row === null ? null : ['version' => self::int($row['version'] ?? null), 'isMember' => ($row['is_member'] ?? false) === true];
     }
 
     public function room(int $gameId): ?array
@@ -222,7 +293,7 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
 
     /**
      * @param array<string, mixed>|null $row
-     * @return array{id: int, status: string, visibility: string}|null
+     * @return LockedRoom|null
      */
     private static function lockedRoom(?array $row): ?array
     {
@@ -230,6 +301,7 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
             'id' => self::int($row['id'] ?? null),
             'status' => self::string($row['status'] ?? null),
             'visibility' => self::string($row['visibility'] ?? null),
+            'hostUserId' => self::int($row['host_user_id'] ?? null),
         ];
     }
 

@@ -576,3 +576,24 @@
   - L'écran s'écarte de la maquette E2 : pas de statut par joueur en ligne, pas d'invitations (S3-07).
   - Le cas de concurrence `CONC-01` (dernière place prise à deux) n'est pas encore testé : les verrous sont en place, le test arrive avec S2-08.
   - Un fichier `.env` temporaire a servi à la pile de développement ; il est ignoré par Git, vérifié non indexé, puis supprimé avant le dépôt de la PR.
+
+**Session 25 — Salle d'attente : prêt, lancement, départ, hôte (S2-05)** :
+- **Prompt** : « go » (réponse à la proposition de fusionner la PR #126 et de passer à S2-05).
+- **Résultat** :
+  - quatre routes : prêt, quitter, lancer, état versionné (304) ; transfert d'hôte à l'arrivée la plus ancienne ; tirages du lancement enregistrés pour le rejeu ; chacun ne reçoit que sa main ; commande `rooms:expire` ;
+  - écran `/salle/:id` en direct : bascule « Je suis prêt », lancement expliqué quand il est impossible, départ confirmé, annonces pour les lecteurs d'écran ;
+  - règle de validation `boolean` dans nyx-php.
+- **Vérification** :
+  - 15 tests d'API (INT-ROOM-04 et 05), 15 tests JS ; 162 tests PHP sur PostgreSQL, 0 ignoré ; 218 tests JS au total ; PHPStan niveau 9 ; contrôles statiques ; OpenAPI valide ;
+  - contre-épreuves : 45 mutants (36 PHP, 9 client), 45 détectés ; une première série en laissait survivre 2 (rôle d'hôte redistribué à chaque départ, lancement annoncé deux fois), d'où 1 test ajouté et 1 complété.
+  - parcours de 33 vérifications dans Chrome avec quatre comptes ; essai de concurrence : cinq lancements simultanés, un seul accepté ; relecture des captures en clair, en sombre et sur mobile.
+- **Corrections** :
+  - verrou croisé : `FOR UPDATE` sur le joueur (code de S2-04) bloquait la vérification de clé étrangère du transfert d'hôte ; remplacé par `FOR NO KEY UPDATE`, avec un test à deux connexions ;
+  - jeton de couleur `overlay` inexistant : le fond de la fenêtre modale utilise la couleur de fond, en transparence ;
+  - la page mettait à jour son état après avoir pu être quittée : ordre des opérations corrigé ;
+  - deux vérifications du parcours Chrome étaient trop pressées (attente du 304, mesure du débordement à 320 px) : c'était le script, pas la page.
+- **Analyse critique** :
+  - Quitter une partie lancée répond 409 alors que le contrat dit « toujours accepté » : l'abandon demande le moteur (S3-04). D'ici là, un joueur d'une partie lancée ne peut pas en rejoindre une autre.
+  - `rooms:expire` annule une salle inactive depuis 30 minutes même si un joueur a encore la page ouverte : être prêt et attendre ne compte pas comme un événement.
+  - Les annonces ont été vérifiées dans le DOM par Chrome, pas encore avec un vrai lecteur d'écran.
+  - Ces choix, l'ordre des contrôles et la livraison de `/state` avant S2-06 sont des choix de l'IA, marqués « à valider ».

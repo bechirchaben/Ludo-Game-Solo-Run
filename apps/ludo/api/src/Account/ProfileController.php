@@ -9,7 +9,6 @@ use Nyx\Http\HttpException;
 use Nyx\Http\JsonResponse;
 use Nyx\Http\Request;
 use Nyx\Http\Response;
-use Nyx\Middleware\AuthMiddleware;
 use Nyx\Validation\Rule\InRule;
 use Nyx\Validation\ValidationException;
 use Nyx\Validation\Validator;
@@ -37,7 +36,7 @@ final class ProfileController
     /** GET /api/me → 200 Me. */
     public function show(Request $request): Response
     {
-        return JsonResponse::fromData($this->accounts->profile(self::userId($request)), 200, self::NO_STORE);
+        return JsonResponse::fromData($this->accounts->profile(AuthenticatedUser::of($request)->userId), 200, self::NO_STORE);
     }
 
     /**
@@ -49,7 +48,7 @@ final class ProfileController
      */
     public function update(Request $request): Response
     {
-        $userId = self::userId($request);
+        $userId = AuthenticatedUser::of($request)->userId;
         $body = $request->body();
         if (is_string($body['nickname'] ?? null)) {
             $body['nickname'] = trim($body['nickname']);
@@ -88,16 +87,6 @@ final class ProfileController
     public function avatars(): Response
     {
         return JsonResponse::fromData(['data' => $this->accounts->avatars()], 200, ['Cache-Control' => 'public, max-age=86400']);
-    }
-
-    private static function userId(Request $request): int
-    {
-        $identity = $request->attribute(AuthMiddleware::IDENTITY_ATTRIBUTE);
-        if (!$identity instanceof AuthenticatedUser) {
-            throw new \LogicException('Les routes du profil doivent passer par AuthMiddleware.');
-        }
-
-        return $identity->userId;
     }
 
     private static function nicknameTaken(): HttpException

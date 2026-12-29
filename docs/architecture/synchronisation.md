@@ -91,6 +91,8 @@ Ce qui s'est passé entre deux états est fourni à part, dans `recentEvents` (l
 
 **Ce que coûte un 304.** Deux requêtes SQL indexées (le jeton, puis la ligne ci-dessus) et une réponse d'environ 200 octets d'en-têtes. Aucun verrou, aucune lecture de l'instantané, aucun JSON produit.
 
+**État de la livraison.** S2-05 a livré les étapes 1, 2, 4 et 5 pour la salle d'attente, à 2 s : la vue est construite depuis les tables `games`, `game_players` et `moves`, car l'instantané `game_states` n'existe pas encore. L'étape 3 (échéance) et le rythme adaptatif arrivent avec S2-06 et le minuteur (S3-04).
+
 **La vérification d'appartenance vient avant le 304.** Sinon, n'importe quel joueur connecté pourrait sonder les parties des autres et savoir quand elles bougent.
 
 **Présence.** Le middleware d'authentification met à jour `users.last_seen_at` **au plus une fois par minute** (dictionnaire de données). C'est ce qui alimente « joueurs en ligne » dans le salon. En partie, l'absence d'un joueur se voit autrement, par une donnée du jeu : son compteur `autoTurns` (tours automatiques consécutifs), affiché « absent » dès 1.

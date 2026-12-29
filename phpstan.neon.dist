@@ -18,4 +18,4 @@ parameters:
         -
             identifier: argument.type
             path: frameworks/nyx-php/src/Validation/RuleFactory.php
-            count: 10
+            count: 11

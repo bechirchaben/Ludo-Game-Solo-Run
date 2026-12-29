@@ -7,10 +7,11 @@ declare(strict_types=1);
  *
  * Les cinq commandes du framework, avec ce que l'application leur fournit : ses dossiers
  * de migrations et de tests, ses jeux de données, ses routes. Les commandes du jeu
- * s'ajouteront ici avec register() : timers:tick (S3-04), rooms:expire et purge, que le
- * planificateur lance déjà et signale absentes jusque-là.
+ * s'ajoutent à la suite : rooms:expire (S2-05), puis timers:tick (S3-04) et purge (S3-14),
+ * que le planificateur lance déjà et signale absentes jusque-là.
  */
 
+use Ludo\Lobby\ExpireRoomsCommand;
 use Ludo\Seed\DemoSeeder;
 use Nyx\Console\ConsoleApplication;
 use Nyx\Console\MigrateCommand;
@@ -38,5 +39,6 @@ return static function (ConsoleApplication $console, ContainerInterface $contain
             'Nyx\\Tests' => dirname(__DIR__, 4) . '/frameworks/nyx-php/tests',
             'Ludo\\Tests' => dirname(__DIR__) . '/tests',
         ]),
+        $container->get(ExpireRoomsCommand::class),
     );
 };

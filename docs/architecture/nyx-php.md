@@ -133,7 +133,7 @@ sequenceDiagram
 | 4 | Barrière d'erreurs | `ErrorHandlerMiddleware` | Transformer **toute** exception levée plus loin en réponse JSON unique (via `ExceptionHandlerInterface`). Il est placé **après** CORS, pour que les réponses d'erreur reçoivent elles aussi les en-têtes CORS | 500 `INTERNAL_ERROR` par défaut |
 | 5 | Corps | `JsonBodyMiddleware` | Pour `POST`, `PUT` et `PATCH` : exiger `Content-Type: application/json`, décoder le corps, l'attacher à la requête | 415 `UNSUPPORTED_MEDIA_TYPE`, 400 `INVALID_JSON` |
 | 6 | Routage | `RoutingHandler` → `Router` | Trouver la route, convertir les paramètres typés (`{gameId:int}` donne un `int`), les attacher à la requête | 404 `ROUTE_NOT_FOUND`, 405 `METHOD_NOT_ALLOWED` |
-| 7 | Middlewares de route | `AuthMiddleware` ou `ApiKeyMiddleware`, puis `RateLimitMiddleware`, `ETagMiddleware` | Authentifier, limiter le débit, répondre 304 si le contenu n'a pas changé | 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 429 `RATE_LIMITED` |
+| 7 | Middlewares de route | `AuthMiddleware`, puis `RateLimitMiddleware`, `ETagMiddleware` ; avec une clé : `RateLimitMiddleware`, **puis** `ApiKeyMiddleware` (§ 10.9) | Authentifier, limiter le débit, répondre 304 si le contenu n'a pas changé | 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 429 `RATE_LIMITED` |
 | 8 | Contrôleur | `ControllerInvoker` + `Container` | Créer le contrôleur et **toutes** ses dépendances par autowiring, puis l'appeler | — |
 | 9 | Application | contrôleur de `Ludo\` | Valider (`Validator`), appeler les services, lever une `HttpException` en cas de refus métier | 422 `VALIDATION_FAILED` et codes métier |
 | 10 | Envoi | `Response::send()` | Écrire le statut, les en-têtes et le corps | — |
@@ -766,7 +766,7 @@ $router->group('/api', [], function (Router $r) use ($config): void {
         $r->post('/games/{gameId:int}/actions', [GameActionController::class, 'store']);
     });
 
-    $r->group('/admin', [ApiKeyMiddleware::class, RateLimitMiddleware::class], function (Router $r): void {
+    $r->group('/admin', [RateLimitMiddleware::class, ApiKeyMiddleware::class], function (Router $r): void {
         $r->post('/messages/{messageId:int}/hide', [ModerationController::class, 'hide']);
     });
 });
@@ -786,7 +786,7 @@ $router->group('/api', [], function (Router $r) use ($config): void {
 | **Routes déclarées dans un fichier**, pas par attributs PHP | Une seule liste lisible, que `routes:list` affiche, et rien à analyser par Reflection à chaque requête |
 | **Les contrôleurs reçoivent la `Request`**, et les paramètres de route sont des attributs typés | Plus simple qu'une injection des paramètres par nom dans la signature ; il suffit d'un `(int) $request->attribute('gameId')` déjà converti par le routeur |
 | **Pas de cache des routes ni du conteneur** | Une centaine de routes au plus : leur compilation à chaque requête coûte moins d'une milliseconde. On mesurera avant d'optimiser |
-| **Tâches différées après `fastcgi_finish_request()`** plutôt qu'une file de messages | Pas de service en plus (Redis, cron de file). Limite : si le processus PHP s'arrête juste après la réponse, un webhook peut être perdu. `webhook_logs` le rend visible, et le récapitulatif hebdomadaire ne dépend pas d'un webhook |
+| **Tâches différées après `fastcgi_finish_request()`** plutôt qu'une file de messages | Pas de service en plus (Redis, cron de file). Limite : si le processus PHP s'arrête juste après la réponse, un webhook peut être perdu sans trace. Un envoi **raté**, lui, est dans `webhook_logs` et repris par `webhooks:retry` (S2-12) ; et le récapitulatif hebdomadaire ne dépend pas d'un webhook |
 | **Limite de débit en base** (table `nyx_rate_limits`) plutôt qu'en mémoire | PHP ne garde rien entre deux requêtes, et nous n'avons pas de Redis. Coût : une écriture par requête, acceptable à l'échelle d'une démonstration |
 
 ## 8. Ce qui reste à faire au Sprint 1
@@ -796,7 +796,7 @@ $router->group('/api', [], function (Router $r) use ($config): void {
 | S1-02 | `Http`, `Config`, `Support` (horloge, journal, UUID), noyau de `Testing` | **Livré** : 30 tests, cas PHP-KER-01 à 07 (§ 10) |
 | S1-03 | `Routing` | **Livré** : 16 tests, cas PHP-ROUT-01 à 06 (§ 10.3) |
 | S1-04 | `Container` | **Livré** : 10 tests, cas PHP-DI-01 à 04 (§ 10.4) |
-| S1-05 | `Middleware`, `Event` | **Livré** : 25 tests, cas PHP-MW-01 à 04 (§ 10.5) ; `ApiKeyMiddleware`, `HmacSigner` et `CurlHttpClient` reportés à S2-12 (#49) |
+| S1-05 | `Middleware`, `Event` | **Livré** : 25 tests, cas PHP-MW-01 à 04 (§ 10.5) ; `ApiKeyMiddleware`, `HmacSigner` et `CurlHttpClient` livrés avec S2-12 (#49, § 10.9) |
 | S1-06 | `Validation` | **Livré** : 8 tests, cas PHP-VAL-01 à 04 (§ 10.6) |
 | S1-07 | `Database` | **Livré** : 13 tests, cas PHP-DAL-01 à 04 (§ 10.7) ; `Migrator` avec S1-08 |
 | S1-08 | `Console`, `TestCommand`, `Migrator` | **Livré** : 10 tests, cas PHP-CLI-01 à 04 (§ 10.8) |
@@ -978,7 +978,7 @@ Une liaison retirée volontairement de `services.php` donne :
 | — | `StoppableEventInterface` | Idée de PSR-14 : un écouteur prioritaire (la modération) peut arrêter l'envoi |
 | `HttpException::tooManyRequests()` : en-tête seul | + `details.retryAfter` | Exigé par la réponse `RateLimited` du contrat |
 | — | `TestCase::markSkipped()` et statut « IGNORÉ » du lanceur | Le test PostgreSQL du limiteur ne peut pas tourner hors du conteneur. Il est ignoré et le dit, au lieu de réussir à tort |
-| `ApiKeyMiddleware`, `HmacSigner`, `CurlHttpClient` en S1-05 (§ 8) | **Reportés à S2-12** (#49, webhooks et routes d'administration) | Personne ne les utilise avant #49. Ils seront écrits et testés avec leur vrai usage |
+| `ApiKeyMiddleware`, `HmacSigner`, `CurlHttpClient` en S1-05 (§ 8) | **Reportés à S2-12** (#49, webhooks et routes d'administration) | Personne ne les utilise avant #49. Écrits et testés avec leur vrai usage : § 10.9 |
 
 **Règles retenues** (déduites, à valider) :
 - **CORS.**
@@ -1010,7 +1010,7 @@ Une liaison retirée volontairement de `services.php` donne :
 
 **Application.**
 - [config/services.php](../../apps/ludo/api/config/services.php) place `CorsMiddleware`, `ErrorHandlerMiddleware` et `JsonBodyMiddleware` devant `RoutingHandler`, dans l'ordre du § 3.3. Les middlewares de route seront créés par le conteneur.
-- `EventDispatcherInterface` est partagé (`singleton`). Il n'a encore aucun écouteur : les webhooks arrivent en S2-12.
+- `EventDispatcherInterface` est partagé (`singleton`). Ses premiers écouteurs, les webhooks, sont arrivés avec S2-12.
 - Le limiteur et le vérificateur de jetons ne sont **pas encore câblés** :
   - la table `nyx_rate_limits` sera créée par `migrate` (S1-08) ;
   - les jetons arrivent avec les comptes (#39).
@@ -1252,3 +1252,24 @@ Contre-épreuve : neuf défauts introduits l'un après l'autre, puis retirés. T
 - santé 200 ; script de vérification : aucun échec ; journal : 0 erreur.
 
 Projet supprimé ensuite.
+
+### 10.9 Clé d'API, client HTTP et signature (S2-12, #49)
+
+| Conception (§ 4.2 et § 4.6) | Code livré | Raison |
+|---|---|---|
+| `ApiKeyMiddleware` avant `RateLimitMiddleware` | **Après** | Sinon les essais de clé ne seraient pas comptés. Sans jeton, le débit est compté par adresse IP |
+| `ApiKeyMiddleware` | Constructeur : nom de l'en-tête, clé | Le framework ne connaît pas l'en-tête choisi par l'application |
+| Secret et clé libres | **32 caractères au moins**, sinon exception | Une valeur oubliée (`change-me…`) ferme le service au lieu de l'ouvrir |
+| `HttpClientInterface::send()` | Identique ; `HttpClientException` si aucune réponse. Un 4xx ou un 5xx est une réponse, pas une exception | L'appelant distingue « refusé » de « injoignable » |
+| `CurlHttpClient` | Redirections non suivies, protocoles HTTP et HTTPS seulement, retours à la ligne refusés dans les en-têtes | Une réponse ne peut pas détourner l'appel vers une autre adresse |
+| `HmacSigner` | Reçoit aussi une horloge | L'âge d'une signature se teste sans attendre |
+
+**Cas de test livrés.**
+
+| Cas | Ce qui est prouvé | Fichier |
+|---|---|---|
+| PHP-HMAC-01 | Signature vérifiable, corps ou horodatage modifié refusé, bornes de l'écart toléré, secret trop court refusé | `tests/Support/HmacSignerTest.php` |
+| PHP-HTTP-01 | Envoi réel vers `php -S` : méthode, en-têtes, corps ; délai dépassé, hôte injoignable, redirection non suivie | `tests/Support/CurlHttpClientTest.php` |
+| PHP-MW-05 | 401 sans clé ou avec une mauvaise, 403 avec un jeton, passage avec la bonne, clé trop courte refusée | `tests/Middleware/ApiKeyMiddlewareTest.php` |
+
+11 tests. L'usage par l'application est couvert par `INT-HMAC-01` à `03` et `INT-ADMIN-01` à `05`.

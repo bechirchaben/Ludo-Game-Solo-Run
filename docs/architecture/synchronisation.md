@@ -107,7 +107,7 @@ Ce qui s'est passé entre deux états est fourni à part, dans `recentEvents` (l
 | Partie en cours, **mon tour** | **3 s** + réveil à l'échéance (§ 5.2) | Mes propres actions me renvoient déjà le nouvel état ; seuls un abandon adverse ou l'expiration de mon minuteur peuvent changer l'état sans moi |
 | Salle d'attente | 2 s, puis **5 s après 30 réponses inchangées** (environ 1 min) ; 2 s dès le premier changement | Arrivées et « prêt » : peu fréquents, mais attendus ; une salle où rien ne bouge n'a pas besoin de 30 requêtes par minute |
 | Fin de partie | 3 s pendant 100 réponses inchangées (environ 5 min), puis arrêt | Seule une proposition de revanche peut encore arriver |
-| Salle annulée, ou partie lancée sans tour en cours (avant S2-07) | arrêt | Rien ne peut plus changer |
+| Salle annulée, ou partie lancée sans tour en cours (avant S2-08) | arrêt | Rien ne peut plus changer |
 | Salon | 3 s (`ETag`) | Liste des parties ouvertes |
 | Invitations (salon) | 10 s (`ETag`) | Rare ; une revanche arrive surtout par l'écran de fin |
 | Chat (salle d'attente et partie) | 3 s (`ETag`) | Conversation, pas d'enjeu de jeu |

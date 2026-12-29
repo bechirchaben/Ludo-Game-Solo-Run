@@ -15,8 +15,8 @@ use Nyx\Support\ClockInterface;
  * et seulement le nombre de cartes des autres. Le code d'une partie privée y figure, car
  * seul un membre reçoit cette vue.
  *
- * Une fois la partie lancée, `board` et `turn` restent vides jusqu'au moteur de règles
- * (S2-07) : la vue contient déjà les mains, le premier joueur et l'événement `game_started`.
+ * Une fois la partie lancée, `board` et `turn` restent vides jusqu'au branchement du
+ * moteur de règles (S2-08) : la vue contient déjà les mains, le premier joueur et l'événement `game_started`.
  */
 final class GameViewBuilder
 {

@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ludo\Tests\Rules;
+
+use Ludo\Rules\MoveRules;
+use Ludo\Rules\Track;
+use Nyx\Testing\TestCase;
+
+/**
+ * Cas de règles partagés avec le client (S2-07, ADR 008) : mêmes données, même résultat
+ * attendu qu'en JavaScript (apps/ludo/web/tests/rules.test.js), risque R06.
+ */
+final class SharedRuleCasesTest extends TestCase
+{
+    /** @case RULE-T1-01 RULE-T2-01 RULE-T3-01 RULE-T4-01 RULE-T5-01 RULE-T6-01 RULE-T7-01 */
+    public function testExamplesOfTheRules(): void
+    {
+        $this->assertSame(22, $this->check('RULE-T'), 'Nombre d\'exemples T1 à T7.');
+    }
+
+    /** @case RULE-MOVE-01 */
+    public function testMovementCases(): void
+    {
+        $this->assertSame(20, $this->check('RULE-MOVE'), 'Nombre de cas de déplacement.');
+    }
+
+    /** RULE-MOVE-21 : départs, boucle du circuit et hors circuit (règles § 2.3). @case RULE-MOVE-21 */
+    public function testSquares(): void
+    {
+        $track = new Track();
+        $this->assertSame([0, 13, 26, 39], array_map(static fn (int $seat): ?int => $track->squareOf($seat, 0), [1, 2, 3, 4]));
+        $this->assertSame([50, 11, 24, 37], array_map(static fn (int $seat): ?int => $track->squareOf($seat, 50), [1, 2, 3, 4]));
+        $this->assertSame([null, null, null], array_map(static fn (int $progress): ?int => $track->squareOf(1, $progress), [-1, 51, 56]));
+    }
+
+    /** RULE-MOVE-22 : sur les 52 cases, on capture partout sauf sur les 8 cases sécurisées (§ 2.2). @case RULE-MOVE-22 */
+    public function testCapturesEverywhereExceptOnSafeSquares(): void
+    {
+        $rules = new MoveRules(new Track());
+        $safe = [];
+        for ($square = 0; $square < 52; ++$square) {
+            // Attaquant de la place 1 ou 3, posé une case avant : l'une des deux y passe toujours.
+            [$seat, $from, $other] = $square >= 1 && $square <= 50 ? [1, $square - 1, 4] : [3, ($square + 25) % 52, 2];
+            $target = ['seat' => $other, 'character' => 'thief', 'progress' => ($square - [2 => 13, 4 => 39][$other] + 52) % 52];
+            if ($target['progress'] === 51) {
+                continue; // Cette couleur n'occupe jamais cette case.
+            }
+            $moves = $rules->legalMoves([['seat' => $seat, 'character' => 'mage', 'progress' => $from], $target], $seat, 1);
+            if ($moves[0]['captured'] === null) {
+                $safe[] = $square;
+            }
+        }
+        $this->assertSame([0, 8, 13, 21, 26, 34, 39, 47], $safe);
+    }
+
+    private function check(string $family): int
+    {
+        $rules = new MoveRules(new Track());
+        $json = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/shared/rule-cases.json'), true, 16, JSON_THROW_ON_ERROR);
+        $cases = array_filter($json['cases'], static fn (array $case): bool => str_starts_with($case['id'], $family));
+        foreach ($cases as ['id' => $id, 'title' => $title, 'kind' => $kind, 'given' => $given, 'expected' => $expected]) {
+            $actual = match ($kind) {
+                'roll' => $rules->afterRoll($given['pieces'], $given['seat'], $given['raw'], $given['cursed'], $given['consecutiveSixes']),
+                'draw' => ['draws' => $rules->drawsCard($given['handCount'])],
+                'extra' => ['extraRoll' => $rules->grantsExtraRoll($given['value'], $given['captured'])],
+            };
+            $this->assertSame($expected, $actual, $id . ' ' . $title);
+        }
+
+        return count($cases);
+    }
+}

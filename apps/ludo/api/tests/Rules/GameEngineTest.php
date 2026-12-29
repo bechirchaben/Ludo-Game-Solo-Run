@@ -1,0 +1,470 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ludo\Tests\Rules;
+
+use Ludo\Game\InitialDealer;
+use Ludo\Rules\GameEngine;
+use Ludo\Rules\GameEvent;
+use Ludo\Rules\GameReducer;
+use Ludo\Rules\GameState;
+use Ludo\Rules\IllegalActionException;
+use Ludo\Rules\MoveRules;
+use Ludo\Rules\Track;
+use Ludo\Rules\Transition;
+use Nyx\Testing\TestCase;
+use Random\Engine\Xoshiro256StarStar;
+use Random\Randomizer;
+
+/**
+ * Moteur de règles (S2-07) : déroulement du tour, action automatique, départs, fin de partie,
+ * sérialisation et rejeu. Aucun accès à la base ni au réseau.
+ */
+final class GameEngineTest extends TestCase
+{
+    private const DECKS = [
+        'day' => ['STRIKE', 'STRIKE', 'STRIKE', 'ECLIPSE', 'ECLIPSE', 'REINFORCEMENT', 'REINFORCEMENT', 'CURSED_ROLL', 'CURSED_ROLL', 'PIT_TRAP', 'PIT_TRAP', 'SPIKE_TRAP'],
+        'dark' => ['SOUL_PACT', 'SOUL_PACT', 'SHADOW_STRIKE'],
+    ];
+
+    private ScriptedEngine $dice;
+    private GameReducer $reducer;
+    private GameEngine $engine;
+
+    public function setUp(): void
+    {
+        $this->dice = new ScriptedEngine();
+        $rules = new MoveRules(new Track());
+        $this->reducer = new GameReducer($rules);
+        $this->engine = new GameEngine($rules, $this->reducer, new Randomizer($this->dice));
+    }
+
+    /** RULE-TURN-01 : lancement, puis pioche du premier joueur (P5, T4). @case RULE-TURN-01 */
+    public function testStart(): void
+    {
+        $started = $this->started(3, 2);
+
+        $this->assertSame(['game_started', 'card_drawn'], $this->types($started));
+        $this->assertSame([1, 2, 'action'], [$started->state->round, $started->state->turn['seat'], $started->state->turn['state']]);
+        $this->assertSame([2, 3, 2], $this->handCounts($started->state));
+        $this->assertCount(12, $started->state->pieces);
+        $this->assertSame([-1], array_values(array_unique(array_column($started->state->pieces, 'progress'))));
+        // La carte piochée reste secrète.
+        $this->assertSame([], $started->events[1]->params);
+        $this->assertSame('PIT_TRAP', ($started->events[1]->randomness ?? [])['card'] ?? null);
+    }
+
+    /** RULE-TURN-02 : sans 6 et tout en base, le tour passe au suivant, qui pioche (T12). @case RULE-TURN-02 */
+    public function testNoLegalMoveEndsTheTurn(): void
+    {
+        $after = $this->roll($this->started(3, 3)->state, 3, 5);
+
+        $this->assertSame(['dice_rolled', 'turn_ended', 'card_drawn'], $this->types($after));
+        $this->assertSame(['reason' => 'no_move'], $after->events[1]->params);
+        $this->assertSame([1, 'action', null], [$after->state->turn['seat'], $after->state->turn['state'], $after->state->turn['dice']]);
+        // Le tour de table part du premier joueur (place 3), pas de la place 1.
+        $this->assertSame(1, $after->state->round);
+        $this->assertSame(2, $this->roll($this->roll($after->state, 1, 1)->state, 2, 1)->state->round);
+    }
+
+    /** RULE-TURN-03 : un 6 sort un personnage, puis donne un lancer supplémentaire sans pioche (T17). @case RULE-TURN-03 */
+    public function testSixGrantsAnExtraRoll(): void
+    {
+        $rolled = $this->roll($this->started()->state, 1, 6);
+        $this->assertSame(['move', ['raw' => 6, 'value' => 6]], [$rolled->state->turn['state'], $rolled->state->turn['dice']]);
+
+        $moved = $this->engine->move($rolled->state, 1, 'mage');
+        $this->assertSame(['piece_moved'], $this->types($moved));
+        $this->assertSame(['bonus_roll', 0, 3], [$moved->state->turn['state'], $this->progress($moved->state, 1, 'mage'), $this->handCounts($moved->state)[0]]);
+
+        $second = $this->engine->move($this->roll($moved->state, 1, 4)->state, 1, 'mage');
+        $this->assertSame(['piece_moved', 'turn_ended', 'card_drawn'], $this->types($second));
+        $this->assertSame([4, 2], [$this->progress($second->state, 1, 'mage'), $second->state->turn['seat']]);
+    }
+
+    /** RULE-TURN-04 : 6, 6, 6 : le 3e n'est pas joué, les deux premiers restent acquis (T11). @case RULE-T6-01 RULE-TURN-04 */
+    public function testThreeSixes(): void
+    {
+        $state = $this->started()->state;
+        $state = $this->engine->move($this->roll($state, 1, 6)->state, 1, 'mage')->state;
+        $state = $this->engine->move($this->roll($state, 1, 6)->state, 1, 'mage')->state;
+        $third = $this->roll($state, 1, 6);
+
+        $this->assertSame(['dice_rolled', 'turn_ended', 'card_drawn'], $this->types($third));
+        $this->assertSame(['reason' => 'three_sixes'], $third->events[1]->params);
+        $this->assertSame([6, 2], [$this->progress($third->state, 1, 'mage'), $third->state->turn['seat']]);
+    }
+
+    /** RULE-TURN-05 : un lancer sans 6 entre deux remet la série à zéro. @case RULE-TURN-05 */
+    public function testSixesMustBeConsecutive(): void
+    {
+        // 6, 6, puis 4 avec capture : le lancer supplémentaire vient de la capture.
+        $state = $this->board([[1, 'mage', 16], [2, 'mage', 7]]);
+        $state->turn['consecutiveSixes'] = 2;
+        $captured = $this->engine->move($this->roll($state, 1, 4)->state, 1, 'mage');
+        $this->assertSame(['bonus_roll', 0], [$captured->state->turn['state'], $captured->state->turn['consecutiveSixes']]);
+        // Le 6 suivant est donc le premier d'une nouvelle série : il se joue.
+        $this->assertSame('move', $this->roll($captured->state, 1, 6)->state->turn['state']);
+    }
+
+    /** RULE-TURN-06 : capture : retour à la base, une carte et un lancer supplémentaire (§ 5.2). @case RULE-TURN-06 */
+    public function testCaptureReward(): void
+    {
+        $state = $this->board([[1, 'mage', 16], [2, 'mage', 7]]);
+        $captured = $this->engine->move($this->roll($state, 1, 4)->state, 1, 'mage');
+
+        $this->assertSame(['piece_moved', 'card_drawn'], $this->types($captured));
+        $this->assertSame(['character' => 'mage', 'to' => 20, 'captured' => ['seat' => 2, 'character' => 'mage']], $captured->events[0]->params);
+        $this->assertSame([20, -1, 'bonus_roll'], [$this->progress($captured->state, 1, 'mage'), $this->progress($captured->state, 2, 'mage'), $captured->state->turn['state']]);
+
+        // Main pleine : le lancer supplémentaire reste, la carte non.
+        $state->players[1]['hand'] = ['STRIKE', 'STRIKE', 'ECLIPSE', 'ECLIPSE'];
+        $full = $this->engine->move($this->roll($state, 1, 4)->state, 1, 'mage');
+        $this->assertSame([['piece_moved'], 'bonus_roll'], [$this->types($full), $full->state->turn['state']]);
+    }
+
+    /** RULE-TURN-07 : la malédiction ne vaut que pour un lancer (T7). @case RULE-T7-01 RULE-TURN-07 */
+    public function testCurseLastsOneRoll(): void
+    {
+        $state = $this->board([[1, 'mage', 10]]);
+        $state->players[1]['cursed'] = true;
+        $rolled = $this->roll($state, 1, 6);
+
+        $this->assertSame(['raw' => 6, 'value' => 3], $rolled->events[0]->params);
+        $this->assertSame([['raw' => 6, 'value' => 3], false], [$rolled->state->turn['dice'], $rolled->state->players[1]['cursed']]);
+        $this->assertSame('turn_ended', $this->types($this->engine->move($rolled->state, 1, 'mage'))[1] ?? null);
+    }
+
+    /** RULE-TURN-08 : main pleine, pas de pioche ; paquet vide, la défausse est remélangée (§ 6.1). @case RULE-T5-01 RULE-TURN-08 */
+    public function testDrawing(): void
+    {
+        $state = $this->started()->state;
+        $state->players[2]['hand'] = ['STRIKE', 'STRIKE', 'ECLIPSE', 'ECLIPSE'];
+        $this->assertSame(['dice_rolled', 'turn_ended'], $this->types($this->roll($state, 1, 1)));
+
+        $state = $this->started()->state;
+        $state->decks['day'] = ['draw' => [], 'discard' => ['ECLIPSE', 'STRIKE']];
+        $this->dice->willRoll(1, 1);
+        $drawn = $this->engine->roll($state, 1);
+        $randomness = $drawn->events[2]->randomness ?? [];
+        $this->assertCount(2, (array) ($randomness['reshuffled'] ?? null));
+        $this->assertSame([1, 0], [count($drawn->state->decks['day']['draw']), count($drawn->state->decks['day']['discard'])]);
+        $this->assertSame($drawn->state->toArray()['decks'], $this->reducer->apply($this->reducer->apply($this->reducer->apply($state, $drawn->events[0]), $drawn->events[1]), $drawn->events[2])->decks);
+
+        // Ni pioche ni défausse : le tour commence quand même, sans carte.
+        $state->decks['day'] = ['draw' => [], 'discard' => []];
+        $this->assertSame(['dice_rolled', 'turn_ended'], $this->types($this->roll($state, 1, 1)));
+    }
+
+    /** RULE-TURN-09 : actions refusées, dans l'ordre des contrôles, sans aucun tirage (X1, X2, X5, X6, X11, X16). @case RULE-TURN-09 */
+    public function testIllegalActions(): void
+    {
+        $state = $this->board([[1, 'mage', 54], [1, 'thief', 10]]);
+        $this->assertRefused('NOT_YOUR_TURN', fn () => $this->engine->roll($state, 2));
+        $this->assertRefused('WRONG_PHASE', fn () => $this->engine->move($state, 1, 'thief'));
+        $this->assertRefused('PLAYER_NOT_ACTIVE', fn () => $this->engine->roll($state, 4));
+
+        $rolled = $this->roll($state, 1, 3)->state;
+        $this->assertRefused('WRONG_PHASE', fn () => $this->engine->roll($rolled, 1));
+        $this->assertRefused('NOT_YOUR_TURN', fn () => $this->engine->move($rolled, 3, 'mage'));
+        $this->assertRefused('ILLEGAL_MOVE', fn () => $this->engine->move($rolled, 1, 'mage'));
+        $this->assertRefused('ILLEGAL_MOVE', fn () => $this->engine->move($rolled, 1, 'dragon'));
+
+        $finished = $this->engine->abandon($this->engine->abandon($state, 2)->state, 3)->state;
+        $this->assertRefused('GAME_NOT_IN_PROGRESS', fn () => $this->engine->roll($finished, 1));
+        $this->assertRefused('GAME_NOT_IN_PROGRESS', fn () => $this->engine->timeout($finished));
+        $this->assertRefused('GAME_NOT_IN_PROGRESS', fn () => $this->engine->abandon($finished, 1));
+    }
+
+    /** RULE-AUTO-01 : à l'expiration, lancer puis coup du plus avancé ; égalité : Cheval d'abord (§ 8). @case RULE-AUTO-01 */
+    public function testAutomaticAction(): void
+    {
+        $state = $this->board([[1, 'horse', -1], [1, 'knight', 10], [1, 'mage', 30], [1, 'thief', 30]]);
+        $this->dice->willRoll(6);
+        $rolled = $this->engine->timeout($state);
+        $this->assertSame([['dice_rolled'], true, 'move'], [$this->types($rolled), $rolled->events[0]->isAutomatic, $rolled->state->turn['state']]);
+
+        $moved = $this->engine->timeout($rolled->state);
+        $this->assertSame([['piece_moved'], true, 36, 30], [$this->types($moved), $moved->events[0]->isAutomatic, $this->progress($moved->state, 1, 'mage'), $this->progress($moved->state, 1, 'thief')]);
+        // Lancer supplémentaire : lui aussi automatique.
+        $this->dice->willRoll(2);
+        $this->assertSame(['dice_rolled'], $this->types($this->engine->timeout($moved->state)));
+
+        // Le plus avancé ne peut pas bouger : le suivant joue.
+        $blocked = $this->board([[1, 'knight', 10], [1, 'mage', 55]]);
+        $this->assertSame(13, $this->progress($this->engine->timeout($this->roll($blocked, 1, 3)->state)->state, 1, 'knight'));
+    }
+
+    /** RULE-AUTO-02 : trois tours automatiques de suite excluent le joueur, la partie continue (§ 9.1). @case RULE-AUTO-02 */
+    public function testExclusionAfterThreeAutomaticTurns(): void
+    {
+        $state = $this->started()->state;
+        for ($turn = 1; $turn <= 2; ++$turn) {
+            $state = $this->auto($state, 1)->state;
+            $this->assertSame($turn, $state->players[1]['autoTurns']);
+            $state = $this->roll($this->roll($state, 2, 1)->state, 3, 1)->state;
+        }
+        $excluded = $this->auto($state, 1);
+
+        // La place 2 a déjà 4 cartes : elle ne pioche pas.
+        $this->assertSame(['dice_rolled', 'player_excluded', 'turn_ended'], $this->types($excluded));
+        $this->assertSame(['excluded', [], [2, 3]], [$excluded->state->players[1]['status'], $excluded->state->players[1]['hand'], $excluded->state->activeSeats()]);
+        $this->assertSame([2, null], [$excluded->state->turn['seat'], $excluded->state->result]);
+        $this->assertCount(8, $excluded->state->pieces);
+        // Le tour de table repart de la place 2, sans le joueur exclu.
+        $next = $this->roll($this->roll($excluded->state, 2, 1)->state, 3, 1)->state;
+        $this->assertSame([2, 4], [$next->turn['seat'], $next->round]);
+    }
+
+    /** RULE-AUTO-03 : une seule décision dans le tour remet le compteur à zéro (§ 9.1). @case RULE-AUTO-03 */
+    public function testOneDecisionResetsTheCounter(): void
+    {
+        $state = $this->board([[1, 'mage', 10]]);
+        $state->players[1]['autoTurns'] = 2;
+        $this->dice->willRoll(3);
+        $rolledByServer = $this->engine->timeout($state)->state;
+        $after = $this->engine->move($rolledByServer, 1, 'mage')->state;
+        $this->assertSame([0, 'active'], [$after->players[1]['autoTurns'], $after->players[1]['status']]);
+
+        $rolledByPlayer = $this->roll($state, 1, 3)->state;
+        $this->assertSame(0, $this->engine->timeout($rolledByPlayer)->state->players[1]['autoTurns']);
+
+        // Le joueur décide, puis laisse passer son lancer supplémentaire : le tour reste décidé.
+        $bonus = $this->engine->move($this->roll($state, 1, 6)->state, 1, 'mage')->state;
+        $this->dice->willRoll(3);
+        $this->assertSame([0, 2], [($end = $this->engine->timeout($this->engine->timeout($bonus)->state)->state)->players[1]['autoTurns'], $end->turn['seat']]);
+    }
+
+    /** RULE-END-01 : le 4e personnage arrivé termine la partie, même sur un 6 (§ 9.3). @case RULE-END-01 */
+    public function testVictory(): void
+    {
+        $state = $this->board([[1, 'horse', 56], [1, 'knight', 56], [1, 'mage', 56], [1, 'thief', 50], [2, 'mage', 30], [2, 'thief', 40], [3, 'mage', 56], [3, 'horse', -1]]);
+        $won = $this->engine->move($this->roll($state, 1, 6)->state, 1, 'thief');
+
+        $this->assertSame(['piece_moved', 'game_finished'], $this->types($won));
+        $this->assertSame(['endReason' => 'all_pieces_arrived', 'ranking' => [
+            ['rank' => 1, 'seat' => 1, 'piecesArrived' => 4, 'finalProgress' => 224],
+            ['rank' => 2, 'seat' => 3, 'piecesArrived' => 1, 'finalProgress' => 56],
+            ['rank' => 3, 'seat' => 2, 'piecesArrived' => 0, 'finalProgress' => 70],
+        ]], $won->state->result);
+    }
+
+    /** RULE-END-02 : fin du 40e tour de table ; égalité départagée par l'ordre de passage (§ 9.3). @case RULE-END-02 */
+    public function testRoundLimit(): void
+    {
+        $state = $this->board([[1, 'mage', 20], [2, 'mage', 20], [3, 'mage', 21]], 2);
+        $state->round = 40;
+        // Ordre de jeu : 2, 3, 1. La fin du tour de la place 3 ne termine pas le tour de table.
+        $state->turn['seat'] = 3;
+        $before = $this->engine->move($this->roll($state, 3, 1)->state, 3, 'mage');
+        $this->assertSame([40, 1, null], [$before->state->round, $before->state->turn['seat'], $before->state->result]);
+
+        $state->turn['seat'] = 1;
+        $state->pieces = array_values(array_filter($state->pieces, static fn (array $piece): bool => $piece['character'] === 'mage'));
+        $state->pieces[0]['progress'] = 19;
+        $end = $this->engine->move($this->roll($state, 1, 1)->state, 1, 'mage');
+        $this->assertSame(['piece_moved', 'game_finished'], $this->types($end));
+        $this->assertSame([40, 'round_limit', [3, 2, 1]], [$end->state->round, $end->state->result['endReason'] ?? null, array_column($end->state->result['ranking'] ?? [], 'seat')]);
+    }
+
+    /** RULE-END-03 : abandon hors de son tour, puis pendant son tour ; le dernier présent gagne (§ 9.2). @case RULE-END-03 */
+    public function testAbandon(): void
+    {
+        $state = $this->engine->abandon($this->started(4)->state, 3);
+        $this->assertSame([['player_abandoned'], 1], [$this->types($state), $state->state->turn['seat']]);
+        $this->assertCount(12, $state->state->pieces);
+        $this->assertCount(2, $state->state->decks['day']['discard']);
+
+        $during = $this->engine->abandon($state->state, 1);
+        $this->assertSame([['player_abandoned', 'turn_ended', 'card_drawn'], 2], [$this->types($during), $during->state->turn['seat']]);
+
+        $last = $this->engine->abandon($during->state, 4);
+        $this->assertSame(['player_abandoned', 'game_finished'], $this->types($last));
+        // Le premier parti est le dernier du classement.
+        $this->assertSame(['last_player_standing', [2, 4, 1, 3]], [$last->state->result['endReason'] ?? null, array_column($last->state->result['ranking'] ?? [], 'seat')]);
+    }
+
+    /**
+     * RULE-REPLAY-01 : 60 parties entières jouées au hasard, une sur trois sans la limite de
+     * 40 tours (sinon, aucune n'atteint la victoire). À chaque événement : l'historique
+     * relu depuis du JSON redonne le même état, et le plateau reste cohérent.
+     *
+     * @case RULE-REPLAY-01
+     */
+    public function testWholeGamesCanBeReplayed(): void
+    {
+        $reasons = [];
+        for ($seed = 1; $seed <= 60; ++$seed) {
+            $random = new Randomizer(new Xoshiro256StarStar($seed));
+            $rules = new MoveRules(new Track());
+            $maxRounds = $seed % 3 === 0 ? 500 : 40;
+            $engine = new GameEngine($rules, $this->reducer, $random, $maxRounds);
+            $seats = range(1, 3 + $seed % 2);
+            $dealer = new InitialDealer($random);
+            $current = $engine->start($dealer->deal(self::DECKS, $seats, $dealer->drawFirstSeat($seats)));
+            $history = $current->events;
+            $state = $current->state;
+            for ($step = 0; $state->result === null; ++$step) {
+                $this->assertTrue($step < 5000, 'La partie doit se terminer (graine ' . $seed . ').');
+                $before = json_encode($state->toArray(), JSON_THROW_ON_ERROR);
+                $current = $this->playRandomly($engine, $rules, $random, $state);
+                $this->assertSame($before, json_encode($state->toArray(), JSON_THROW_ON_ERROR), 'Le moteur ne modifie pas l\'état reçu.');
+                array_push($history, ...$current->events);
+                $state = $current->state;
+                $this->assertBoardIsConsistent($state);
+                $this->assertTrue($state->round <= $maxRounds, 'La limite de tours est respectée.');
+            }
+            $reasons[$state->result['endReason']] = true;
+
+            $replayed = $this->reducer->replay(array_map($this->throughJson(...), $history));
+            $this->assertSame($state->toArray()['result'], $replayed->toArray()['result']);
+            $this->assertSame(json_encode($state->toArray(), JSON_THROW_ON_ERROR), json_encode($replayed->toArray(), JSON_THROW_ON_ERROR), 'Rejeu identique (graine ' . $seed . ').');
+        }
+        ksort($reasons);
+        $this->assertSame(['all_pieces_arrived', 'last_player_standing', 'round_limit'], array_keys($reasons), 'Les trois fins possibles sont rencontrées.');
+    }
+
+    /** RULE-REPLAY-02 : l'état relu depuis JSONB est identique, même si l'ordre des clés a changé. @case RULE-REPLAY-02 */
+    public function testStateSurvivesJsonb(): void
+    {
+        $state = $this->board([[1, 'mage', 16], [2, 'mage', 7]]);
+        $rolled = $this->roll($state, 1, 4)->state;
+        $finished = $this->engine->abandon($this->engine->abandon($rolled, 2)->state, 1)->state;
+        foreach ([$state, $rolled, $finished] as $original) {
+            $decoded = json_decode(json_encode($original->toArray(), JSON_THROW_ON_ERROR), true, 16, JSON_THROW_ON_ERROR);
+            $this->assertSame(var_export($original, true), var_export(GameState::fromArray($this->reversedKeys($decoded)), true));
+        }
+
+        $broken = json_decode(json_encode($state->toArray(), JSON_THROW_ON_ERROR), true, 16, JSON_THROW_ON_ERROR);
+        unset($broken['turn']['dice']);
+        $this->assertStringContainsString('dice', $this->assertThrows(\UnexpectedValueException::class, static fn () => GameState::fromArray($broken))->getMessage());
+        $this->assertThrows(\LogicException::class, fn () => $this->reducer->replay([]));
+    }
+
+    private function playRandomly(GameEngine $engine, MoveRules $rules, Randomizer $random, GameState $state): Transition
+    {
+        $seat = $state->turn['seat'];
+        $chance = $random->getInt(1, 1000);
+        if ($chance <= 2) {
+            $seats = $state->activeSeats();
+
+            return $engine->abandon($state, $seats[$random->getInt(0, count($seats) - 1)]);
+        }
+        if ($chance <= 100) {
+            return $engine->timeout($state);
+        }
+        if ($state->turn['state'] !== 'move') {
+            return $engine->roll($state, $seat);
+        }
+        $moves = $rules->legalMoves($state->pieces, $seat, $state->turn['dice']['value'] ?? 0);
+
+        return $engine->move($state, $seat, $moves[$random->getInt(0, count($moves) - 1)]['character']);
+    }
+
+    private function assertBoardIsConsistent(GameState $state): void
+    {
+        $track = new Track();
+        $squares = [];
+        foreach ($state->pieces as $piece) {
+            $square = $track->squareOf($piece['seat'], $piece['progress']);
+            if ($square !== null) {
+                $squares[$square][] = $piece['seat'];
+            }
+        }
+        foreach ($squares as $square => $seats) {
+            $this->assertTrue(max(array_count_values($seats)) <= 2, 'Au plus deux alliés sur la case ' . $square);
+            $this->assertTrue($track->isSafe($square) || count(array_unique($seats)) === 1, 'Adversaires ensemble hors case sécurisée : ' . $square);
+        }
+        $cards = count($state->decks['day']['draw']) + count($state->decks['day']['discard']) + array_sum(array_map(static fn (array $player): int => count($player['hand']), $state->players));
+        $this->assertSame(count(self::DECKS['day']), $cards, 'Aucune carte perdue ni créée.');
+        $this->assertTrue($state->result !== null || in_array($state->turn['seat'], $state->activeSeats(), true), 'Le tour est à un joueur actif.');
+    }
+
+    private function throughJson(GameEvent $event): GameEvent
+    {
+        $copy = fn (?array $data): ?array => $data === null ? null : $this->reversedKeys(json_decode(json_encode($data, JSON_THROW_ON_ERROR), true, 16, JSON_THROW_ON_ERROR));
+
+        return new GameEvent($event->type, $event->round, $event->seat, $copy($event->params) ?? [], $copy($event->randomness), $event->isAutomatic);
+    }
+
+    /** @return array<mixed> même contenu, clés des objets dans l'ordre inverse */
+    private function reversedKeys(array $data): array
+    {
+        $mapped = array_map(fn (mixed $value): mixed => is_array($value) ? $this->reversedKeys($value) : $value, $data);
+
+        return array_is_list($mapped) ? $mapped : array_reverse($mapped, true);
+    }
+
+    private function started(int $players = 3, int $firstSeat = 1): Transition
+    {
+        $day = self::DECKS['day'];
+        $hands = [];
+        foreach (range(1, $players) as $seat) {
+            $hands[$seat] = array_splice($day, 0, 2);
+        }
+        // Dessus du paquet connu : il sert à vérifier la carte piochée.
+        array_unshift($day, 'PIT_TRAP');
+
+        return $this->engine->start(['firstSeat' => $firstSeat, 'hands' => $hands, 'decks' => ['day' => $day, 'dark' => self::DECKS['dark']]]);
+    }
+
+    /** @param list<array{int, string, int}> $pieces les autres personnages restent en base */
+    private function board(array $pieces, int $firstSeat = 1): GameState
+    {
+        $state = clone $this->started(3, $firstSeat)->state;
+        foreach ($pieces as [$seat, $character, $progress]) {
+            foreach ($state->pieces as $index => $piece) {
+                if ($piece['seat'] === $seat && $piece['character'] === $character) {
+                    $state->pieces[$index]['progress'] = $progress;
+                }
+            }
+        }
+
+        return $state;
+    }
+
+    private function roll(GameState $state, int $seat, int $value): Transition
+    {
+        $this->dice->willRoll($value);
+
+        return $this->engine->roll($state, $seat);
+    }
+
+    private function auto(GameState $state, int $seat): Transition
+    {
+        $this->assertSame($seat, $state->turn['seat']);
+        $this->dice->willRoll(1);
+
+        return $this->engine->timeout($state);
+    }
+
+    private function assertRefused(string $code, \Closure $action): void
+    {
+        $error = $this->assertThrows(IllegalActionException::class, $action);
+        $this->assertSame($code, $error instanceof IllegalActionException ? $error->errorCode : null);
+    }
+
+    private function progress(GameState $state, int $seat, string $character): ?int
+    {
+        foreach ($state->pieces as $piece) {
+            if ($piece['seat'] === $seat && $piece['character'] === $character) {
+                return $piece['progress'];
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<string> */
+    private function types(Transition $transition): array
+    {
+        return array_map(static fn (GameEvent $event): string => $event->type, $transition->events);
+    }
+
+    /** @return list<int> */
+    private function handCounts(GameState $state): array
+    {
+        return array_values(array_map(static fn (array $player): int => count($player['hand']), $state->players));
+    }
+}

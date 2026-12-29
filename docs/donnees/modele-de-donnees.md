@@ -258,30 +258,35 @@ Pour rejouer la partie `42` pas à pas :
 
 ## 6. Contenu de l'instantané `game_states.state`
 
-Structure du document JSON. Elle sera figée par le moteur de règles (S2-07) et partagée entre PHP et JavaScript.
+Structure du document JSON, **telle que livrée par le moteur de règles** (S2-07, [GameState.php](../../apps/ludo/api/src/Rules/GameState.php)) :
 
 ```json
 {
   "round": 12,
-  "cycle": { "phase": "day", "dayRounds": 3, "nightRoundsLeft": 0, "eclipsePending": false },
+  "firstSeat": 3,
   "turn": {
-    "seat": 2, "state": "move", "isBonusTurn": false, "bonusTurnPending": false,
-    "cardPlayed": true, "abilityUsed": false, "decided": true,
-    "consecutiveSixes": 0, "dice": { "raw": 3, "value": 3, "forced": false },
-    "legalMoves": [{ "piece": "horse", "to": 21 }]
+    "seat": 2, "state": "move", "decided": true,
+    "consecutiveSixes": 0, "dice": { "raw": 3, "value": 3 }
   },
   "players": {
-    "1": { "hand": ["SPIKE_TRAP", "CURSED_ROLL"], "cursed": false, "skipNextTurn": false, "autoTurns": 0 }
+    "1": { "status": "active", "hand": ["SPIKE_TRAP", "CURSED_ROLL"], "cursed": false, "autoTurns": 0 }
   },
   "pieces": [{ "seat": 1, "character": "knight", "progress": 17 }],
-  "traps": [{ "square": 30, "ownerSeat": 3, "card": "PIT_TRAP" }],
-  "nightTraps": [{ "square": 11, "effect": "abyss" }],
   "decks": {
     "day":  { "draw": ["LOADED_DIE", "DOUBLE_SPRINT"], "discard": ["REINFORCEMENT"] },
     "dark": { "draw": [], "discard": [] }
-  }
+  },
+  "departures": [],
+  "result": null
 }
 ```
+
+- `turn.state` : `action`, `move`, `bonus_roll` ou `end`. `decided` : le joueur a pris au moins une décision dans ce tour (sinon le tour compte comme automatique).
+- `departures` : places parties, dans l'ordre. `result` : `null`, puis `{ "endReason", "ranking" }` en fin de partie.
+- **Coups légaux** : absents du document. Ils se déduisent des positions et du dé, le serveur les recalcule pour la vue.
+- **Ordre des clés** : `jsonb` ne le conserve pas ; `GameState::fromArray` le rétablit (cas RULE-REPLAY-02).
+
+**Champs ajoutés plus tard**, avec le ticket qui les utilise : cartes et capacités jouées, dé forcé, tour sauté et `traps` (S3-02, S3-03), `cycle` et `nightTraps` (S3-08).
 
 **Le serveur ne renvoie jamais ce document tel quel** (risque R08) : il en calcule une **projection par joueur**. Celle-ci contient la main du joueur seulement et le nombre de cartes des autres, sans l'ordre des paquets.
 

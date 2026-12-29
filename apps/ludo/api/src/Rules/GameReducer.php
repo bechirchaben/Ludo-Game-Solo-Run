@@ -1,0 +1,247 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ludo\Rules;
+
+/**
+ * Applique un événement à un état. **Aucun hasard et aucune décision** : tout ce qui a été tiré
+ * est dans l'événement. Rejouer l'historique redonne donc exactement la même partie.
+ *
+ * Le moteur passe lui aussi par cette classe : un coup joué et un coup rejoué suivent le même code.
+ *
+ * @phpstan-import-type Turn from GameState
+ * @phpstan-import-type Result from GameState
+ *
+ * @pattern Event Sourcing
+ */
+final class GameReducer
+{
+    public function __construct(private readonly MoveRules $rules)
+    {
+    }
+
+    /** @param iterable<GameEvent> $events historique, `game_started` en premier */
+    public function replay(iterable $events): GameState
+    {
+        $state = null;
+        foreach ($events as $event) {
+            $state = $this->apply($state, $event);
+        }
+
+        return $state ?? throw new \LogicException('Historique vide : rien à rejouer.');
+    }
+
+    /** @param GameState|null $state null seulement avant `game_started` */
+    public function apply(?GameState $state, GameEvent $event): GameState
+    {
+        if ($event->type === 'game_started') {
+            return $this->started(new StateReader($event->randomness ?? []));
+        }
+        $next = clone ($state ?? throw new \LogicException('L\'historique doit commencer par game_started.'));
+        $params = new StateReader($event->params);
+        match ($event->type) {
+            'card_drawn' => $this->cardDrawn($next, self::seat($event), new StateReader($event->randomness ?? [])),
+            'dice_rolled' => $this->diceRolled($next, $params, $event->isAutomatic),
+            'piece_moved' => $this->pieceMoved($next, $params, $event->isAutomatic),
+            'player_abandoned' => $this->left($next, self::seat($event), 'abandoned'),
+            'player_excluded' => $this->left($next, self::seat($event), 'excluded'),
+            'turn_ended' => $this->turnEnded($next),
+            'game_finished' => $this->finished($next, $params->string('endReason')),
+            default => throw new \LogicException('Événement inconnu : ' . $event->type),
+        };
+
+        return $next;
+    }
+
+    /** Tirages du lancement (S2-05) : premier joueur, mains, ordre des paquets. */
+    private function started(StateReader $deal): GameState
+    {
+        $players = [];
+        $pieces = [];
+        $hands = $deal->child('hands');
+        foreach ($hands->intKeys() as $seat) {
+            $players[$seat] = ['status' => 'active', 'hand' => $hands->strings((string) $seat), 'cursed' => false, 'autoTurns' => 0];
+            foreach (MoveRules::CHARACTERS as $character) {
+                $pieces[] = ['seat' => $seat, 'character' => $character, 'progress' => Track::BASE];
+            }
+        }
+        $firstSeat = $deal->int('firstSeat');
+        $decks = $deal->child('decks');
+
+        return new GameState(1, $firstSeat, self::newTurn($firstSeat), $players, $pieces, [
+            'day' => ['draw' => $decks->strings('day'), 'discard' => []],
+            'dark' => ['draw' => $decks->strings('dark'), 'discard' => []],
+        ]);
+    }
+
+    private function cardDrawn(GameState $state, int $seat, StateReader $randomness): void
+    {
+        // Paquet vide : la défausse a été remélangée, son nouvel ordre est dans l'événement (§ 6.1).
+        $reshuffled = $randomness->strings('reshuffled');
+        if ($reshuffled !== []) {
+            $state->decks['day'] = ['draw' => $reshuffled, 'discard' => []];
+        }
+        $card = array_shift($state->decks['day']['draw']);
+        if ($card === null || $card !== $randomness->string('card')) {
+            throw new \LogicException('La carte piochée n\'est pas celle du dessus du paquet : historique incohérent.');
+        }
+        $state->players[$seat]['hand'][] = $card;
+    }
+
+    private function diceRolled(GameState $state, StateReader $params, bool $isAutomatic): void
+    {
+        $seat = $state->turn['seat'];
+        $after = $this->rules->afterRoll($state->pieces, $seat, $params->int('raw'), $state->players[$seat]['cursed'], $state->turn['consecutiveSixes']);
+        $state->players[$seat]['cursed'] = false;
+        $state->turn = [
+            'seat' => $seat,
+            'state' => $after['outcome'] === 'move' ? 'move' : 'end',
+            'decided' => $state->turn['decided'] || !$isAutomatic,
+            'consecutiveSixes' => $after['value'] === 6 ? $state->turn['consecutiveSixes'] + 1 : 0,
+            'dice' => ['raw' => $params->int('raw'), 'value' => $after['value']],
+        ];
+    }
+
+    private function pieceMoved(GameState $state, StateReader $params, bool $isAutomatic): void
+    {
+        $seat = $state->turn['seat'];
+        $captured = $params->optional('captured');
+        $this->place($state, $seat, $params->string('character'), $params->int('to'));
+        if ($captured !== null) {
+            $this->place($state, $captured->int('seat'), $captured->string('character'), Track::BASE);
+        }
+        // Si c'était le 4e personnage arrivé, `game_finished` suit et ferme le tour.
+        $state->turn['state'] = $this->rules->grantsExtraRoll($state->turn['dice']['value'] ?? 0, $captured !== null) ? 'bonus_roll' : 'end';
+        $state->turn['decided'] = $state->turn['decided'] || !$isAutomatic;
+    }
+
+    /** Abandon ou exclusion (§ 9.2) : personnages retirés, cartes défaussées. */
+    private function left(GameState $state, int $seat, string $status): void
+    {
+        $state->pieces = array_values(array_filter($state->pieces, static fn (array $piece): bool => $piece['seat'] !== $seat));
+        // Seules des cartes Jour existent en main avant le Tour Nocturne (S3-08).
+        $player = $state->players[$seat];
+        array_push($state->decks['day']['discard'], ...$player['hand']);
+        $state->players[$seat] = ['status' => $status, 'hand' => [], 'cursed' => false, 'autoTurns' => $player['autoTurns']];
+        $state->departures[] = $seat;
+        if ($state->turn['seat'] === $seat) {
+            $state->turn['state'] = 'end';
+        }
+    }
+
+    /** Compteur de tours automatiques, puis joueur suivant (transition T20). */
+    private function turnEnded(GameState $state): void
+    {
+        $seat = $state->turn['seat'];
+        $state->players[$seat]['autoTurns'] = $state->turn['decided'] ? 0 : $state->players[$seat]['autoTurns'] + 1;
+        [$next, $isNewRound] = $this->nextSeat($state);
+        $state->round += $isNewRound ? 1 : 0;
+        $state->turn = self::newTurn($next);
+    }
+
+    private function finished(GameState $state, string $endReason): void
+    {
+        $state->turn['state'] = 'end';
+        $state->result = ['endReason' => $endReason, 'ranking' => $this->ranking($state)];
+    }
+
+    /**
+     * Place suivante encore en jeu, et si un nouveau tour de table commence. L'ordre part du
+     * premier joueur, même s'il a quitté la partie : le compte des tours reste stable.
+     *
+     * @return array{int, bool}
+     */
+    public function nextSeat(GameState $state): array
+    {
+        $order = self::orderFrom($state->firstSeat, array_keys($state->players));
+        $active = $state->activeSeats();
+        $position = (int) array_search($state->turn['seat'], $order, true);
+        foreach (array_slice($order, $position + 1) as $seat) {
+            if (in_array($seat, $active, true)) {
+                return [$seat, false];
+            }
+        }
+        foreach ($order as $seat) {
+            if (in_array($seat, $active, true)) {
+                return [$seat, true];
+            }
+        }
+
+        throw new \LogicException('Aucun joueur actif : la partie devrait être finie.');
+    }
+
+    public function hasWon(GameState $state, int $seat): bool
+    {
+        return $this->score($state, $seat)['piecesArrived'] === count(MoveRules::CHARACTERS);
+    }
+
+    /**
+     * Classement (§ 9.3) : personnages arrivés, somme des progressions, ordre de passage. Les
+     * joueurs partis sont derniers, le premier parti tout en bas.
+     *
+     * @return list<array{rank: int, seat: int, piecesArrived: int, finalProgress: int}>
+     */
+    private function ranking(GameState $state): array
+    {
+        // Tri stable : à égalité parfaite, l'ordre de passage est conservé.
+        $present = array_values(array_filter(
+            self::orderFrom($state->firstSeat, array_keys($state->players)),
+            static fn (int $seat): bool => !in_array($seat, $state->departures, true),
+        ));
+        $scores = array_map(fn (int $seat): array => ['seat' => $seat] + $this->score($state, $seat), $present);
+        usort($scores, static fn (array $a, array $b): int => [$b['piecesArrived'], $b['finalProgress']] <=> [$a['piecesArrived'], $a['finalProgress']]);
+        foreach (array_reverse($state->departures) as $seat) {
+            $scores[] = ['seat' => $seat] + $this->score($state, $seat);
+        }
+
+        return array_map(static fn (array $score, int $index): array => ['rank' => $index + 1] + $score, $scores, array_keys($scores));
+    }
+
+    /** @return array{piecesArrived: int, finalProgress: int} une base compte 0 */
+    private function score(GameState $state, int $seat): array
+    {
+        $arrived = 0;
+        $progress = 0;
+        foreach ($state->pieces as $piece) {
+            if ($piece['seat'] === $seat) {
+                $arrived += $piece['progress'] === Track::FINISH ? 1 : 0;
+                $progress += max(0, $piece['progress']);
+            }
+        }
+
+        return ['piecesArrived' => $arrived, 'finalProgress' => $progress];
+    }
+
+    private function place(GameState $state, int $seat, string $character, int $progress): void
+    {
+        foreach ($state->pieces as $index => $piece) {
+            if ($piece['seat'] === $seat && $piece['character'] === $character) {
+                $state->pieces[$index]['progress'] = $progress;
+            }
+        }
+    }
+
+    /**
+     * @param list<int> $seats
+     * @return list<int> ordre de jeu (sens horaire) à partir du premier joueur
+     */
+    private static function orderFrom(int $firstSeat, array $seats): array
+    {
+        return [
+            ...array_filter($seats, static fn (int $seat): bool => $seat >= $firstSeat),
+            ...array_filter($seats, static fn (int $seat): bool => $seat < $firstSeat),
+        ];
+    }
+
+    /** @return Turn */
+    private static function newTurn(int $seat): array
+    {
+        return ['seat' => $seat, 'state' => 'action', 'decided' => false, 'consecutiveSixes' => 0, 'dice' => null];
+    }
+
+    private static function seat(GameEvent $event): int
+    {
+        return $event->seat ?? throw new \LogicException('Événement sans place : ' . $event->type);
+    }
+}

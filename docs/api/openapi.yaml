@@ -458,7 +458,7 @@ paths:
         2 cartes Jour par joueur, premier tour. Tous les tirages sont enregistrés dans `game_started`.
 
         Depuis S2-05, la vue renvoyée contient les mains et le premier joueur ; `board` et `turn`
-        restent `null` jusqu'au moteur de règles (S2-07).
+        restent `null` jusqu'au branchement du moteur de règles (S2-08).
       parameters:
         - $ref: '#/components/parameters/GameId'
       responses:

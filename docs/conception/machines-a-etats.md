@@ -207,6 +207,20 @@ Chaque transition qui modifie la partie produit **un événement** enregistré d
 | `player_excluded` / `player_abandoned` | T20 / T19, abandon hors tour | — |
 | `game_finished` | P7 | — (classement recalculable) |
 
+**Précisions de S2-07** ([GameEngine.php](../../apps/ludo/api/src/Rules/GameEngine.php)), pour les événements déjà livrés :
+
+| Événement | `params` (public) | `randomness` (serveur seulement) |
+|---|---|---|
+| `game_started` | `firstSeat` | Tous les tirages du lancement |
+| `card_drawn` | vide : la carte est secrète | `card`, `reshuffled` (nouvel ordre du paquet, vide sans remélange) |
+| `dice_rolled` | `raw`, `value` (après malédiction) | `raw` |
+| `piece_moved` | `character`, `to`, `captured` (place et personnage, ou `null`) | — |
+| `turn_ended` | `reason` : `moved`, `no_move`, `three_sixes` ou `left` | — |
+| `player_abandoned`, `player_excluded` | vide | — |
+| `game_finished` | `endReason` : `all_pieces_arrived`, `round_limit` ou `last_player_standing` | — |
+
+Quand la partie s'arrête, `game_finished` **remplace** `turn_ended` : il n'y a pas de joueur suivant.
+
 ## 8. Traçabilité
 
 | Exigence | Où |

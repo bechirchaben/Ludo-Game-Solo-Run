@@ -135,7 +135,7 @@ Détail : [nyx-sass § 7](../architecture/nyx-sass.md#7-fonctions-et-mixins) et 
 
 | Bloc | Où il est réutilisé |
 |---|---|
-| **Module de règles** (fonction pure : état + action → nouvel état ou refus) | Serveur arbitre (PHP), aperçu des coups (JS), rejeu pas à pas, action automatique : une seule logique par langage |
+| **Module de règles** (fonction pure : état + action → nouvel état ou refus) | Serveur arbitre (PHP), aperçu des coups (JS), rejeu pas à pas, action automatique : une seule logique par langage. Livré en S2-07 : `Ludo\Rules\` et `rules.js` |
 | **Fichier de cas partagé** `apps/ludo/shared/rule-cases.json` | Exécuté par les tests PHP **et** JS ([ADR 008](../adr/008-outillage-de-tests.md)) : les deux moteurs ne peuvent pas diverger sans qu'un test échoue (risque R06) |
 | **Événement public** `PublicEvent` | Annonces ARIA, journal de partie (`EventLog`) et rejeu lisent le même format |
 | **Format d'erreur unique** `{"error": {"code", "message", "details"}}` | Les 31 opérations ; le client réagit au `code`, jamais au texte |

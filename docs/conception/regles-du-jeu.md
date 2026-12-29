@@ -248,6 +248,8 @@ Il n'y a pas de règle spéciale de déconnexion : le minuteur s'en charge. Un j
 
 - **Victoire** : le premier joueur qui amène ses **4 personnages** en zone de victoire gagne. La partie s'arrête immédiatement.
 - **Limite de durée** : à la fin du **40e tour de table**, la partie s'arrête et le classement désigne le gagnant.
+
+  > **Question ouverte (S2-07, 29/12/2026).** Dans 6 000 parties simulées sans cartes, aucune n'est gagnée à 4 personnages avant cette limite. Changement proposé : victoire à **2 personnages** ([decisions.md](../pilotage/decisions.md)). La règle ci-dessus reste appliquée tant qu'il n'est pas validé.
 - **Classement** (des suivants, ou de tous à la limite) :
   1. nombre de personnages arrivés ;
   2. somme des progressions (une base compte 0) ;

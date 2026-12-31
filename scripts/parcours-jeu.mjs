@@ -1,6 +1,7 @@
 /**
  * Parcours du jeu dans Chrome (REC-01 court, action C3 de la revue du Sprint 2) : trois joueurs,
- * trois navigateurs, clavier seul, de l'inscription à la fin de partie, puis à la revanche et au classement.
+ * trois navigateurs, clavier seul, de l'inscription à la fin de partie, puis à la revanche, au classement
+ * et au rejeu.
  *
  *   node scripts/parcours-jeu.mjs [adresse]     (défaut : http://localhost:8080)
  *
@@ -150,6 +151,80 @@ function setUpAction(gameId, hand = null) {
   Object.assign(state.turn, { state: 'action', dice: null, abilityUsed: false, cardPlayed: false });
   saveState(gameId, state);
   return `track-${((other - 1) * 13 + 5) % 52}`;
+}
+
+/** Appel de l'API avec la session de la fenêtre : prépare une partie que ce script ne contrôle pas à l'écran. */
+const call = (method, path, body) => `(async () => {
+  const { token } = JSON.parse(localStorage.getItem('ludo.session'));
+  const response = await fetch(${JSON.stringify(path)}, { method: '${method}', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() }, body: ${body === undefined ? 'undefined' : JSON.stringify(JSON.stringify(body))} });
+  return { status: response.status, json: await response.json().catch(() => null) };
+})()`;
+
+/** Fait entrer le joueur qui manque dans la salle de revanche, la lance, joue quelques coups permis, puis deux joueurs abandonnent. */
+async function playShortGame(tabs, newcomer, gameId) {
+  const code = sql(`SELECT code FROM games WHERE id = ${gameId}`);
+  await newcomer.evaluate(call('POST', '/api/games/join', { code }));
+  for (const tab of tabs) await tab.evaluate(call('POST', `/api/games/${gameId}/ready`, { isReady: true }));
+  const { status, json } = await tabs[0].evaluate(call('POST', `/api/games/${gameId}/start`));
+  if (status !== 200) throw new Error(`Revanche non lancée : ${JSON.stringify(json)}`);
+  const views = await Promise.all(tabs.map((tab) => tab.evaluate(call('GET', `/api/games/${gameId}/state`))));
+  const seated = new Map(views.map(({ json: view }, i) => [view.me.seat, tabs[i]]));
+  let view = json;
+  for (let i = 0; i < 6; i += 1) {
+    const action = view.turn.state === 'move' ? { type: 'move', character: view.turn.legalMoves[0].character } : { type: 'roll' };
+    const answer = await seated.get(view.turn.seat).evaluate(call('POST', `/api/games/${gameId}/actions`, { ...action, expectedVersion: view.version }));
+    if (answer.status !== 200) throw new Error(`Coup refusé : ${JSON.stringify(answer.json)}`);
+    view = answer.json;
+  }
+  for (const tab of tabs.slice(1)) await tab.evaluate(call('POST', `/api/games/${gameId}/leave`));
+}
+
+/** Rejeu d'une partie modifiée par ce script (refusé), puis de la revanche, jouée sans toucher à la base. */
+async function watchReplay(tabs, reporter, room) {
+  const [host] = tabs;
+  console.log('Rejeu (US-18)');
+  // Ce script a déplacé les personnages dans la base : l'historique ne mène plus au résultat, et le rejeu le dit.
+  await reporter.press('a.getAttribute("aria-label")?.startsWith("Revoir la partie du ")');
+  await reporter.until('document.querySelector(".nyx-banner")?.textContent.includes("ne peut pas être rejouée")', 'historique incohérent refusé');
+  check(await reporter.evaluate('document.querySelector(".ludo-replay") === null'), 'partie modifiée dans la base : refusée, jamais rejouée fausse');
+  await fits(reporter, 'Rejeu refusé');
+  // Chrome écrit tout refus dans la console : celui-ci est voulu, et lui seul est retiré.
+  const refusal = reporter.errors.findIndex((message) => message.includes('409'));
+  if (refusal >= 0) reporter.errors.splice(refusal, 1);
+  // La revanche, elle, est jouée sans toucher à la base : quelques coups, puis deux abandons.
+  const rematch = Number(room.split('/').pop());
+  await playShortGame(tabs, reporter, rematch);
+  const final = await tabs[0].evaluate(call('GET', `/api/games/${rematch}/replay?limit=200`));
+  await host.until(over, 'fin de la revanche');
+  await host.press('a.textContent.trim() === "Revoir la partie"');
+  await host.until(`location.pathname === '${room}/rejeu' && document.querySelector('.ludo-replay') !== null`, 'rejeu ouvert');
+  const total = Number(sql(`SELECT count(*) FROM moves WHERE game_id = ${rematch}`));
+  const shown = () => host.evaluate('document.querySelector(".ludo-replay__text").textContent');
+  check((await shown()).startsWith(`Coup 1 sur ${total} : La partie commence`), 'ouvert au premier coup', await shown());
+  await host.press(button('Coup suivant'));
+  await host.key('Enter');
+  const third = await host.evaluate('({ text: document.querySelector(".ludo-replay__text").textContent, live: document.querySelector(".ludo-replay__live").textContent, focus: document.activeElement.textContent, current: document.querySelectorAll(".ludo-log__item[aria-current=true]").length })');
+  check(third.text.startsWith('Coup 3 ') && third.live === third.text && third.focus === 'Coup suivant' && third.current === 1, 'coup suivant au clavier : texte, annonce et journal, focus gardé', third);
+  await host.press(button('Coup précédent'));
+  check((await shown()).startsWith('Coup 2 '), 'coup précédent', await shown());
+  if (!(await host.tabTo('a.type === "range"'))) throw new Error('Curseur jamais atteint au clavier');
+  await host.key('ArrowRight');
+  const slid = await host.evaluate('document.activeElement.getAttribute("aria-valuetext")');
+  check(slid.startsWith('Coup 3 ') && slid === await shown(), 'curseur aux flèches, position lue en toutes lettres', slid);
+  await host.press(button('Lecture'));
+  await host.until('/^Coup [5-9] /.test(document.querySelector(".ludo-replay__text").textContent)', 'lecture automatique');
+  await host.key('Enter');
+  const paused = await shown();
+  await host.sleep(1500);
+  check(paused === await shown() && await host.evaluate(`document.activeElement.textContent === 'Lecture'`), 'pause au clavier : plus rien ne bouge', [paused, await shown()]);
+  await host.press(button('Fin'));
+  const board = await host.evaluate('({ text: document.querySelector(".ludo-replay__text").textContent, pieces: document.querySelectorAll(".ludo-board__grid .ludo-piece").length, left: (document.querySelector(".ludo-seats").textContent.match(/A abandonné/g) ?? []).length })');
+  check(board.text === `Coup ${total} sur ${total} : Partie terminée : il ne reste qu'un joueur.` && board.pieces === 4 && board.left === 2, 'fin : un joueur sur le plateau, deux départs', board);
+  const stored = sql(`SELECT string_agg(seat || ':' || pieces_arrived || ':' || final_progress, ',' ORDER BY seat) FROM game_players WHERE game_id = ${rematch} AND status = 'active'`);
+  const pieces = final.json.steps.at(-1).board.pieces;
+  const rebuilt = `${pieces[0].seat}:${pieces.filter(({ progress }) => progress === 57).length}:${pieces.reduce((sum, { progress }) => sum + Math.max(0, progress), 0)}`;
+  check(stored === rebuilt, 'état final rejoué = état final enregistré (R07)', [stored, rebuilt]);
+  await fits(host, 'Rejeu');
 }
 
 const started = Date.now();
@@ -430,6 +505,8 @@ try {
   await reporter.until('document.querySelector(".ludo-history__game") !== null', 'historique');
   check(await reporter.evaluate('document.querySelectorAll(".ludo-history__game").length === 1'), 'la partie est dans l\'historique du joueur qui a abandonné');
   await fits(reporter, 'Profil');
+
+  await watchReplay(tabs, reporter, room);
   const errors = tabs.flatMap((tab) => tab.errors);
   check(errors.length === 0, 'aucune erreur dans les consoles', errors.slice(0, 4));
   console.log(`${moves} coup(s) joué(s) à l'écran, dont ${Math.ceil(moves / 2)} sur le plateau, ${Math.round((Date.now() - started) / 1000)} s.`);

@@ -1,13 +1,14 @@
 import { SEATS, seatMarker } from './seat-marker.js';
 import { Component, T, h } from '../nyx.js';
 import { seatColor } from '../game/words.js';
-import { historyLine } from '../results/results.js';
+import { dayText, historyLine, replayUrl } from '../results/results.js';
 import { icon } from './icon.js';
 import { pagination } from './pagination.js';
 
 /**
  * Historique du joueur (S3-06, maquette E6) : ses parties terminées, 10 par page. La page
- * affichée reste en place pendant le chargement de la suivante. « Revoir » arrive avec S3-07.
+ * affichée reste en place pendant le chargement de la suivante. « Revoir » ouvre le
+ * rejeu (S3-07) ; son nom accessible dit de quelle partie, car il est répété à chaque ligne.
  */
 export class History extends Component {
   static props = { results: T.object, userId: T.number, onExpired: T.func };
@@ -45,7 +46,8 @@ export class History extends Component {
         h('span', { class: 'ludo-history__outcome' }, line.outcome),
         h('span', { class: 'ludo-muted' }, `${line.detail}, vous jouiez ${label} (${letter})`)),
       h('span', { class: `nyx-badge${line.isWon ? ' nyx-badge--warning' : ' nyx-badge--neutral'}` },
-        line.isWon ? icon('crown', 'ludo-icon--sm nyx-badge__icon') : null, line.place));
+        line.isWon ? icon('crown', 'ludo-icon--sm nyx-badge__icon') : null, line.place),
+      h('a', { class: 'nyx-button nyx-button--sm', href: replayUrl(game.gameId), 'aria-label': `Revoir la partie du ${dayText(game.finishedAt)}` }, 'Revoir'));
   }
 
   render() {

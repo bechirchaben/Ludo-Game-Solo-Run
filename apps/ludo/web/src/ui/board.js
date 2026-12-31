@@ -26,6 +26,8 @@ const cellIdAt = (target) => target.closest?.('[data-cell]')?.getAttribute('data
  *   description de la case.
  * - **Choix d'une cible** (L9) : si `targets` est donné, les autres personnages sont estompés ;
  *   valider une case choisit sa cible, sans rien envoyer ; Échap abandonne le choix.
+ * - **Dernier coup** (`trail`, rejeu) : flèches et contours des déplacements passés, sans rien
+ *   rendre jouable. Le texte du coup est écrit à côté du plateau.
  * - Les cases ont une clé stable : le focus reste en place quand la partie avance.
  *
  * Le fond (bases, zone d'arrivée, flèches) est décoratif et caché aux lecteurs d'écran.
@@ -43,6 +45,7 @@ export class Board extends Component {
     targeted: T.string.optional,
     onTarget: T.func.optional,
     onCancelTarget: T.func.optional,
+    trail: T.array.optional,
   };
 
   constructor(props) {
@@ -141,6 +144,7 @@ export class Board extends Component {
     else if (SAFE_SQUARES.has(cell.square)) classes.push('ludo-board__cell--safe');
     if (shownArrivals.length > 0) classes.push(shownArrivals.some((move) => move.captured) ? 'ludo-board__cell--capture' : 'ludo-board__cell--legal');
     if (targets.length > 0) classes.push('ludo-board__cell--target');
+    if (content.trailed) classes.push('ludo-board__cell--trail');
     if (occupants.length > 4) classes.push('ludo-board__cell--crowd');
     else if (occupants.length > 1) classes.push('ludo-board__cell--stack');
     const isStar = SAFE_SQUARES.has(cell.square);
@@ -203,7 +207,7 @@ export class Board extends Component {
   }
 
   render() {
-    const { label, pieces, traps = [], moves, hinted, busy, targets, targeted } = this.props;
+    const { label, pieces, traps = [], moves, hinted, busy, targets, targeted, trail = [] } = this.props;
     const { selected } = this;
     const occupants = piecesByCell(pieces);
     const shielded = pieces.filter((piece) => isProtected(pieces, piece));
@@ -213,7 +217,7 @@ export class Board extends Component {
     const looked = pointed ?? (active ? current : null);
     // Cible choisie : ses déplacements sont montrés avant l'envoi, comme un coup.
     const paths = targets?.find(({ key }) => key === targeted)?.paths ?? [];
-    const shown = [...(focused === null ? moves : [focused]), ...paths];
+    const shown = [...(focused === null ? moves : [focused]), ...paths, ...trail];
     return h('div', null,
       h('div', { class: 'ludo-board-wrap' }, h('div', { class: `ludo-board${targets?.some(({ cells }) => cells.length > 0) ? ' ludo-board--targeting' : ''}` },
         this.backdrop(),
@@ -232,6 +236,7 @@ export class Board extends Component {
             targets: targets?.filter(({ cells: aimed }) => aimed.includes(cell.id)),
             targeted,
             trap: trapAt(cell.id),
+            trailed: trail.some(({ toCell }) => toCell === cell.id),
           }, focused))))),
         this.arrows(shown))),
       this.details(occupants.get(looked) ?? [], shielded, trapAt(looked)));

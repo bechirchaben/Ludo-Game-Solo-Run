@@ -1,3 +1,4 @@
+@use 'sass:map';
 @use '../../../../frameworks/nyx-sass/src' as nyx;
 
 // Écran de partie (S2-09), d'après la maquette E4. Sur mobile : plateau, actions, main, joueurs,
@@ -76,6 +77,8 @@ $cell: var(--ludo-cell-size);
 .ludo-board__cell--goal { background-color: transparent; box-shadow: none; }
 .ludo-board__cell--legal { box-shadow: inset 0 0 0 var(--nyx-border-width-focus) nyx.color(primary); cursor: pointer; }
 .ludo-board__cell--capture { box-shadow: inset 0 0 0 var(--nyx-border-width-focus) nyx.color(danger); cursor: pointer; }
+// Rejeu : case d'arrivée du dernier coup. Rien n'y est jouable, le curseur ne change pas.
+.ludo-board__cell--trail { box-shadow: inset 0 0 0 var(--nyx-border-width-focus) nyx.color(primary); }
 .ludo-board__cell[aria-selected='true'] { box-shadow: inset 0 0 0 var(--nyx-border-width-focus) nyx.color(text); }
 .ludo-board__cell[aria-selected] { cursor: pointer; }
 .ludo-board__cell > .ludo-board__sword {
@@ -192,4 +195,21 @@ $cell: var(--ludo-cell-size);
 .ludo-seats__chips { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: nyx.space(1); }
 .ludo-log { max-block-size: 18rem; overflow-y: auto; }
 .ludo-log__list { display: flex; flex-direction: column; gap: nyx.space(2); margin: 0; padding: 0; list-style: none; font-size: nyx.font-size(sm); }
-.ludo-log__item { padding-inline-start: nyx.space(3); border-inline-start: var(--nyx-border-width-thick) solid nyx.color(border); }
+.ludo-log__item {
+  padding-inline-start: nyx.space(3); border-inline-start: var(--nyx-border-width-thick) solid nyx.color(border);
+  &--current { border-inline-start-color: nyx.color(primary); font-weight: var(--nyx-font-weight-bold); }
+}
+
+// ---------------------------------------------------------------- Rejeu (E7, L14)
+.ludo-replay-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 nyx.space(4); margin-block-end: nyx.space(4); > * { margin-block: 0; } > h1 { min-inline-size: 0; overflow-wrap: anywhere; } }
+.ludo-replay { display: flex; flex-direction: column; gap: nyx.space(3); margin-block-end: nyx.space(4); }
+// Hauteur réservée : les boutons ne bougent pas d'un coup à l'autre pendant la lecture.
+.ludo-replay__text { min-block-size: 6rem; margin: 0 0 nyx.space(3); font-weight: var(--nyx-font-weight-bold); overflow-wrap: anywhere; }
+.ludo-replay__slider {
+  inline-size: 100%; block-size: 1.5rem; margin: 0; accent-color: nyx.color(primary); cursor: pointer;
+  &:focus-visible { outline: var(--nyx-border-width-focus) solid nyx.color(focus); outline-offset: 0.125rem; }
+}
+.ludo-replay__buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: nyx.space(2); @include nyx.breakpoint(lg) { display: flex; flex-wrap: wrap; } }
+.ludo-replay__button { padding-inline: nyx.space(2); @include nyx.breakpoint(lg) { flex: 1 1 auto; padding-inline: nyx.space(4); } }
+// Sur petit écran : les cinq boutons sur une ligne, icône seule ; le nom reste lu.
+@media (max-width: map.get(nyx.$breakpoints, lg) - 0.02rem) { .ludo-replay__label { @include nyx.visually-hidden; } }

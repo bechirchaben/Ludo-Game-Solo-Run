@@ -20,7 +20,7 @@ use Nyx\Support\ClockInterface;
  *
  * 1. le joueur est membre ;
  * 2. clé d'idempotence déjà vue : rien à refaire, ou 422 si l'intention est différente ;
- * 3. (échéance du minuteur : S3-04) ;
+ * 3. (échéance dépassée : l'action automatique a déjà été jouée, voir expire()) ;
  * 4. la partie est en cours et la version attendue est la version courante ;
  * 5. le moteur de règles accepte l'action ;
  * 6. événements, état et version sont écrits ensemble ;
@@ -28,6 +28,11 @@ use Nyx\Support\ClockInterface;
  *
  * Un refus lève une HttpException : la transaction est annulée, rien n'est écrit. Le journal
  * des refus est tenu par `RefusalLogMiddleware`, hors de cette transaction.
+ *
+ * L'action automatique a sa propre transaction, avant celle du joueur : dans la même, le refus
+ * qui suit (version périmée) l'annulerait.
+ *
+ * @phpstan-import-type LockedRoom from GameRoomRepositoryInterface
  */
 final class GameCommandHandler
 {
@@ -39,6 +44,7 @@ final class GameCommandHandler
         private readonly GameRepositoryInterface $games,
         private readonly GameEngine $engine,
         private readonly RoomTransaction $transaction,
+        private readonly TurnTimer $timer,
         private readonly ClockInterface $clock,
         private readonly EventDispatcherInterface $events,
     ) {
@@ -47,6 +53,7 @@ final class GameCommandHandler
     /** @throws HttpException si l'action est refusée */
     public function handle(int $gameId, int $userId, GameAction $action, int $expectedVersion, string $idempotencyKey): void
     {
+        $this->expireIfDue($gameId, $userId);
         $this->transaction->run(function () use ($gameId, $userId, $action, $expectedVersion, $idempotencyKey): void {
             $room = $this->rooms->lockById($gameId) ?? throw HttpException::notFound('GAME_NOT_FOUND', 'Cette partie n\'existe pas.');
             $seat = $this->games->seatOf($gameId, $userId) ?? throw HttpException::forbidden('NOT_A_MEMBER', 'Vous n\'êtes pas dans cette partie.');
@@ -66,13 +73,64 @@ final class GameCommandHandler
                 throw HttpException::conflict('STALE_VERSION', 'L\'état de la partie a changé.', ['expectedVersion' => $expectedVersion, 'currentVersion' => $room['version']]);
             }
 
-            $transition = $this->play($state, $seat, $action);
-            $now = $this->clock->now();
-            $this->games->record($gameId, $transition, $idempotencyKey, $now);
-            if ($transition->state->result !== null) {
-                $this->transaction->afterCommit(fn (): object => $this->events->dispatch(new GameFinished($gameId, $now)));
-            }
+            $this->record($room, $this->play($state, $seat, $action), $idempotencyKey);
         });
+    }
+
+    /**
+     * Abandon (règles § 9.2, transition T19) : toujours accepté, sans contrôle de version
+     * (concurrence.md, C7). Sans effet si le joueur est déjà parti ou si la partie est finie.
+     */
+    public function abandon(int $gameId, int $userId): void
+    {
+        $this->expireIfDue($gameId, $userId);
+        $this->transaction->run(function () use ($gameId, $userId): void {
+            $room = $this->rooms->lockById($gameId);
+            $state = $this->games->state($gameId);
+            $seat = $this->games->seatOf($gameId, $userId);
+            if ($room === null || $state === null || $seat === null || $state->players[$seat]['status'] !== 'active') {
+                return;
+            }
+            $this->record($room, $this->engine->abandon($state, $seat), null);
+        });
+    }
+
+    /**
+     * Joue l'action automatique si l'échéance est dépassée ; faux s'il n'y avait rien à faire.
+     *
+     * L'échéance est relue **sous le verrou** : si plusieurs demandes arrivent ensemble, la
+     * première joue et repousse l'échéance, les suivantes ne font rien (concurrence.md § 2.4).
+     */
+    public function expire(int $gameId): bool
+    {
+        return $this->transaction->run(function () use ($gameId): bool {
+            $room = $this->rooms->lockById($gameId);
+            if ($room === null || !$this->timer->isDue($room['turnDeadline'])) {
+                return false;
+            }
+            $state = $this->games->state($gameId) ?? throw new \LogicException('Partie avec une échéance, mais sans état.');
+            $this->record($room, $this->engine->timeout($state), null);
+
+            return true;
+        });
+    }
+
+    /** Premier contrôle, sans verrou : presque toujours, il n'y a rien à faire. */
+    private function expireIfDue(int $gameId, int $userId): void
+    {
+        if ($this->timer->isDue($this->rooms->versionFor($gameId, $userId)['turnDeadline'] ?? null)) {
+            $this->expire($gameId);
+        }
+    }
+
+    /** @param LockedRoom $room partie verrouillée */
+    private function record(array $room, Transition $transition, ?string $idempotencyKey): void
+    {
+        $now = $this->clock->now();
+        $this->games->record($room['id'], $transition, $idempotencyKey, $this->timer->next($transition, $room['turnDeadline']), $now);
+        if ($transition->state->result !== null) {
+            $this->transaction->afterCommit(fn (): object => $this->events->dispatch(new GameFinished($room['id'], $now)));
+        }
     }
 
     private function play(GameState $state, int $seat, GameAction $action): Transition

@@ -33,15 +33,25 @@ interface GameRepositoryInterface
      * Passe la partie `in_progress` et enregistre ses premiers événements. À appeler sous le
      * verrou de la partie, comme `record`.
      */
-    public function start(int $gameId, Transition $opening, \DateTimeImmutable $now): void;
+    public function start(int $gameId, Transition $opening, ?\DateTimeImmutable $deadline, \DateTimeImmutable $now): void;
 
     /**
      * Enregistre une action : événements, nouvel état et version + 1. Si la partie est finie,
-     * fige aussi le classement et supprime l'état courant.
+     * fige aussi le classement et supprime l'état courant. Un joueur parti (abandon, exclusion)
+     * est marqué comme tel : il peut aussitôt rejoindre une autre partie.
      *
-     * @param string|null $idempotencyKey clé de l'intention, portée par le premier événement
+     * @param string|null             $idempotencyKey clé de l'intention, portée par le premier événement
+     * @param \DateTimeImmutable|null $deadline       échéance de la prochaine décision ; ignorée si la partie est finie
      */
-    public function record(int $gameId, Transition $transition, ?string $idempotencyKey, \DateTimeImmutable $now): void;
+    public function record(int $gameId, Transition $transition, ?string $idempotencyKey, ?\DateTimeImmutable $deadline, \DateTimeImmutable $now): void;
+
+    /**
+     * Parties dont l'échéance est dépassée, la plus ancienne d'abord. Lecture sans verrou :
+     * l'échéance doit être revérifiée sous le verrou de chaque partie.
+     *
+     * @return list<int>
+     */
+    public function overdue(\DateTimeImmutable $now): array;
 
     /**
      * État complet, ou null si la partie n'est pas en cours. **Contient les mains et l'ordre

@@ -143,12 +143,12 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
 
     public function lockById(int $gameId): ?array
     {
-        return self::lockedRoom($this->db->selectOne('SELECT id, version, status, visibility, host_user_id FROM games WHERE id = :id FOR UPDATE', ['id' => $gameId]));
+        return self::lockedRoom($this->db->selectOne('SELECT id, version, status, visibility, host_user_id, turn_deadline FROM games WHERE id = :id FOR UPDATE', ['id' => $gameId]));
     }
 
     public function lockByCode(string $code): ?array
     {
-        return self::lockedRoom($this->db->selectOne('SELECT id, version, status, visibility, host_user_id FROM games WHERE code = :code FOR UPDATE', ['code' => $code]));
+        return self::lockedRoom($this->db->selectOne('SELECT id, version, status, visibility, host_user_id, turn_deadline FROM games WHERE code = :code FOR UPDATE', ['code' => $code]));
     }
 
     public function isActiveMember(int $gameId, int $userId): bool
@@ -237,19 +237,19 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
     public function versionFor(int $gameId, int $userId): ?array
     {
         $row = $this->db->selectOne(
-            'SELECT g.version, gp.user_id IS NOT NULL AS is_member
+            'SELECT g.version, g.turn_deadline, gp.user_id IS NOT NULL AS is_member
                FROM games g
                LEFT JOIN game_players gp ON gp.game_id = g.id AND gp.user_id = :user
               WHERE g.id = :game',
             ['game' => $gameId, 'user' => $userId],
         );
 
-        return $row === null ? null : ['version' => self::int($row['version'] ?? null), 'isMember' => ($row['is_member'] ?? false) === true];
+        return $row === null ? null : ['version' => self::int($row['version'] ?? null), 'isMember' => ($row['is_member'] ?? false) === true, 'turnDeadline' => self::instant($row['turn_deadline'] ?? null)];
     }
 
     public function room(int $gameId): ?array
     {
-        $row = $this->db->selectOne('SELECT id, version, status, visibility, code, host_user_id FROM games WHERE id = :id', ['id' => $gameId]);
+        $row = $this->db->selectOne('SELECT id, version, status, visibility, code, host_user_id, turn_deadline FROM games WHERE id = :id', ['id' => $gameId]);
         if ($row === null) {
             return null;
         }
@@ -261,6 +261,7 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
             'visibility' => self::string($row['visibility'] ?? null),
             'code' => isset($row['code']) ? self::string($row['code']) : null,
             'hostUserId' => self::int($row['host_user_id'] ?? null),
+            'turnDeadline' => self::instant($row['turn_deadline'] ?? null),
         ];
     }
 
@@ -303,6 +304,7 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
             'status' => self::string($row['status'] ?? null),
             'visibility' => self::string($row['visibility'] ?? null),
             'hostUserId' => self::int($row['host_user_id'] ?? null),
+            'turnDeadline' => self::instant($row['turn_deadline'] ?? null),
         ];
     }
 
@@ -354,6 +356,11 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
     private static function string(mixed $value): string
     {
         return is_string($value) ? $value : throw new \UnexpectedValueException('Texte attendu.');
+    }
+
+    private static function instant(mixed $value): ?\DateTimeImmutable
+    {
+        return $value === null ? null : new \DateTimeImmutable(self::string($value));
     }
 
     /** Date de PostgreSQL → ISO 8601 en UTC, comme ailleurs dans l'API. */

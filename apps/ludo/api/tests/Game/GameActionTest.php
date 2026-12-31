@@ -138,7 +138,7 @@ final class GameActionTest extends RoomTestCase
         $this->assertSame(['character' => 'knight'], $this->path($illegal['json'], 'error.details'));
         $this->assertSame($before, $this->footprint($game));
 
-        // X16 : un joueur parti (l'abandon arrive avec S3-04 ; l'état est écrit à la main).
+        // X16 : un joueur parti (l'état est écrit à la main ; abandon par l'API : INT-GAME-01).
         $gone = $first % 3 + 1;
         $this->edit($game, static function (GameState $state) use ($gone): void {
             $state->players[$gone]['status'] = 'abandoned';
@@ -229,7 +229,7 @@ final class GameActionTest extends RoomTestCase
         $this->act($game, $first, ['type' => 'roll']);
         $key = Uuid::v4();
         $move = ['type' => 'move', 'character' => 'thief', 'expectedVersion' => $this->version($game)];
-        $this->clock->advance('+5 minutes');
+        $this->clock->advance('+20 seconds');
 
         $won = $this->send($game, self::NAMES[$first - 1], $move, $key);
 
@@ -242,7 +242,7 @@ final class GameActionTest extends RoomTestCase
             $ranking,
         ));
         $this->assertSame(self::NAMES[$first - 1], $this->path($won['json'], 'result.ranking.0.user.nickname'));
-        $this->assertSame(['finished_at' => '2027-01-15 18:05:00+00', 'turn_deadline' => null], $this->db->selectOne('SELECT finished_at, turn_deadline FROM games WHERE id = ?', [$game]));
+        $this->assertSame(['finished_at' => '2027-01-15 18:00:20+00', 'turn_deadline' => null], $this->db->selectOne('SELECT finished_at, turn_deadline FROM games WHERE id = ?', [$game]));
         $this->assertSame(0, $this->scalar('SELECT COUNT(*) FROM game_states'));
 
         // Le dernier coup renvoyé par le réseau réussit encore ; un nouveau est refusé.
@@ -482,7 +482,7 @@ final class GameActionTest extends RoomTestCase
         $engine = $this->container->get(GameEngine::class);
         $games = $this->container->get(GameRepositoryInterface::class);
         $before = $games->state($game) ?? throw new \LogicException('Partie sans état.');
-        $racing = new RacingGameRepository($games, fn () => $games->record($game, $engine->move($before, $first, 'thief'), null, $this->clock->now()));
+        $racing = new RacingGameRepository($games, fn () => $games->record($game, $engine->move($before, $first, 'thief'), null, null, $this->clock->now()));
 
         $view = (new GameViewBuilder($this->container->get(GameRoomRepositoryInterface::class), $racing, $this->container->get(MoveRules::class), $this->clock))
             ->build($game, $this->ids[self::NAMES[$first % 3]]);

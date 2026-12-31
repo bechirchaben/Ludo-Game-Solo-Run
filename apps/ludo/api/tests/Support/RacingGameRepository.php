@@ -34,14 +34,19 @@ final class RacingGameRepository implements GameRepositoryInterface
         return $this->inner->decks();
     }
 
-    public function start(int $gameId, Transition $opening, \DateTimeImmutable $now): void
+    public function start(int $gameId, Transition $opening, ?\DateTimeImmutable $deadline, \DateTimeImmutable $now): void
     {
-        $this->inner->start($gameId, $opening, $now);
+        $this->inner->start($gameId, $opening, $deadline, $now);
     }
 
-    public function record(int $gameId, Transition $transition, ?string $idempotencyKey, \DateTimeImmutable $now): void
+    public function record(int $gameId, Transition $transition, ?string $idempotencyKey, ?\DateTimeImmutable $deadline, \DateTimeImmutable $now): void
     {
-        $this->inner->record($gameId, $transition, $idempotencyKey, $now);
+        $this->inner->record($gameId, $transition, $idempotencyKey, $deadline, $now);
+    }
+
+    public function overdue(\DateTimeImmutable $now): array
+    {
+        return $this->inner->overdue($now);
     }
 
     public function seatOf(int $gameId, int $userId): ?int

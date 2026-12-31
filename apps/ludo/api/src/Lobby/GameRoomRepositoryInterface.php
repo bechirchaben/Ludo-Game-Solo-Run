@@ -12,8 +12,8 @@ namespace Ludo\Lobby;
  *
  * @phpstan-type PublicUser array{id: int, nickname: string, avatar: array{id: int, code: string, label: string}}
  * @phpstan-type GameSummary array{id: int, status: string, host: PublicUser, playerCount: int, players: list<PublicUser>, createdAt: string}
- * @phpstan-type Room array{id: int, version: int, status: string, visibility: string, code: string|null, hostUserId: int}
- * @phpstan-type LockedRoom array{id: int, version: int, status: string, visibility: string, hostUserId: int}
+ * @phpstan-type Room array{id: int, version: int, status: string, visibility: string, code: string|null, hostUserId: int, turnDeadline: \DateTimeImmutable|null}
+ * @phpstan-type LockedRoom array{id: int, version: int, status: string, visibility: string, hostUserId: int, turnDeadline: \DateTimeImmutable|null}
  * @phpstan-type Member array{seat: int, color: string, isReady: bool, status: string, user: PublicUser}
  *
  * @pattern Repository
@@ -82,10 +82,10 @@ interface GameRoomRepositoryInterface
     public function cancelIdle(\DateTimeImmutable $idleSince, \DateTimeImmutable $now): int;
 
     /**
-     * Version de la partie et appartenance du joueur (quel que soit son statut : une partie
-     * terminée ou abandonnée reste lisible), en une requête sans verrou.
+     * Version de la partie, échéance du minuteur et appartenance du joueur (quel que soit son
+     * statut : une partie terminée ou abandonnée reste lisible), en une requête sans verrou.
      *
-     * @return array{version: int, isMember: bool}|null null si la partie n'existe pas
+     * @return array{version: int, isMember: bool, turnDeadline: \DateTimeImmutable|null}|null null si la partie n'existe pas
      */
     public function versionFor(int $gameId, int $userId): ?array;
 

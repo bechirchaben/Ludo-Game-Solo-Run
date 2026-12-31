@@ -36,13 +36,13 @@ final class DatabaseGameRepository implements GameRepositoryInterface
         return $decks;
     }
 
-    public function start(int $gameId, Transition $opening, \DateTimeImmutable $now): void
+    public function start(int $gameId, Transition $opening, ?\DateTimeImmutable $deadline, \DateTimeImmutable $now): void
     {
         $this->db->execute('UPDATE games SET status = \'in_progress\', started_at = :now WHERE id = :game', ['game' => $gameId, 'now' => $now]);
-        $this->record($gameId, $opening, null, $now);
+        $this->record($gameId, $opening, null, $deadline, $now);
     }
 
-    public function record(int $gameId, Transition $transition, ?string $idempotencyKey, \DateTimeImmutable $now): void
+    public function record(int $gameId, Transition $transition, ?string $idempotencyKey, ?\DateTimeImmutable $deadline, \DateTimeImmutable $now): void
     {
         $users = array_flip($this->seats($gameId));
         $last = $this->db->selectOne('SELECT COALESCE(MAX(seq), 0) AS seq FROM moves WHERE game_id = :game', ['game' => $gameId]);
@@ -64,6 +64,15 @@ final class DatabaseGameRepository implements GameRepositoryInterface
             ];
         }
         $this->db->table('moves')->insert($rows);
+        foreach ($transition->events as $event) {
+            $left = ['player_abandoned' => 'abandoned', 'player_excluded' => 'excluded'][$event->type] ?? null;
+            if ($left !== null) {
+                $this->db->execute(
+                    'UPDATE game_players SET status = :status, left_at = :now WHERE game_id = :game AND seat = :seat',
+                    ['status' => $left, 'now' => $now, 'game' => $gameId, 'seat' => $event->seat],
+                );
+            }
+        }
 
         $result = $transition->state->result;
         if ($result === null) {
@@ -72,7 +81,10 @@ final class DatabaseGameRepository implements GameRepositoryInterface
                  ON CONFLICT (game_id) DO UPDATE SET state = EXCLUDED.state, updated_at = EXCLUDED.updated_at',
                 ['game' => $gameId, 'state' => $transition->state->toArray(), 'now' => $now],
             );
-            $this->db->execute('UPDATE games SET version = version + 1, updated_at = :now WHERE id = :game', ['game' => $gameId, 'now' => $now]);
+            $this->db->execute(
+                'UPDATE games SET turn_deadline = :deadline, version = version + 1, updated_at = :now WHERE id = :game',
+                ['game' => $gameId, 'deadline' => $deadline, 'now' => $now],
+            );
 
             return;
         }
@@ -87,6 +99,16 @@ final class DatabaseGameRepository implements GameRepositoryInterface
             'UPDATE games SET status = \'finished\', turn_deadline = NULL, version = version + 1, updated_at = :now, finished_at = :now WHERE id = :game',
             ['game' => $gameId, 'now' => $now],
         );
+    }
+
+    public function overdue(\DateTimeImmutable $now): array
+    {
+        $rows = $this->db->select(
+            'SELECT id FROM games WHERE status = \'in_progress\' AND turn_deadline <= :now ORDER BY turn_deadline, id',
+            ['now' => $now],
+        );
+
+        return array_map(static fn (array $row): int => self::int($row['id'] ?? null), $rows);
     }
 
     public function state(int $gameId): ?GameState

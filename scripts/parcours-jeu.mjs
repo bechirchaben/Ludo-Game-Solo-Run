@@ -181,9 +181,46 @@ try {
   }));
   await host.until(`[...document.querySelectorAll('button')].some((a) => ${button('Lancer la partie')})`, 'bouton « Lancer la partie »');
   await fits(host, 'Salle d\'attente');
+
+  console.log('Discussion (US-15, US-16)');
+  const lastText = '([...document.querySelectorAll(".ludo-chat__text")].at(-1)?.textContent ?? "")';
+  const say = async (tab, text) => {
+    if (!(await tab.tabTo('a.id === "discussion-message"'))) throw new Error('Champ de la discussion jamais atteint au clavier');
+    if (text !== '') await tab.send('Input.insertText', { text });
+    await tab.key('Enter');
+  };
+  await say(host, '');
+  await host.sleep(100);
+  const empty = await host.evaluate('({ alert: document.querySelector("#discussion-erreur")?.textContent, focus: document.activeElement.id })');
+  check(empty.alert?.includes('Écrivez un message') && empty.focus === 'discussion-message', 'message vide refusé, focus gardé dans le champ', empty);
+  // Risque R09 : exécuté, ce texte changerait le titre de la page.
+  const attack = '<img src=x onerror="document.title=\'XSS\'">';
+  await say(host, attack);
+  await Promise.all(tabs.map((tab) => tab.until(`${lastText} === ${JSON.stringify(attack)}`, 'message chez les 3 joueurs')));
+  await host.sleep(200);
+  const titles = await Promise.all(tabs.map((tab) => tab.evaluate('document.title + document.querySelectorAll(".ludo-chat img").length')));
+  check(titles.every((title) => !title.includes('XSS') && title.endsWith('0')), 'HTML affiché comme du texte chez les 3 joueurs, rien d\'exécuté', titles);
+  const [reporter, writer] = guests;
+  await reporter.press(`a.getAttribute('aria-label') === 'Signaler le message de ${PLAYERS[0].nickname}'`);
+  await reporter.sleep(100);
+  const asking = await reporter.evaluate('({ focus: document.activeElement.value, quote: document.querySelector("dialog[open] blockquote")?.textContent ?? "" })');
+  check(asking.focus === 'insult' && asking.quote.includes(attack), 'fenêtre de signalement, focus sur le premier motif', asking);
+  await fits(reporter, 'Signalement');
+  await reporter.key('ArrowDown');
+  await reporter.press(`a.closest('dialog') && ${button('Signaler')}`);
+  await reporter.until('document.activeElement.textContent === "Signalé"', 'message marqué « Signalé », avec le focus');
+  check(sql(`SELECT string_agg(r.reason, ',') FROM message_reports r JOIN messages m ON m.id = r.message_id WHERE m.game_id = ${gameId}`) === 'harassment', 'signalement enregistré au clavier');
+
   await host.press(button('Lancer la partie'));
   await Promise.all(tabs.map((tab) => tab.until('document.querySelector(".ludo-board") !== null', 'plateau')));
   check(true, 'plateau affiché chez les 3 joueurs');
+  await writer.press('a.id === "discussion-bouton"');
+  await say(writer, 'Bonne partie');
+  await host.until('document.querySelector("#discussion-bouton").textContent.includes("1 message non lu") && document.querySelector(".ludo-room__news").textContent.includes("nouveau message")', 'message non lu, annoncé');
+  await host.press('a.id === "discussion-bouton"');
+  await host.sleep(100);
+  const opened = await host.evaluate(`({ text: ${lastText}, unread: document.querySelector("#discussion-bouton").textContent, end: (() => { const list = document.querySelector(".ludo-chat__scroll"); return list.scrollTop + list.clientHeight >= list.scrollHeight - 1; })() })`);
+  check(opened.text === 'Bonne partie' && opened.unread === 'Discussion' && opened.end, 'en partie : panneau replié avec les non-lus ; l\'ouvrir montre le dernier message', opened);
 
   console.log('Passifs (US-24)');
   const shown = 'document.querySelector(".ludo-passives").textContent';

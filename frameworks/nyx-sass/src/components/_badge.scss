@@ -13,6 +13,7 @@ $p: config.$prefix;
   border-radius: fn.radius(full);
   background-color: fn.color(primary-soft);
   color: fn.color(text);
+  font-family: var(--#{$p}-font-family-base); // même dans un titre
   font-size: fn.font-size(sm);
   font-weight: var(--#{$p}-font-weight-medium);
   white-space: nowrap;

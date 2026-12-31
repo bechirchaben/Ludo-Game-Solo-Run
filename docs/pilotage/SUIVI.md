@@ -6,21 +6,20 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 31/12/2026 (session 37) |
-| **Sprint en cours** | Sprint 3 — S3-04 en revue, S3-01 à S3-03 terminés ; Sprint 2 clos à 13 tickets sur 13 ([revue](revues/sprint-2.md)) ; Sprint 1 clos à 16 sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 31/12/2026 (session 38) |
+| **Sprint en cours** | Sprint 3 — S3-05 en revue, S3-01 à S3-04 terminés ; Sprint 2 clos à 13 tickets sur 13 ([revue](revues/sprint-2.md)) ; Sprint 1 clos à 16 sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | Démonstration intégrée J4 et v0.3.0 le 12/01 (tags v0.2.0 posés le 29/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S3-04** (#54) : valider les points déduits, voir [decisions.md](decisions.md), et fusionner la PR.
+1. **S3-05** (#55) : valider les points déduits, voir [decisions.md](decisions.md), et fusionner la PR.
 2. **S0-01** (#1, action C1 de la rétrospective du Sprint 2) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md. **Échéance : aujourd'hui, 31/12.**
-3. **S3-05** (#55) : chat et modération. Avant S3-09 : écoute avec NVDA et Firefox (action C2).
+3. **S3-06** (#56) : fin de partie, statistiques, revanche et classement. Avant S3-09 : écoute avec NVDA et Firefox (action C2).
 4. **Points laissés par les Sprints 1 et 2** :
    - commande `purge` (S3-14) à livrer : le planificateur la signale absente, en une ligne ;
    - limite générale de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) : posée sur le profil et le salon ; à poser sur chaque nouvelle route ;
-   - webhook `message.reported` : prêt et testé, émis par le jeu avec S3-05 ;
    - S3-10 : un message rétabli puis signalé de nouveau ne doit pas être masqué automatiquement une seconde fois ;
    - `Toaster` : passer par la file d'annonces (prop `announce`) et retirer `role="status"` avec S3-09 ;
    - Tour Nocturne (S3-08) : transmettre la nuit à `MoveRules`, `AbilityRules` et `CardRules` dans `GameEngine`, `GameReducer` et `GameViewBuilder` ; l'aperçu client la lit déjà dans la vue ; rendre *Éclipse* et le Paquet Sombre jouables, et défausser les cartes sombres dans leur paquet ;
@@ -28,6 +27,20 @@
 5. **Actions reconduites du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 38 — 31/12/2026 — Discussion et signalements (S3-05)
+**Fait** :
+- **Ouverture.** PR #141 fusionnée (#54 terminé), choix du minuteur et de l'abandon validés, CI de `main` verte ; #55 passé en cours, branche `feat/55-chat`.
+- **Serveur** : [ChatController.php](../../apps/ludo/api/src/Chat/ChatController.php), lecture avec `ETag`, 10 messages par minute, filtrage, signalement compté une fois ; webhook `message.reported` émis par le jeu.
+- **Écran** : panneau « Discussion » en salle d'attente et en partie, non-lus, annonces au plus toutes les 30 s, signalement au clavier ([chat-feed.js](../../apps/ludo/web/src/chat/chat-feed.js), [chat.js](../../apps/ludo/web/src/ui/chat.js)).
+- **Tests** : INT-CHAT-01 à 03, SYNC-04, JS-CHAT-01 à 04, CONC-06 ; section « Discussion » du parcours Chrome ; 42 mutants, 42 détectés.
+- **Défaut trouvé par la CI** : le panneau restait replié pour l'hôte qui vient de créer sa salle. Corrigé dans la même PR.
+
+**En cours** : PR de S3-05 en revue.
+
+**Prochaine étape** : valider les points déduits, fusionner, puis S3-06.
+
+**Blocages** : Docker Desktop ne répond plus sur le poste (aucun conteneur ne démarre ni ne s'arrête) ; la pile a été vérifiée par la CI. Message de validation de S0-01 à envoyer aujourd'hui.
 
 ### Session 37 — 31/12/2026 — Minuteur, action automatique et abandon (S3-04)
 **Fait** :

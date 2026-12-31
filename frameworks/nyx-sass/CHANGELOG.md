@@ -6,6 +6,9 @@ Tags Git : `sass-vX.Y.Z`.
 
 ## [Non publié]
 
+### Corrigé
+- **Pastille** (S3-05, #55) : garde la police du texte quand elle est placée dans un titre.
+
 ## [0.2.0] - 2026-12-29
 
 Fin du sprint 2 (S2-13, #50). Tag Git : `sass-v0.2.0`.

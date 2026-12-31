@@ -6,6 +6,9 @@ Tags Git : `js-vX.Y.Z`.
 
 ## [Non publié]
 
+### Ajouté
+- **`Disclosure`** (S3-05, #55) : prop `extra`, un nœud affiché après le titre, dans le bouton (par exemple une pastille).
+
 ## [0.2.0] - 2026-12-29
 
 Fin du sprint 2 (S2-13, #50). Tag Git : `js-v0.2.0`.

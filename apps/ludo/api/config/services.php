@@ -20,6 +20,8 @@ use Ludo\Account\DatabaseSessionTokens;
 use Ludo\Account\SessionTokensInterface;
 use Ludo\Admin\DatabaseModerationRepository;
 use Ludo\Admin\ModerationRepositoryInterface;
+use Ludo\Chat\DatabaseMessageRepository;
+use Ludo\Chat\MessageRepositoryInterface;
 use Ludo\Game\DatabaseGameRepository;
 use Ludo\Game\GameRepositoryInterface;
 use Ludo\Health\DatabaseProbeInterface;
@@ -135,6 +137,7 @@ return static function (Container $container): void {
         $c->get(Config::class)->string('ADMIN_API_KEY'),
     ));
     $container->bind(ModerationRepositoryInterface::class, DatabaseModerationRepository::class);
+    $container->bind(MessageRepositoryInterface::class, DatabaseMessageRepository::class);
 
     // Webhooks signés vers n8n (S2-12).
     $container->singleton(HttpClientInterface::class, CurlHttpClient::class);

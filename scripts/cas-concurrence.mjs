@@ -1,18 +1,20 @@
 /**
- * Cas de concurrence CONC-01 à CONC-05 (S2-08 et S3-04, docs/architecture/concurrence.md) : de vraies
+ * Cas de concurrence CONC-01 à CONC-06 (S2-08, S3-04 et S3-05, docs/donnees/concurrence.md) : de vraies
  * requêtes simultanées contre une pile démarrée, ce que les tests PHP (un seul processus) ne
  * peuvent pas faire.
  *
  *   node scripts/cas-concurrence.mjs [adresse]     (défaut : http://localhost:8080)
  *
- * À lancer sur une base de test : le script crée 5 comptes au nom tiré au hasard et une partie
+ * À lancer depuis le dossier de la pile (CONC-06 lit le journal des webhooks), sur une base de test : le script crée 5 comptes au nom tiré au hasard et une partie
  * qui reste en cours. Aucune dépendance ; code de sortie 1 au premier écart.
  */
+import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 
 const BASE = (process.argv[2] ?? 'http://localhost:8080').replace(/\/$/, '');
 const JOIN_ROUNDS = 5; // rejoindre une salle est limité à 10 essais par minute et par compte
 const ACTION_ROUNDS = 30;
+const REPORT_ROUNDS = 5; // un joueur peut écrire 10 messages par minute
 const PARALLEL_KEYS = 4; // copies simultanées de la même requête (CONC-03)
 
 const run = randomBytes(3).toString('hex');
@@ -73,6 +75,23 @@ for (let round = 1; round <= JOIN_ROUNDS; round += 1) {
   await ok(call('POST', `/api/games/${gameId}/leave`, { token: rivals[responses.findIndex(({ status }) => status === 200)].token }), 'départ');
 }
 console.log(`CONC-01 : dernière place, ${JOIN_ROUNDS} manches, une seule arrivée à chaque fois.`);
+
+// CONC-06 : deux joueurs signalent le même message en même temps ; chaque webhook a son propre total.
+const sql = (query) => execFileSync('docker', ['compose', 'exec', '-T', 'db', 'sh', '-c', 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA'], { input: query, encoding: 'utf8' }).trim();
+const reported = [];
+for (let round = 1; round <= REPORT_ROUNDS; round += 1) {
+  const { id } = await ok(call('POST', `/api/games/${gameId}/messages`, { token: second.token, body: { body: `Message ${round}` } }), 'message');
+  const responses = await Promise.all([host, third].map(({ token }) => call('POST', `/api/messages/${id}/reports`, { token, body: { reason: 'spam' } })));
+  check(responses.every(({ status }) => status === 201), `CONC-06, manche ${round} : deux signalements acceptés`, responses);
+  reported.push(id);
+}
+const totals = () => sql(`SELECT (payload->'data'->>'messageId')::bigint, string_agg(payload->'data'->>'reportCount', ',' ORDER BY payload->'data'->>'reportCount')
+  FROM webhook_logs WHERE event = 'message.reported' AND attempt = 1 AND (payload->'data'->>'messageId')::bigint IN (${reported.join(',')}) GROUP BY 1 ORDER BY 1;`);
+const expected = reported.map((id) => `${id}|1,2`).join('\n');
+// Les webhooks partent après la réponse : leur journal peut arriver un peu plus tard.
+for (let wait = 0; wait < 20 && totals() !== expected; wait += 1) await new Promise((resolve) => setTimeout(resolve, 500));
+check(totals() === expected, 'CONC-06 : un webhook par signalement, totaux 1 puis 2', totals());
+console.log(`CONC-06 : ${REPORT_ROUNDS} messages signalés deux fois au même instant, comptés 1 puis 2.`);
 
 for (const player of [host, second, third]) {
   await ok(call('POST', `/api/games/${gameId}/ready`, { token: player.token, body: { isReady: true } }), 'prêt');

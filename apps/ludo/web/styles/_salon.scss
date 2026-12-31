@@ -49,7 +49,7 @@
   h2 { margin: 0 0 nyx.space(3); font-size: nyx.font-size(lg); }
   @include nyx.breakpoint(lg) { grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; }
 }
-.ludo-room__main { display: flex; flex-direction: column; gap: nyx.space(4); min-inline-size: 0; }
+.ludo-room__main, .ludo-room__aside { display: flex; flex-direction: column; gap: nyx.space(4); min-inline-size: 0; }
 .ludo-room__actions {
   display: flex; flex-wrap: wrap; gap: nyx.space(3);
 }

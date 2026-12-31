@@ -61,7 +61,7 @@ Les règles sont appliquées par le **composant de validation** de l'API (S1-06)
 | Avatar | Profil | — | Entier ; existe dans `avatars` | `integer_between`, `in` |
 | Visibilité | Création de partie | — | `public` ou `private` | `in` |
 | Code de partie | Rejoindre | Espaces retirés, majuscules | Obligatoire ; exactement 6 caractères parmi `A-Z` (sans `O`, `I`) et `2-9` | `required`, `pattern` ; code inconnu : 404 |
-| Message de chat | Partie | Espaces de début et de fin retirés | Obligatoire ; 1 à 280 caractères ; débit limité (`CHAT_RATE_LIMIT_PER_MINUTE` = 10) | `required`, `max_length` ; débit : 429 |
+| Message de chat | Salle d'attente et partie | Caractères de contrôle et de sens de lecture retirés ; espaces et retours à la ligne réduits à une espace ; un texte invisible est vide (S3-05) | Obligatoire ; 1 à 280 caractères ; débit limité (`CHAT_RATE_LIMIT_PER_MINUTE` = 10) | `required`, `max_length` ; débit : 429 |
 | Motif de signalement | Partie | — | `insult`, `harassment`, `spam` ou `other` | `in` |
 | Clé d'idempotence | Toute action de jeu | — | UUID | `uuid` |
 | Paramètres d'action (carte, cible, personnage, valeur de *Dé Pipé*) | Partie | — | Format : code connu (`in`), entier (`integer_between`, ex. 1 à 6 pour *Dé Pipé*). **Légalité** : vérifiée ensuite par le moteur de règles (409 / 422, [machines-a-etats.md](../conception/machines-a-etats.md) § 6) | `in`, `integer_between` |

@@ -54,7 +54,7 @@
 | B2 Migrations + seed (≥ 50 joueurs, ≥ 1 000 parties) | [apps/ludo/api/migrations/](../../apps/ludo/api/migrations/) (13 tables), `Ludo\Seed\DemoSeeder` : 60 comptes, 1 200 parties en 2,7 s ; [comptes-test.md](../comptes-test.md) ; cas INT-DATA-01 à 10 | S2-01 | ☑ |
 | B2 Transactions, aucune action perdue / doublée | `Ludo\Game\GameCommandHandler` : verrou `FOR UPDATE`, version, clé d'idempotence ([concurrence.md](../donnees/concurrence.md)) ; cas INT-X17-01, INT-ACTION-05, CONC-01 à 03 (requêtes simultanées, à chaque PR) | S2-08 | ☑ |
 | B2 3 requêtes optimisées (EXPLAIN avant/après) | docs/qualite/optimisation-sql.md | S3-15 | ☐ |
-| B2 Vue SQL + agrégation avancée | migration | S3-06 | ☐ |
+| B2 Vue SQL + agrégation avancée | Vue `v_leaderboard` ([0006_classement.sql](../../apps/ludo/api/migrations/0006_classement.sql)) : `COUNT(*) FILTER` et fenêtrage `RANK() OVER` ; cas INT-RANKING-01 et 02 | S3-06 ☑ | ☑ |
 | B3 JS natif ES6 modules, aucune lib | frameworks/nyx-js (modules ES chargés sans outil de build, aucune dépendance) | S1-09…13 | ☑ |
 | B3 Composants : props, état, cycle de vie, nettoyage | idem ([nyx-js.md § 15.2](../architecture/nyx-js.md#152-composants-et-store-s1-10-31), cas JS-COMP-01 à 03) | S1-10 | ☑ |
 | B3 DOM virtuel (pas de reconstruction totale) | idem ([nyx-js.md § 15.1](../architecture/nyx-js.md#151-dom-virtuel-s1-09-30), cas JS-VDOM-01 à 05) | S1-09 | ☑ |
@@ -69,7 +69,7 @@
 | B4 Serveur arbitre, actions illégales refusées et journalisées | `Ludo\Rules\` : dé tiré par le serveur, coups vérifiés, refus avec un code d'erreur (cas RULE-TURN) ; `POST /actions` et journal `action_logs` (`RefusalLogMiddleware`, cas INT-X1-01, INT-X2-01) | S2-07 ☑, S2-08 ☑ | ☑ |
 | B4 ≥ 3 joueurs, minuteur, scores, annonces, déconnexion | `GameScreen` : 3 à 4 joueurs, tour, joueurs et journal, coups adverses annoncés (`aria-live`), coupure signalée (S2-06) ; compte à rebours commun, joueur absent puis exclu, abandon (S3-04) | S2-09 ☑, S3-04 ☑ | ☑ |
 | B4 Chat (rate limit, filtrage) | `Ludo\Chat\` (lecture par `ETag`, 10 messages par minute, filtrage, signalement → webhook `message.reported`) ; `ChatFeed` et `Chat` en salle d'attente et en partie ; cas INT-CHAT-01 à 03, SYNC-04, CONC-06, JS-CHAT-01 à 04 | S3-05 ☑ | ☑ |
-| B4 Fin, classement, stats, revanche, historique, classement général | jeu | S3-06 | ☐ |
+| B4 Fin, classement, stats, revanche, historique, classement général | `RematchController` et `Ludo\Results\` ; écran de fin (`EndPanel`), invitations du salon, historique du profil, `/classement` ; cas INT-GAME-04 à 09, INT-RANKING-01 et 02, JS-RESULT-01 à 09, CONC-07 | S3-06 ☑ | ☑ |
 | B4 ≥ 4 écrans auto-actualisés + ≥ 5 interactions locales | Écrans : salon, salle d'attente, partie, discussion (S3-05). Interactions sans serveur : filtres du salon, aperçu des coups, choix d'un personnage sur le plateau, coup mis en évidence depuis la liste, déplacement au clavier dans la grille, copie du code d'invitation | S2-04 à S2-09 ☑, S3-05 ☑ | ☑ |
 | B4 Utilisable en 3G lente, aucune action en double | `game/intents.js` (une clé d'idempotence par intention), boutons inactifs pendant l'envoi ; sur 3G lente dans Chrome, 5 validations du même coup donnent 1 requête et 1 coup (session 29) ; cas JS-GAME-06, CONC-03 | S2-09 ☑, S3-16 | ☐ (poids des pages en S3-16) |
 | Angle A ≥ 3 types d'actions | `Ludo\Rules\GameEngine` | S2-07, S3-02, S3-03 | ☑ (lancer et déplacer : S2-07 ; capacités : S3-02 ; cartes : S3-03) |

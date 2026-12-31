@@ -63,13 +63,13 @@ Chaque critère d'acceptation d'une user story (format « Étant donné… quand
 | US-14 | Abandonner | INT, A11Y | `INT-GAME-01` à `-03` (plateau, dernier joueur gagnant, abandon après l'échéance ; S3-04), `CONC-05`, section « Abandon » du parcours Chrome (focus sur « Continuer la partie », focus gardé dans la fenêtre, Échap) |
 | US-15 | Chat | INT, JS, SYNC, SEC | `INT-CHAT-01` et `-02` (accès, 280 caractères, filtrage, 429), `SYNC-04`, `JS-CHAT-01` à `-04` ; section « Discussion » du parcours Chrome : HTML affiché en texte brut chez 3 joueurs (risque R09) ; S3-05 |
 | US-16 | Signaler un message | INT, SEC | `INT-CHAT-03` (signalement compté une fois ; webhook émis, signé et journalisé), `CONC-06` (deux signalements simultanés), section « Discussion » du parcours Chrome (signalement au clavier) ; S3-05 |
-| US-17 | Classement et revanche | INT, A11Y, REC | `RULE-END-01` à `03` (victoire, limite, départs ; S2-07), `INT-GAME` (§ 9.3 sans égalité, invitations), `A11Y-END` (tableau), `REC-02` |
+| US-17 | Classement et revanche | INT, JS, CONC, A11Y, REC | `RULE-END-01` à `03` (victoire, limite, départs ; S2-07), `INT-GAME-04` à `-08` (statistiques, revanche, refus, réponses, invitations fermées), `JS-RESULT-01` à `-07` (écran de fin, invitations), `CONC-07` (revanches simultanées), section « Fin de partie et revanche » du parcours Chrome ; S3-06. Reste `A11Y-END` (écoute) et `REC-02`. Le ticket annonçait `INT-GAME-01` à `-03`, déjà pris par l'abandon (US-14) |
 | US-18 | Rejeu pas à pas | INT, RULE, A11Y | `RULE-REPLAY-01` et `02` (60 parties rejouées, état identique après chaque événement ; S2-07), `INT-REPLAY` (état final reconstruit identique, sans tirage), `A11Y-REPLAY` (pause, annonces) |
 | US-19 | Modération sans tout lire | REC-NC, INT, SEC | `REC-NC-01` (signalé 3 fois → masqué), `INT-AI` (repli si l'IA ne répond pas en 5 s), `INT-HMAC-01` à `03`, `INT-ADMIN-01` à `04` (S2-12) |
 | US-20 | Récapitulatif hebdomadaire | REC-NC | `REC-NC-02` (déclenchement du lundi, route d'administration à clé), `INT-ADMIN-05` (statistiques ; S2-12) |
 | US-21 | Export et suppression | INT, SEC | `INT-GDPR` (export sans données d'autrui, anonymisation), `SEC-AUTHZ` |
 | US-22 | Tour Nocturne | RULE, A11Y | `RULE-NIGHT` (déclenchement, pièges tirés et enregistrés), `A11Y-GAME` (thème nuit, contraste) |
-| US-23 | Classement général | INT, PERF, A11Y | `INT-RANKING` (pagination, vue SQL), `PERF-SQL`, `A11Y-RANKING` (vrai tableau) |
+| US-23 | Classement général | INT, JS, PERF, A11Y | `INT-RANKING-01` et `-02` (rangs et égalités, pages et tris), `INT-GAME-09` et `JS-RESULT-09` (historique), `JS-RESULT-08` (vrai tableau, en-têtes, tri annoncé), section « Classement et historique » du parcours Chrome ; S3-06. Reste `PERF-SQL` (S3-15) et `A11Y-RANKING` (écoute) |
 | US-24 | Passifs des personnages | RULE, JS, REC | `RULE-PASSIVE-01` à `-30`, partagés PHP et JS (01 Trot, 02 Armure Lourde, 03 Protection Arcanique, 04 Marche Ombragée, puis les limites ; S3-01) ; `JS-GAME-04` (texte du passif) ; affichage au survol et au focus : parcours Chrome, dans la CI |
 
 ## 4. Lien avec les risques

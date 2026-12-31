@@ -145,9 +145,19 @@ Les autres codes du jeu ne sont pas des tables, mais des valeurs fixes du moteur
 | `game_id` | `bigint` | NOT NULL, FK → `games.id` ON DELETE CASCADE | — | Partie en `waiting` ou `ready` |
 | `user_id` | `bigint` | NOT NULL, FK → `users.id`, UNIQUE (`game_id`, `user_id`) | — | Personne invitée |
 | `invited_by` | `bigint` | NOT NULL, FK → `users.id`, `CHECK (invited_by <> user_id)` | — | Hôte de la salle |
-| `status` | `varchar(8)` | NOT NULL, `CHECK (status IN ('pending','accepted','declined','expired'))` | `'pending'` | `expired` quand la partie démarre ou est annulée |
+| `status` | `varchar(8)` | NOT NULL, `CHECK (status IN ('pending','accepted','declined','expired'))` | `'pending'` | `expired` quand la partie démarre ou est annulée. Entrer dans la salle par son code vaut `accepted` (S3-06) |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | — |
 | `responded_at` | `timestamptz` | — | — | — |
+
+## v_leaderboard — classement général (vue, S3-06)
+
+| Colonne | Type | Calcul |
+|---|---|---|
+| `user_id` | `bigint` | Joueur ayant terminé au moins une partie, compte non supprimé |
+| `games_played` | `bigint` | Parties terminées, y compris celles quittées en cours |
+| `wins` | `bigint` | Parties terminées au rang 1 |
+| `win_rate` | `numeric` | `wins / games_played`, arrondi à 4 décimales |
+| `rank` | `bigint` | `RANK()` sur les victoires, puis le taux non arrondi ; à égalité, même rang |
 
 ## messages — chat des parties
 

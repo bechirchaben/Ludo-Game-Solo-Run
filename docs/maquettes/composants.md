@@ -264,6 +264,7 @@ Cinq composants génériques ont un comportement qui serait réécrit à chaque 
 - **Usage** : fin de partie (E5) et classement général (E6).
 - **Rendu** : compose G13 ; colonnes Rang, Joueur (avec L4), Personnages arrivés, Progression ; la ligne du gagnant porte une couronne en or **et** le mot « Vainqueur » ; joueurs partis classés derniers avec la mention « A abandonné » ou « Exclu ».
 - **Actions** (E5) : « Revanche » (`--primary`), « Revoir la partie » (rejeu), « Retour au salon ».
+- **Livré en S3-06**, avec ces écarts à la maquette : en-têtes « Arrivés » et « Cases » pour que toutes les colonnes tiennent à 1280 ; plateau et liste des joueurs retirés à la fin, discussion et journal gardés ; dans le classement général, « Rang » se trie aussi, les boutons de page en bout de liste restent atteignables (`aria-disabled`) et, sur mobile, le numéro de page passe au-dessus des boutons. « Revoir la partie » arrive avec S3-07.
 
 ## 5. Matrice écrans × composants
 
@@ -323,5 +324,5 @@ Lecture rapide : E1 couvre les deux routes `/connexion` et `/inscription` ; E2 a
 - **S0-19** : maquettes fil de fer des 7 écrans, construites uniquement avec ces composants (vérification par la matrice du § 5).
 - **S1-14 / S2-10** : tokens puis blocs `nyx-` ; composants `src/ui/` de nyx-js (D3).
 - **S2-09** : livré ; plateau (L1 à L3), dé (L6), main en lecture seule (L7), coups possibles (L10), journal (L11). Sur mobile, l'ordre est plateau, actions, main, joueurs, journal.
-- **S2-10** : livré ; les 14 blocs `nyx-` et les 5 composants de `src/ui/`. Écarts : [nyx-sass.md § 12](../architecture/nyx-sass.md#12-écarts-entre-la-conception-et-le-code-des-composants-s2-10-47) et [nyx-js.md § 6.5](../architecture/nyx-js.md#65-les-composants-dinterface-srcui-s2-10-47). `Countdown` est utilisé depuis S3-04 ; `Disclosure` depuis S3-05 ; `Tabs` attend son écran.
+- **S2-10** : livré ; les 14 blocs `nyx-` et les 5 composants de `src/ui/`. Écarts : [nyx-sass.md § 12](../architecture/nyx-sass.md#12-écarts-entre-la-conception-et-le-code-des-composants-s2-10-47) et [nyx-js.md § 6.5](../architecture/nyx-js.md#65-les-composants-dinterface-srcui-s2-10-47). `Countdown` est utilisé depuis S3-04 ; `Disclosure` depuis S3-05 ; `Tabs` depuis S3-06 (profil).
 - **S4-04** : audit RGAA ; chaque fiche ci-dessus sert de liste de contrôle (rôle, clavier, annonces).

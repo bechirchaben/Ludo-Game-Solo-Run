@@ -96,6 +96,7 @@
 | Lister les routes | `docker compose exec php php bin/nyx routes:list` |
 | Tests PHP (framework et jeu) | `docker compose exec php php bin/nyx test [filtre]` |
 | Annuler les salles d'attente inactives depuis 30 min (lancée par le planificateur) | `docker compose exec php php bin/nyx rooms:expire` |
+| Jouer l'action automatique des parties dont le minuteur a expiré (lancée toutes les 15 s par le planificateur) | `docker compose exec php php bin/nyx timers:tick` |
 | Renvoyer les webhooks en échec (lancée chaque minute par le planificateur) | `docker compose exec php php bin/nyx webhooks:retry` |
 | Installer dans n8n le secret des webhooks et les workflows de `nocode/` (relançable) | `sh scripts/installer-n8n.sh` |
 | Webhooks et clé d'administration sur la vraie pile, contre une **base de test** (crée un compte) | `sh scripts/installer-n8n.sh && node scripts/cas-webhooks.mjs` |
@@ -109,7 +110,7 @@
 | Contrastes des tokens | `node scripts/contraste-tokens.mjs` |
 | Maquettes haute fidélité (compile, audite, exporte les PNG) | `node scripts/maquettes-haute-fidelite.mjs [écran] [--sans-capture]` (Chrome : variable `CHROME`) |
 | Contrôles statiques (règle d'or, `var`, `innerHTML`, `px`, secrets, identifiants de cas, mini-application) | `node scripts/controles-statiques.mjs` |
-| Requêtes simultanées (CONC-01 à 03), contre une pile démarrée sur une **base de test** (crée 5 comptes et une partie) | `node scripts/cas-concurrence.mjs [adresse]` (défaut : `http://localhost:8080`) |
+| Requêtes simultanées (CONC-01 à 05, environ 40 s), contre une pile démarrée sur une **base de test** (crée 5 comptes et une partie) | `node scripts/cas-concurrence.mjs [adresse]` (défaut : `http://localhost:8080`) |
 | Parcours du jeu dans Chrome (3 joueurs, clavier seul, inscription → fin de partie), depuis le dossier d'une pile sur une **base de test** (crée 3 comptes et une partie) | `node scripts/parcours-jeu.mjs [adresse]` (défaut : `http://localhost:8080` ; Chrome : variable `CHROME`) |
 | Pages de test des frameworks dans Chrome (DOM virtuel, thèmes sous 9 préférences, composants sous 6 réglages) | `node scripts/pages-de-test.mjs [vdom\|themes\|ui]` (après les tests SASS ; Chrome : variable `CHROME`) |
 | Mini-application de démonstration (compile la feuille avec Docker au premier lancement) | `node scripts/demo.mjs [port]` (défaut : `http://localhost:8090`) ; `node scripts/demo.mjs --verifier` la contrôle dans Chrome |

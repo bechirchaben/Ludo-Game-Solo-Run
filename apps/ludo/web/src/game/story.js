@@ -17,7 +17,7 @@ const END_REASONS = {
 };
 export const endReason = (reason) => END_REASONS[reason] ?? 'la partie est terminée';
 
-function moved(view, seat, { character, to, captured, trap }) {
+function moved(view, seat, { character, to, captured, trap }, automatic) {
   const mine = seat === view.me.seat;
   const who = mine ? `Votre ${CHARACTERS[character].label}` : `Le ${pieceName({ seat, character })}`;
   const place = placeName(seat, character, to);
@@ -25,7 +25,7 @@ function moved(view, seat, { character, to, captured, trap }) {
   if (to === 0) action = `sort de la base, ${place}`;
   else if (place === 'arrivée') action = 'est arrivé';
   else if (place.startsWith('couloir')) action = `avance dans son ${place}`;
-  return `${who} ${action}${captured ? ` et capture ${captured.seat === view.me.seat ? 'votre' : 'le'} ${captured.seat === view.me.seat ? CHARACTERS[captured.character].label : pieceName(captured)}` : ''}.${trap ? ` ${trapOutcome(seat, character, to, trap)}.` : ''}`;
+  return `${who} ${action}${captured ? ` et capture ${captured.seat === view.me.seat ? 'votre' : 'le'} ${captured.seat === view.me.seat ? CHARACTERS[captured.character].label : pieceName(captured)}` : ''}${automatic}.${trap ? ` ${trapOutcome(seat, character, to, trap)}.` : ''}`;
 }
 
 const withArticle = (view, piece) => pieceInSentence(view.me.seat, piece);
@@ -102,7 +102,7 @@ export function eventSentence(view, event) {
     case 'ability_used':
       return abilityUsed(view, event);
     case 'piece_moved':
-      return moved(view, seat, params);
+      return moved(view, seat, params, automatic);
     case 'turn_ended':
       if (params.reason === 'no_move') return `Aucun déplacement possible : ${mine ? 'votre tour' : `le tour de ${name}`} passe.`;
       if (params.reason === 'three_sixes') return `Troisième 6 de suite : ${mine ? 'votre tour' : `le tour de ${name}`} s'arrête.`;

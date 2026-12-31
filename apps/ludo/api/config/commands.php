@@ -7,10 +7,11 @@ declare(strict_types=1);
  *
  * Les cinq commandes du framework, avec ce que l'application leur fournit : ses dossiers
  * de migrations et de tests, ses jeux de données, ses routes. Les commandes du jeu
- * s'ajoutent à la suite : rooms:expire (S2-05), webhooks:retry (S2-12), puis timers:tick (S3-04) et purge (S3-14),
- * que le planificateur lance déjà et signale absentes jusque-là.
+ * s'ajoutent à la suite : rooms:expire (S2-05), webhooks:retry (S2-12), timers:tick (S3-04), puis purge (S3-14),
+ * que le planificateur lance déjà et signale absente jusque-là.
  */
 
+use Ludo\Game\PlayTimeoutsCommand;
 use Ludo\Lobby\ExpireRoomsCommand;
 use Ludo\Seed\DemoSeeder;
 use Ludo\Webhook\RetryWebhooksCommand;
@@ -43,6 +44,7 @@ return static function (ConsoleApplication $console, ContainerInterface $contain
             'Ludo\\Tests' => dirname(__DIR__) . '/tests',
         ]),
         $container->get(ExpireRoomsCommand::class),
+        $container->get(PlayTimeoutsCommand::class),
         // Envoi créé seulement s'il sert : sans WEBHOOK_SECRET, les autres commandes fonctionnent.
         new RetryWebhooksCommand(
             $container->get(WebhookLogInterface::class),

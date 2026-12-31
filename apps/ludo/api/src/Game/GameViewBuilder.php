@@ -82,8 +82,8 @@ final class GameViewBuilder
             'visibility' => $room['visibility'],
             'code' => $room['code'],
             'hostUserId' => $room['hostUserId'],
-            'serverTime' => $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.vP'),
-            'turnDeadline' => null,
+            'serverTime' => self::instant($this->clock->now()),
+            'turnDeadline' => $room['turnDeadline'] === null ? null : self::instant($room['turnDeadline']),
             'players' => array_values($players),
             'me' => ['seat' => $mySeat, 'hand' => $state->players[$mySeat]['hand'] ?? [], 'lastStolenCard' => $state->players[$mySeat]['stolenCard'] ?? null],
             'board' => $state === null ? null : self::board($state),
@@ -91,6 +91,12 @@ final class GameViewBuilder
             'recentEvents' => $this->games->recentEvents($gameId, self::RECENT_EVENTS),
             'result' => $room['status'] === 'finished' ? $this->result($gameId, $players) : null,
         ];
+    }
+
+    /** À la milliseconde : le client en déduit l'écart d'horloge et le temps restant. */
+    private static function instant(\DateTimeImmutable $instant): string
+    {
+        return $instant->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.vP');
     }
 
     /** @return Room */

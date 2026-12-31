@@ -46,11 +46,12 @@ export function createPages({ session, notices, accounts, lobby, room, game, roo
   };
 
   /** En-tête d'une page de joueur connecté : navigation (page courante), avatar, déconnexion. */
-  const memberHeader = (page, current) => h(AppHeader, {
+  const memberHeader = (page, current, options = {}) => h(AppHeader, {
     user: session.user() ?? undefined,
     current,
     onLogout: () => logout(page),
     busy: page.state.leaving === true,
+    ...options,
   });
 
   /** Ouvre la session reçue, puis va à l'adresse de retour. */

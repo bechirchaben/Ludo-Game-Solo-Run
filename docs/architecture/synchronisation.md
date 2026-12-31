@@ -91,7 +91,7 @@ Ce qui s'est passé entre deux états est fourni à part, dans `recentEvents` (l
 
 **Ce que coûte un 304.** Deux requêtes SQL indexées (le jeton, puis la ligne ci-dessus) et une réponse d'environ 200 octets d'en-têtes. Aucun verrou, aucune lecture de l'instantané, aucun JSON produit.
 
-**État de la livraison.** S2-05 a livré les étapes 1, 2, 4 et 5 pour la salle d'attente, à 2 s : la vue est construite depuis les tables `games`, `game_players` et `moves`, car l'instantané `game_states` n'existe pas encore. S2-06 a livré le rythme adaptatif, le réveil à l'échéance et la reprise côté client (`GameSync`, au-dessus du `Poller`). S2-08 a livré l'instantané : `board` et `turn` viennent de `game_states`. Si la partie se termine entre la lecture de `games` et celle de l'instantané, la partie est relue, pour ne jamais annoncer « en cours » sans tour. **L'étape 3 (échéance) n'est pas livrée** : elle joue l'action automatique, avec le minuteur (S3-04).
+**État de la livraison.** S2-05 a livré les étapes 1, 2, 4 et 5 pour la salle d'attente, à 2 s : la vue est construite depuis les tables `games`, `game_players` et `moves`, car l'instantané `game_states` n'existe pas encore. S2-06 a livré le rythme adaptatif, le réveil à l'échéance et la reprise côté client (`GameSync`, au-dessus du `Poller`). S2-08 a livré l'instantané : `board` et `turn` viennent de `game_states`. Si la partie se termine entre la lecture de `games` et celle de l'instantané, la partie est relue, pour ne jamais annoncer « en cours » sans tour. S3-04 a livré l'étape 3 : échéance dépassée, l'action automatique est jouée avant la réponse.
 
 **La vérification d'appartenance vient avant le 304.** Sinon, n'importe quel joueur connecté pourrait sonder les parties des autres et savoir quand elles bougent.
 
@@ -128,7 +128,7 @@ Le client connaît l'échéance de la décision en cours (`turnDeadline`). Il pr
 - l'action automatique est déclenchée par le serveur dès l'expiration (§ 6) ;
 - chaque joueur la voit tout de suite, au lieu d'attendre jusqu'à 3 s.
 
-**Livré en S2-06** côté client (`wakeDelay` et `GameSync`), corrigé de l'écart d'horloge et annulé à l'arrêt. Sans effet visible tant qu'aucune partie n'a d'échéance (S3-04).
+**Livré en S2-06** côté client (`wakeDelay` et `GameSync`), corrigé de l'écart d'horloge et annulé à l'arrêt ; actif depuis que les parties ont une échéance (S3-04).
 
 ### 5.3 Charge estimée
 
@@ -153,6 +153,11 @@ PHP ne tourne pas en continu : rien ne « se réveille » à la 30e seconde. L'�
 | **Interrogation d'un joueur** (`GET /state`, étape 3 du § 4) | à chaque interrogation, dès que l'échéance est passée | ≤ 0,5 s grâce au réveil (§ 5.2), sinon ≤ 1 s |
 | **Toute commande** sur la partie (`POST /actions`, `leave`…) | avant d'appliquer la commande, sous verrou | immédiat |
 | **Commande planifiée** `php bin/nyx timers:tick` | toutes les 15 s, par un service `scheduler` de Docker Compose | ≤ 15 s |
+
+**Livré en S3-04** (`TurnTimer`, `GameCommandHandler::expire`, `PlayTimeoutsCommand`) :
+- le nouveau délai de 30 s part du moment où l'action automatique est jouée, pas de l'ancienne échéance : le joueur suivant a toujours ses 30 s ;
+- l'action automatique a sa **propre transaction**, avant celle de la commande reçue : le 409 du joueur en retard ne l'annule pas ;
+- l'abandon d'un joueur hors de son tour ne redonne pas 30 s au joueur au trait.
 
 **Pourquoi la commande planifiée.** Si tous les joueurs ont fermé leur onglet, plus personne n'interroge. Sans elle, la partie resterait figée, et les joueurs absents ne seraient jamais exclus (règles § 9.1). Le service `scheduler` (S1-01) est une boucle shell dans l'image PHP : `timers:tick` toutes les 15 s, `rooms:expire` toutes les 5 min, `purge` une fois par jour. Il n'ajoute aucun logiciel.
 
@@ -332,8 +337,14 @@ sequenceDiagram
 | SYNC-10 | Coupure juste après l'envoi d'un coup, puis retour | Un seul coup en base ; l'intention en attente est abandonnée |
 | SYNC-11 | Profil « 3G lente » des outils du navigateur | Jouable ; aucune requête en parallèle sur `/state` |
 | SYNC-12 | Horloge du poste décalée de 2 minutes | Compte à rebours juste |
+| SYNC-13 | Une décision, puis une autre | Même échéance pour tous, 30 s après chaque décision |
+| SYNC-14 | Coup envoyé après l'échéance | Action automatique jouée et conservée, coup refusé (409) |
+| SYNC-15 | Échéance dépassée, partie verrouillée par une autre requête | 503 `GAME_BUSY`, rien d'écrit |
+| SYNC-16 | Verrou obtenu après une autre requête qui a déjà joué | L'échéance est relue sous verrou : rien n'est joué |
+| SYNC-17 | Tour adverse passé (Fosse Piégée) : le même joueur rejoue | Nouveau délai complet |
+| SYNC-18 | Une partie illisible parmi celles à traiter | Signalée par `timers:tick`, les autres avancent |
 
-**Automatisés en S2-06** : SYNC-01 à 03 dans [RoomTest.php](../../apps/ludo/api/tests/Lobby/RoomTest.php) ; SYNC-05, 06, 07 et 12 dans [game-sync.test.js](../../apps/ludo/web/tests/game-sync.test.js) (JS-SYNC-01 à 04, horloge factice). SYNC-06, 07 et 11 ont aussi été vérifiés dans Chrome (session 26, hors CI), sur la salle d'attente, puis sur l'écran de partie (S2-09, session 29). Restent SYNC-04 (chat), 08 et 09 (minuteur).
+**Automatisés en S2-06** : SYNC-01 à 03 dans [RoomTest.php](../../apps/ludo/api/tests/Lobby/RoomTest.php) ; SYNC-05, 06, 07 et 12 dans [game-sync.test.js](../../apps/ludo/web/tests/game-sync.test.js) (JS-SYNC-01 à 04, horloge factice). SYNC-06, 07 et 11 ont aussi été vérifiés dans Chrome (session 26, hors CI), sur la salle d'attente, puis sur l'écran de partie (S2-09, session 29). **Automatisés en S3-04** : SYNC-08, 09 et 13 à 18 dans [TurnTimerTest.php](../../apps/ludo/api/tests/Game/TurnTimerTest.php) ; SYNC-09 aussi avec de vraies requêtes simultanées (CONC-04). Reste SYNC-04 (chat).
 
 ## 12. Vérification
 

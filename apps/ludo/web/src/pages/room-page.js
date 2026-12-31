@@ -1,5 +1,6 @@
 import { Component, Modal, createIdempotencyKey, h } from '../nyx.js';
 import { createIntents, isUnknownOutcome } from '../game/intents.js';
+import { isPlaying, leaveMode, timeAlert } from '../game/presence.js';
 import { gameChanges, gameError } from '../game/story.js';
 import { roomChanges, roomError, startState } from '../lobby/room.js';
 import { GameSync } from '../sync/game-sync.js';
@@ -28,6 +29,10 @@ const MAX_PLAYERS = 4;
  * Partie lancée (S2-09), la même adresse montre l'écran de partie (`GameScreen`) : la page garde
  * la synchronisation, les annonces et l'envoi ; une action à la fois, une clé par intention.
  *
+ * Minuteur et abandon (S3-04) : les seuils du compte à rebours sont annoncés pendant mon tour
+ * seulement, à 10 s dans la région polie, à 5 s dans la région immédiate ; « Abandonner »
+ * demande confirmation (focus sur « Continuer la partie »).
+ *
  * @param {{ session: object, notices: object, room: object, game: object, rooms: object, layout: Function, fragment: Function, memberHeader: Function }} services
  */
 export function createRoomPage({ session, notices, room, game, rooms, layout, fragment, memberHeader }) {
@@ -41,6 +46,7 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
         failed: false,
         lost: false,
         announcement: { id: 0, text: '' },
+        urgent: '',
         banner: null,
         attempt: 0,
         pending: null,
@@ -50,6 +56,12 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
       this.intents = createIntents(createIdempotencyKey);
       this.play = (action) => this.act(action);
       this.launched = false;
+      this.serverNow = () => Date.now() + (this.sync?.offset ?? 0);
+      this.warnTime = (seconds) => this.announceTime(seconds);
+      this.askLeave = () => {
+        if (this.state.pending === null) this.setState({ confirming: true });
+      };
+      this.stay = () => this.setState({ confirming: false });
     }
 
     onMount() {
@@ -85,8 +97,19 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
       this.setState({
         view,
         failed: false,
+        urgent: '',
+        // Une confirmation ouverte ne change pas de sens : « Quitter la salle » n'est pas « Abandonner ».
+        confirming: this.state.confirming && leaveMode(view) === leaveMode(this.state.view),
         announcement: text === '' ? this.state.announcement : { id: this.state.announcement.id + 1, text },
       });
+    }
+
+    /** Seuil du compte à rebours : seul le joueur qui doit décider est prévenu. */
+    announceTime(seconds) {
+      const { view, announcement } = this.state;
+      if (view.turn?.seat !== view.me.seat) return;
+      const { text, urgent } = timeAlert(seconds);
+      this.setState(urgent ? { urgent: text } : { announcement: { id: announcement.id + 1, text } });
     }
 
     pollFailed(error) {
@@ -160,6 +183,7 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
     }
 
     async leave() {
+      const playing = isPlaying(this.state.view);
       this.setState({ confirming: false });
       if (this.state.pending !== null) return;
       // L'interrogation s'arrête d'abord : elle recevrait sinon un 403 juste après le départ.
@@ -167,7 +191,7 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
       this.setState({ pending: 'leave', banner: null });
       try {
         await this.request((signal) => room.leave(this.state.gameId, signal));
-        this.exit('Vous avez quitté la salle.');
+        this.exit(playing ? 'Vous avez abandonné la partie.' : 'Vous avez quitté la salle.');
       } catch (error) {
         if (error?.code === 'ABORTED' || this.redirected(error)) return;
         this.setState({ pending: null, banner: roomError(error), attempt: this.state.attempt + 1 });
@@ -240,7 +264,7 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
           class: 'nyx-button',
           'aria-haspopup': 'dialog',
           'aria-disabled': busy ? 'true' : null,
-          onClick: () => { if (this.state.pending === null) this.setState({ confirming: true }); },
+          onClick: this.askLeave,
         }, 'Quitter la salle'),
         h('p', { id: 'raison-lancer', class: 'ludo-muted ludo-room__hint' }, hint));
     }
@@ -248,20 +272,35 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
     /** Modal de nyx-js : focus sur « Rester » (premier), Échap ferme, retour du focus sur le bouton. */
     confirmation(view) {
       const alone = view.players.length === 1;
-      const close = () => this.setState({ confirming: false });
       return h(Modal, {
         id: 'quitter',
         title: 'Quitter la salle ?',
         size: 'sm',
         open: this.state.confirming,
-        onClose: close,
+        onClose: this.stay,
         actions: [
-          h('button', { type: 'button', class: 'nyx-button', onClick: close }, 'Rester'),
+          h('button', { type: 'button', class: 'nyx-button', onClick: this.stay }, 'Rester'),
           h('button', { type: 'button', class: 'nyx-button nyx-button--danger', onClick: () => this.leave() }, 'Quitter'),
         ],
       }, alone
         ? 'Il n\'y a personne d\'autre dans la salle : elle sera fermée.'
         : 'Votre place sera libérée pour un autre joueur.');
+    }
+
+    /** Abandon (US-14) : dit ce qui sera perdu ; le choix sans conséquence vient en premier. */
+    abandonment() {
+      return h(Modal, {
+        key: 'abandon',
+        id: 'abandonner',
+        title: 'Abandonner la partie ?',
+        size: 'sm',
+        open: this.state.confirming,
+        onClose: this.stay,
+        actions: [
+          h('button', { type: 'button', class: 'nyx-button', onClick: this.stay }, 'Continuer la partie'),
+          h('button', { type: 'button', class: 'nyx-button nyx-button--danger', onClick: () => this.leave() }, 'Abandonner'),
+        ],
+      }, 'Vos personnages et vos pièges quitteront le plateau, et vous finirez derrière les joueurs encore en jeu. Vous ne pourrez pas revenir.');
     }
 
     content() {
@@ -272,7 +311,10 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
           : h('p', { class: 'ludo-muted', role: 'status' }, 'Chargement de la salle…');
       }
       if (view.status === 'in_progress' || view.status === 'finished') {
-        return h(GameScreen, { key: 'partie', view, pending: this.state.pending, launched: this.launched, onAct: this.play });
+        return h(GameScreen, {
+          key: 'partie', view, pending: this.state.pending, launched: this.launched,
+          now: this.serverNow, onAct: this.play, onTime: this.warnTime,
+        });
       }
       return h('div', { key: 'salle', class: 'ludo-room' },
         h('div', { class: 'ludo-room__main' },
@@ -287,18 +329,21 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
     }
 
     render() {
-      const { view, lost, banner, attempt, announcement } = this.state;
+      const { view, lost, banner, attempt, announcement, urgent, pending } = this.state;
+      const playing = isPlaying(view);
       const host = view?.players.find((player) => player.isHost)?.user.nickname;
-      return fragment(layout(memberHeader(this, 'salon'),
+      return fragment(layout(memberHeader(this, 'salon', playing ? { onAbandon: this.askLeave, busy: pending !== null } : {}),
         h('h1', null, host ? `Partie de ${host}` : 'Salle d\'attente'),
         // Région toujours présente : un lecteur d'écran ne lit que ce qui change dedans.
         h('div', { class: 'nyx-u-visually-hidden ludo-room__live', 'aria-live': 'polite' },
           announcement.text === '' ? null : h('p', { key: `annonce-${announcement.id}` }, announcement.text)),
+        h('div', { class: 'nyx-u-visually-hidden ludo-room__urgent', 'aria-live': 'assertive' }, urgent === '' ? null : h('p', { key: 'temps' }, urgent)),
         lost ? h('div', { class: 'nyx-banner nyx-banner--warning', role: 'status' },
           icon('wifi-off', 'nyx-banner__icon'), h('p', { class: 'nyx-banner__text' }, 'Connexion perdue, nouvelle tentative…')) : null,
         banner === null ? null : h('div', { key: `refus-${attempt}`, class: 'nyx-banner nyx-banner--danger', role: 'alert' },
           icon('circle-alert', 'nyx-banner__icon'), h('p', { class: 'nyx-banner__text' }, banner)),
-        this.content()));
+        this.content(),
+        playing ? this.abandonment() : null));
     }
   };
 }

@@ -125,11 +125,11 @@ On garde quand même le **contrôle optimiste côté client** (la version attend
 
 ## 5. Cas de test « actions simultanées »
 
-C1, C2, C5 et C8 sont livrés (S2-08, #45), C3, C4 et C7 arrivent avec le minuteur et l'abandon (S3-04) ; tous seront repris dans le cahier de tests (S4-01, #68).
+C1, C2, C5 et C8 sont livrés avec S2-08 (#45), C3, C4 et C7 avec S3-04 (#54) ; tous seront repris dans le cahier de tests (S4-01, #68).
 
 **Méthode.** Deux outils complémentaires :
 - un test PHP ouvre **deux connexions PDO** : la première tient le verrou, on observe ce que fait la seconde. C'est **reproductible** (C8, cas INT-ACTION-05) ;
-- [cas-concurrence.mjs](../../scripts/cas-concurrence.mjs) envoie de **vraies requêtes HTTP simultanées** à une pile démarrée, sur plusieurs manches (`node scripts/cas-concurrence.mjs [adresse]`) : CONC-01 = C5, CONC-02 = C1, CONC-03 = C2. Il est écrit en Node et non en `curl`, car il faut lire l'état JSON pour choisir le coup suivant.
+- [cas-concurrence.mjs](../../scripts/cas-concurrence.mjs) envoie de **vraies requêtes HTTP simultanées** à une pile démarrée, sur plusieurs manches (`node scripts/cas-concurrence.mjs [adresse]`) : CONC-01 = C5, CONC-02 = C1, CONC-03 = C2, CONC-04 = C3 et C4 (six interrogations et un coup en retard à l'échéance), CONC-05 = C7. Il est écrit en Node et non en `curl`, car il faut lire l'état JSON pour choisir le coup suivant.
 
 **Contre-épreuves** (29/12/2026) : verrou retiré, CONC-01 échoue à la première manche (une des deux arrivées finit en erreur 500, arrêtée par la contrainte d'unicité) ; contrôle de la clé retiré, CONC-03 échoue (409 au lieu de 200).
 

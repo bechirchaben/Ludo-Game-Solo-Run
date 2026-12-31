@@ -19,6 +19,7 @@ use Nyx\Config\Config;
 use Nyx\Config\DotEnvLoader;
 use Nyx\Console\ConsoleApplication;
 use Nyx\Container\Container;
+use Nyx\Http\DeferredTaskQueue;
 use Nyx\Support\LoggerInterface;
 use Nyx\Support\StreamLogger;
 use Nyx\Support\SystemClock;
@@ -59,4 +60,8 @@ try {
     exit(1);
 }
 
-exit($console->run($argv));
+$status = $console->run($argv);
+// Comme après une réponse HTTP : une partie terminée par timers:tick prévient aussi n8n.
+$container->get(DeferredTaskQueue::class)->run();
+
+exit($status);

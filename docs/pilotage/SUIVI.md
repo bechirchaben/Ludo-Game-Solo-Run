@@ -6,32 +6,42 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 31/12/2026 (session 36) |
-| **Sprint en cours** | Sprint 3 — S3-03 en revue, S3-01 et S3-02 terminés ; Sprint 2 clos à 13 tickets sur 13 ([revue](revues/sprint-2.md)) ; Sprint 1 clos à 16 sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 31/12/2026 (session 37) |
+| **Sprint en cours** | Sprint 3 — S3-04 en revue, S3-01 à S3-03 terminés ; Sprint 2 clos à 13 tickets sur 13 ([revue](revues/sprint-2.md)) ; Sprint 1 clos à 16 sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | Démonstration intégrée J4 et v0.3.0 le 12/01 (tags v0.2.0 posés le 29/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S3-03** (#53) : valider les règles déduites, choisir si la limite de 40 tours reste, voir [decisions.md](decisions.md), et fusionner la PR.
+1. **S3-04** (#54) : valider les points déduits, voir [decisions.md](decisions.md), et fusionner la PR.
 2. **S0-01** (#1, action C1 de la rétrospective du Sprint 2) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md. **Échéance : aujourd'hui, 31/12.**
-3. **S3-04** (#54) : minuteur, action automatique et abandon. Avant S3-09 : écoute avec NVDA et Firefox (action C2).
+3. **S3-05** (#55) : chat et modération. Avant S3-09 : écoute avec NVDA et Firefox (action C2).
 4. **Points laissés par les Sprints 1 et 2** :
-   - étape 3 de `/state` (échéance dépassée : action automatique) avec S3-04 ; le réveil du client à l'échéance est prêt et testé, mais sans effet d'ici là ;
-   - commandes `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune (`rooms:expire` livrée par S2-05) ;
-   - quitter une partie lancée : 409 jusqu'à l'abandon (S3-04) ;
+   - commande `purge` (S3-14) à livrer : le planificateur la signale absente, en une ligne ;
    - limite générale de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) : posée sur le profil et le salon ; à poser sur chaque nouvelle route ;
    - webhook `message.reported` : prêt et testé, émis par le jeu avec S3-05 ;
-   - `bin/nyx` n'exécute pas les tâches différées : à ajouter avec S3-04, sinon une partie terminée par `timers:tick` n'enverrait pas `game.finished` ;
    - S3-10 : un message rétabli puis signalé de nouveau ne doit pas être masqué automatiquement une seconde fois ;
-   - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
    - `Toaster` : passer par la file d'annonces (prop `announce`) et retirer `role="status"` avec S3-09 ;
    - Tour Nocturne (S3-08) : transmettre la nuit à `MoveRules`, `AbilityRules` et `CardRules` dans `GameEngine`, `GameReducer` et `GameViewBuilder` ; l'aperçu client la lit déjà dans la vue ; rendre *Éclipse* et le Paquet Sombre jouables, et défausser les cartes sombres dans leur paquet ;
    - lenteur sur Windows : par le dossier partagé, l'API répond en 460 ms au lieu de 25 ms. Pour la vidéo et la soutenance, placer le dépôt dans le système de fichiers de WSL (à essayer avec S4).
 5. **Actions reconduites du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 37 — 31/12/2026 — Minuteur, action automatique et abandon (S3-04)
+**Fait** :
+- **Ouverture.** PR #140 fusionnée (#53 terminé), règles des cartes et limite de 40 tours validées, CI de `main` verte ; #54 passé en cours, branche `feat/54-minuteur`.
+- **Serveur** : [TurnTimer.php](../../apps/ludo/api/src/Game/TurnTimer.php), 30 s par décision ; échéance vérifiée par `/state`, par chaque commande et par [timers:tick](../../apps/ludo/api/src/Game/PlayTimeoutsCommand.php) ; abandon toujours accepté ; `bin/nyx` exécute les tâches différées.
+- **Écran** : compte à rebours commun, annonces à 10 s et 5 s pour le joueur concerné, joueurs absents, avertissement avant l'exclusion, « Abandonner » avec confirmation, partie regardée après le départ ([presence.js](../../apps/ludo/web/src/game/presence.js)).
+- **Tests** : SYNC-08, 09 et 13 à 18, INT-GAME-01 à 03, CONC-04 et 05, JS-GAME-13 et 14 ; parcours Chrome complété ; 26 mutants, 25 détectés. Le dernier change seulement le décompte affiché quand une autre requête joue juste avant `timers:tick`.
+- **Pile neuve** : des parties sans aucun spectateur avancent et se terminent grâce au planificateur.
+
+**En cours** : PR de S3-04 en revue.
+
+**Prochaine étape** : valider les points déduits, fusionner, puis S3-05.
+
+**Blocages** : aucun. Message de validation de S0-01 à envoyer aujourd'hui.
 
 ### Session 36 — 31/12/2026 — Cartes du Paquet Jour et pièges (S3-03)
 **Fait** :

@@ -113,6 +113,11 @@ async function playOnce(tab, onBoard) {
   return moving ? 'move' : 'roll';
 }
 
+/** Écrit l'état d'une partie et donne `seconds` à la décision en cours : 30 s ne suffisent pas à tout contrôler. */
+function saveState(gameId, state, seconds = 120) {
+  sql(`BEGIN; UPDATE game_states SET state = $j$${JSON.stringify(state)}$j$::jsonb WHERE game_id = ${gameId}; UPDATE games SET version = version + 1, turn_deadline = clock_timestamp() + interval '${seconds} seconds' WHERE id = ${gameId}; COMMIT;`);
+}
+
 /** Chaque joueur a un personnage arrivé et les autres à 1, 2 et 3 cases de l'arrivée. */
 function moveNearFinish(gameId) {
   const state = JSON.parse(sql(`SELECT state FROM game_states WHERE game_id = ${gameId}`));
@@ -120,7 +125,16 @@ function moveNearFinish(gameId) {
   for (const piece of state.pieces) piece.progress = places[piece.character];
   Object.assign(state.turn, { state: 'action', dice: null, jump: false, consecutiveSixes: 0 });
   state.traps = [];
-  sql(`BEGIN; UPDATE game_states SET state = $j$${JSON.stringify(state)}$j$::jsonb WHERE game_id = ${gameId}; UPDATE games SET version = version + 1 WHERE id = ${gameId}; COMMIT;`);
+  saveState(gameId, state);
+}
+
+/** Un coup à choisir, deux tours automatiques déjà comptés ou un seul, et le temps voulu. */
+function setUpTimer(gameId, autoTurns, seconds) {
+  const state = JSON.parse(sql(`SELECT state FROM game_states WHERE game_id = ${gameId}`));
+  state.players[state.turn.seat].autoTurns = autoTurns;
+  state.traps = [];
+  Object.assign(state.turn, { state: 'move', dice: { raw: 3, value: 3, forced: false }, decided: false });
+  saveState(gameId, state, seconds);
 }
 
 /** Phase Action du joueur au trait : un Mage adverse voisin de son Chevalier, à 2 cases de son Mage, et sa main. */
@@ -134,7 +148,7 @@ function setUpAction(gameId, hand = null) {
   for (const piece of state.pieces) piece.progress = places[`${piece.seat}-${piece.character}`] ?? -1;
   if (hand !== null) state.players[seat].hand = hand;
   Object.assign(state.turn, { state: 'action', dice: null, abilityUsed: false, cardPlayed: false });
-  sql(`BEGIN; UPDATE game_states SET state = $j$${JSON.stringify(state)}$j$::jsonb WHERE game_id = ${gameId}; UPDATE games SET version = version + 1 WHERE id = ${gameId}; COMMIT;`);
+  saveState(gameId, state);
   return `track-${((other - 1) * 13 + 5) % 52}`;
 }
 
@@ -260,6 +274,58 @@ try {
   check(posed.section === 'ludo-actions__text' && posed.blocked.every(Boolean) && posed.reasons.every((reason) => reason.includes('Une seule carte par tour')), 'une seule carte par tour : les autres disent pourquoi', posed);
   const witnesses = await Promise.all(tabs.filter((tab) => tab !== player).map((tab) => tab.evaluate('({ buttons: document.querySelectorAll("[data-card]").length, said: document.querySelector(".ludo-log").textContent.includes("joue Fosse Piégée, case") })')));
   check(witnesses.every(({ buttons, said }) => buttons === 0 && said), 'les autres voient la carte jouée, sans pouvoir jouer', witnesses);
+
+  console.log('Minuteur et joueur absent (US-13)');
+  const others = tabs.filter((tab) => tab !== player);
+  const text = (selector) => `(document.querySelector("${selector}")?.textContent ?? "")`;
+  setUpTimer(gameId, 2, 120);
+  await player.until(`${text('.ludo-actions__warning')}.includes("sinon vous serez exclu")`, 'avertissement avant l\'exclusion');
+  await Promise.all(others.map((tab) => tab.until('document.querySelector(".ludo-seats").textContent.includes("Absent (2 tours automatiques)")', 'absence visible des autres')));
+  await fits(player, 'Avertissement');
+  setUpTimer(gameId, 1, 13);
+  const clock = `({ left: parseInt(${text('.nyx-countdown__value')}, 10), label: document.querySelector(".nyx-countdown")?.getAttribute("aria-label") })`;
+  await Promise.all(tabs.map((tab) => tab.until(`parseInt(${text('.nyx-countdown__value')}, 10) <= 13`, 'compte à rebours')));
+  const clocks = await Promise.all(tabs.map((tab) => tab.evaluate(clock)));
+  const seconds = clocks.map(({ left }) => left);
+  check(Math.max(...seconds) - Math.min(...seconds) <= 1, 'même temps restant chez les 3 joueurs, à une seconde près', clocks);
+  check(clocks.filter(({ label }) => label === 'Temps restant pour jouer').length === 1 && clocks.filter(({ label }) => label.startsWith('Temps restant pour ')).length === 3, 'le compte à rebours dit à qui est le temps', clocks);
+  const spoken = (tab) => tab.evaluate(`${text('.ludo-room__live')} + " / " + ${text('.ludo-room__urgent')}`);
+  await player.until(`${text('.ludo-room__live')} === "Il vous reste 10 secondes."`, 'annonce à 10 secondes');
+  const quietAtTen = await Promise.all(others.map(spoken));
+  await player.until(`${text('.ludo-room__urgent')} === "Plus que 5 secondes."`, 'annonce à 5 secondes');
+  const quietAtFive = await Promise.all(others.map(spoken));
+  check([...quietAtTen, ...quietAtFive].every((said) => !said.includes('secondes')), 'annonces à 10 s puis 5 s, pour le seul joueur concerné', [quietAtTen, quietAtFive]);
+  await Promise.all(tabs.map((tab) => tab.until('[...document.querySelectorAll(".ludo-log__item")].some((line) => line.textContent.includes("(automatique)")) && document.querySelector(".ludo-seats").textContent.includes("Absent (2 tours automatiques)")', 'coup automatique dans les 3 journaux, joueur marqué absent')));
+  check(await player.evaluate(`${text('.ludo-room__urgent')} === ""`), 'à l\'échéance, coup automatique chez les 3 joueurs, sans action de personne');
+
+  console.log('Abandon (US-14)');
+  // Pas l'hôte : sa place sert de repère plus bas.
+  const leaver = guests.find((tab) => tab !== player);
+  const focus = () => leaver.evaluate('({ text: document.activeElement.textContent.trim(), open: document.querySelector("dialog[open]") !== null, inside: document.activeElement.closest("dialog") !== null })');
+  await leaver.press(button('Abandonner'));
+  await leaver.sleep(100);
+  const asked = await focus();
+  check(asked.open && asked.text === 'Continuer la partie', 'confirmation, focus sur « Continuer la partie »', asked);
+  await fits(leaver, 'Confirmation d\'abandon');
+  const trapped = [];
+  for (let i = 0; i < 4; i += 1) {
+    await leaver.key('Tab');
+    trapped.push(await leaver.evaluate('document.activeElement === document.body || document.activeElement.closest("dialog") !== null'));
+  }
+  check(trapped.every(Boolean), 'le focus ne va pas derrière la fenêtre', trapped);
+  await leaver.key('Escape');
+  await leaver.sleep(100);
+  const back = await focus();
+  check(!back.open && back.text === 'Abandonner', 'Échap annule et rend le focus au bouton', back);
+  await leaver.key('Enter');
+  await leaver.press(`a.closest('dialog') && ${button('Abandonner')}`);
+  await leaver.until('location.pathname === "/salon" && document.body.textContent.includes("Vous avez abandonné la partie.")', 'retour au salon');
+  const stayers = tabs.filter((tab) => tab !== leaver);
+  await Promise.all(stayers.map((tab) => tab.until('document.querySelector(".ludo-log").textContent.includes("abandonne.") && document.querySelector(".ludo-seats").textContent.includes("A abandonné")', 'abandon annoncé aux autres')));
+  await leaver.send('Page.navigate', { url: BASE + path });
+  await leaver.until('document.querySelector(".ludo-actions")?.textContent.includes("Vous avez abandonné cette partie")', 'partie regardée après l\'abandon');
+  const watching = await leaver.evaluate('({ hand: document.querySelector("#titre-main") !== null, abandon: [...document.querySelectorAll("button")].some((a) => a.textContent.trim() === "Abandonner"), nav: document.querySelector(".ludo-nav") !== null })');
+  check(!watching.hand && !watching.abandon && watching.nav, 'le joueur parti regarde, sans main ni bouton de jeu', watching);
 
   console.log('Partie');
   const deadline = Date.now() + LIMIT_MS;

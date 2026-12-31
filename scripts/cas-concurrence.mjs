@@ -1,5 +1,5 @@
 /**
- * Cas de concurrence CONC-01 à CONC-03 (S2-08, docs/architecture/concurrence.md) : de vraies
+ * Cas de concurrence CONC-01 à CONC-05 (S2-08 et S3-04, docs/architecture/concurrence.md) : de vraies
  * requêtes simultanées contre une pile démarrée, ce que les tests PHP (un seul processus) ne
  * peuvent pas faire.
  *
@@ -105,3 +105,36 @@ for (let round = 1; round <= ACTION_ROUNDS && view.status === 'in_progress'; rou
 }
 check(applied.dice_rolled >= 2, 'au moins un lancer par cas', applied);
 console.log(`CONC-02 et CONC-03 : ${applied.dice_rolled} lancers et ${applied.piece_moved} déplacements en double, chacun appliqué une seule fois.`);
+
+const seated = [host, second, third];
+const state = async (label) => ok(call('GET', `/api/games/${gameId}/state`, { token: host.token }), label);
+const act = (current) => {
+  const move = current.turn.state === 'move';
+  const body = { type: move ? 'move' : 'roll', expectedVersion: current.version, ...(move ? { character: current.turn.legalMoves[0].character } : {}) };
+  return call('POST', `/api/games/${gameId}/actions`, { token: tokenOfSeat.get(current.turn.seat), body, key: randomUUID() });
+};
+
+// CONC-04 : à l'échéance, six interrogations et le coup en retard du joueur arrivent ensemble.
+view = await state('état avant l\'échéance');
+check(view.status === 'in_progress', 'CONC-04 : partie encore en cours', view.status);
+const left = Date.parse(view.turnDeadline) - Date.parse(view.serverTime);
+console.log(`CONC-04 : attente de l'échéance, ${Math.ceil(left / 1000)} s.`);
+await new Promise((resolve) => setTimeout(resolve, left + 100));
+const [late, ...polls] = await Promise.all([act(view), ...[...seated, ...seated].map(({ token }) => call('GET', `/api/games/${gameId}/state?since=${view.version}`, { token }))]);
+check(late.status === 409, 'CONC-04 : coup en retard refusé', late);
+check(polls.every(({ status }) => status === 200), 'CONC-04 : six réponses avec le nouvel état', polls.map(({ status }) => status));
+let next = await state('état après l\'échéance');
+const automatic = next.recentEvents.filter(({ seq, isAutomatic, type }) => seq > Math.max(...view.recentEvents.map((event) => event.seq)) && isAutomatic && ['dice_rolled', 'piece_moved'].includes(type));
+check(automatic.length === 1 && next.version === view.version + 1, 'CONC-04 : une seule action automatique', { automatic, version: next.version });
+console.log('CONC-04 : une seule action automatique, le coup en retard est refusé.');
+
+// CONC-05 : un joueur abandonne pendant le coup d'un autre, dans un ordre ou dans l'autre.
+view = next;
+const quitter = seated.find(({ token }) => token !== tokenOfSeat.get(view.turn.seat));
+const [played, gone] = await Promise.all([act(view), call('POST', `/api/games/${gameId}/leave`, { token: quitter.token })]);
+check(gone.status === 204, 'CONC-05 : abandon accepté', gone);
+check(['200', '409 STALE_VERSION'].includes(outcomes([played])[0]), 'CONC-05 : coup appliqué ou refusé', played);
+next = await state('état après l\'abandon');
+check(next.version === view.version + (played.status === 200 ? 2 : 1), 'CONC-05 : version', [view.version, next.version, played.status]);
+check(next.players.find(({ user }) => user.id === quitter.id).status === 'abandoned', 'CONC-05 : joueur parti', next.players);
+console.log(`CONC-05 : abandon accepté, coup simultané ${played.status === 200 ? 'appliqué avant' : 'refusé après'}.`);

@@ -213,20 +213,20 @@ final class RoomTest extends RoomTestCase
     }
 
     /**
-     * INT-ROOM-04 : partie lancée, le départ devient un abandon, dont les effets (pions,
-     * pièges, tour, victoire) viennent du moteur : refusé d'ici là (S3-04).
+     * INT-ROOM-04 : partie lancée, le départ est un abandon (détail : INT-GAME-01) : la place
+     * n'est pas libérée, contrairement à la salle d'attente.
      *
      * @case INT-ROOM-04
      */
-    public function testLeavingAStartedGameIsRefusedForNow(): void
+    public function testLeavingAStartedGameKeepsTheSeat(): void
     {
         $game = $this->readyRoom('lina_3', 'sami_7', 'noe_4');
         $this->start('lina_3', $game);
 
         $response = $this->leave('sami_7', $game);
 
-        $this->assertSame([409, 'GAME_ALREADY_STARTED'], [$response['status'], $this->path($response['json'], 'error.code')]);
-        $this->assertSame(3, $this->scalar('SELECT COUNT(*) FROM game_players WHERE status = \'active\''));
+        $this->assertSame([204, 'in_progress'], [$response['status'], $this->status($game)]);
+        $this->assertSame([2, 3], [$this->scalar('SELECT COUNT(*) FROM game_players WHERE status = \'active\''), $this->scalar('SELECT COUNT(*) FROM game_players')]);
     }
 
     /**
@@ -334,7 +334,8 @@ final class RoomTest extends RoomTestCase
 
         $this->assertSame([200, 'in_progress', $version + 1], [$response['status'], $this->path($response['json'], 'status'), $this->path($response['json'], 'version')]);
         $row = $this->db->selectOne('SELECT started_at, turn_deadline FROM games WHERE id = ?', [$game]);
-        $this->assertSame(['started_at' => '2027-01-15 18:00:00+00', 'turn_deadline' => null], $row);
+        $this->assertSame(['started_at' => '2027-01-15 18:00:00+00', 'turn_deadline' => '2027-01-15 18:00:30+00'], $row);
+        $this->assertSame('2027-01-15T18:00:30.000+00:00', $this->path($response['json'], 'turnDeadline'));
 
         $moves = $this->db->select('SELECT seq, round, type, user_id, is_automatic, params, randomness FROM moves WHERE game_id = ? ORDER BY seq', [$game]);
         // Le premier joueur pioche aussitôt (règles § 4.1) : deuxième événement.

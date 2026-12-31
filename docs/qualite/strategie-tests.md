@@ -5,7 +5,7 @@
 > - [ADR 008](../adr/008-outillage-de-tests.md) : outillage sans bibliothèque ;
 > - [risques.md](../conception/risques.md) : 20 risques et leur test de vérification ;
 > - [user-stories.md](../conception/user-stories.md) : 24 user stories et leurs critères ;
-> - les cas déjà rédigés : [règles § 11](../conception/regles-du-jeu.md) (T1 à T7), [machines à états](../conception/machines-a-etats.md) (X1 à X18), [synchronisation](../architecture/synchronisation.md) (SYNC-01 à SYNC-12).
+> - les cas déjà rédigés : [règles § 11](../conception/regles-du-jeu.md) (T1 à T7), [machines à états](../conception/machines-a-etats.md) (X1 à X18), [synchronisation](../architecture/synchronisation.md) (SYNC-01 à SYNC-18).
 >
 > Sorties :
 > - le gabarit unique [cahier-de-tests.md](cahier-de-tests.md) ;
@@ -59,8 +59,8 @@ Chaque critère d'acceptation d'une user story (format « Étant donné… quand
 | US-10 | Lancer et voir les coups | RULE, JS, INT, A11Y | `RULE-T1` à `RULE-T7`, `RULE-MOVE-01` à `22`, `RULE-TURN-01` à `09` (S2-07), `INT-ACTION-01` à `07` (S2-08), `JS-GAME-01` à `08` (géométrie, aperçu, choix, noms, phrases, clés ; S2-09), `INT-X`, `A11Y-GAME` |
 | US-11 | Déplacer souris ou clavier | A11Y, INT, SEC | `JS-GRID-01` (flèches, S2-09), `A11Y-GAME` (ordre de tabulation, focus conservé ; vérifié dans Chrome, session 29, hors CI), `INT-X` (422 `ILLEGAL_MOVE` journalisé) |
 | US-12 | Suivre les coups des autres | SYNC, JS, A11Y | `SYNC-01` à `SYNC-03`, `JS-SYNC-01` à `04` (rythme, versions, réveil, connexion ; S2-06), `JS-GAME-05` (phrases du journal et des annonces ; S2-09), `JS-ANNOUNCER` (une annonce par seconde au plus), `JS-POLLER` (pause onglet masqué) ; onglet masqué, hors ligne et 3G lente vérifiés dans Chrome, session 26, hors CI |
-| US-13 | Joueur absent | SYNC, RULE | `SYNC-` (échéance dépassée), `RULE-AUTO-01` à `03` (action automatique, exclusion après 3 tours ; S2-07, S3-04 continue à `04`) |
-| US-14 | Abandonner | INT, A11Y | `INT-GAME` (classement dernier), `A11Y-GAME` (confirmation, focus sur « Continuer ») |
+| US-13 | Joueur absent | SYNC, RULE | `SYNC-08`, `-09`, `-13` à `-18` (échéance, une seule action automatique, `timers:tick` ; S3-04), `RULE-AUTO-01` à `03` (action automatique, exclusion après 3 tours ; S2-07), `CONC-04`, `JS-GAME-13` et `-14`, section « Minuteur » du parcours Chrome |
+| US-14 | Abandonner | INT, A11Y | `INT-GAME-01` à `-03` (plateau, dernier joueur gagnant, abandon après l'échéance ; S3-04), `CONC-05`, section « Abandon » du parcours Chrome (focus sur « Continuer la partie », focus gardé dans la fenêtre, Échap) |
 | US-15 | Chat | INT, SEC | `INT-CHAT` (280 caractères, 429), `SEC-XSS` (message affiché en texte brut) |
 | US-16 | Signaler un message | INT, SEC | `INT-CHAT` (signalement compté une fois), `INT-HMAC` (webhook émis, signé et journalisé) |
 | US-17 | Classement et revanche | INT, A11Y, REC | `RULE-END-01` à `03` (victoire, limite, départs ; S2-07), `INT-GAME` (§ 9.3 sans égalité, invitations), `A11Y-END` (tableau), `REC-02` |
@@ -109,7 +109,7 @@ Format : `TYPE-MODULE-NN` (ex. `PHP-ROUT-01`, `JS-VDOM-03`, `INT-AUTH-02`, `A11Y
 |---|---|
 | T1 à T7 ([règles § 11](../conception/regles-du-jeu.md)) | `RULE-T1-01` à `RULE-T7-01` (les variantes d'un même exemple prennent `-02`, `-03`…) |
 | X1 à X18 ([machines à états § 6](../conception/machines-a-etats.md)) | `INT-X1-01` à `INT-X18-01` (même règle pour les variantes) |
-| SYNC-01 à SYNC-12 ([synchronisation](../architecture/synchronisation.md)) | inchangés |
+| SYNC-01 à SYNC-18 ([synchronisation](../architecture/synchronisation.md)) | inchangés |
 | `GAME-*` des critères de vérification du backlog (S2-02 à S3-14), corrigés à la [revue du Sprint 0](../pilotage/revues/sprint-0.md) | famille du § 3 : `INT-AUTH`, `INT-PROFILE`, `INT-ROOM`, `JS-LOBBY`, `INT-HMAC`, `RULE-PASSIVE`, `RULE-ABIL`, `RULE-CARD`, `RULE-AUTO`, `INT-CHAT`, `INT-GAME`, `RULE-NIGHT`, `INT-GDPR` |
 | Tests de vérification des risques | repris dans le cas qui les couvre, avec le risque dans la colonne « Exigence » |
 

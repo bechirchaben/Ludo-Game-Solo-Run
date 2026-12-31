@@ -1,11 +1,12 @@
 import { cardOptions, handReason } from '../game/card-options.js';
 import { cardInfo } from '../game/cards.js';
+import { DECISION_SECONDS, absence, decisionTimer, departure, exclusionWarning, isPlaying } from '../game/presence.js';
 import { moveLabel, previewMoves } from '../game/preview.js';
 import { LAST_ON_TRACK } from '../game/rules.js';
 import { endReason, journal, playerName, turnSentence } from '../game/story.js';
 import { abilityOptions } from '../game/targeting.js';
 import { seatInfo } from '../game/words.js';
-import { Component, T, h } from '../nyx.js';
+import { Component, Countdown, T, h } from '../nyx.js';
 import { AbilityPicker } from '../ui/ability-picker.js';
 import { avatarBadge } from '../ui/avatar.js';
 import { Board } from '../ui/board.js';
@@ -30,6 +31,9 @@ const LEFT = { abandoned: 'A abandonné', excluded: 'Exclu' };
  * Capacité (S3-02) et carte (S3-03) : le choix en cours (`picking`) est tenu ici, car la liste et
  * le plateau le montrent tous les deux ; en ouvrir un ferme l'autre. Annuler rend le focus au
  * bouton qui l'avait ouvert.
+ *
+ * Minuteur (S3-04) : le compte à rebours suit l'échéance du serveur (`now` en rend l'heure) ; ses
+ * seuils remontent par `onTime`, et la page décide de l'annonce.
  */
 export class GameScreen extends Component {
   static props = {
@@ -37,6 +41,8 @@ export class GameScreen extends Component {
     pending: T.string.optional,
     launched: T.boolean.optional,
     onAct: T.func,
+    now: T.func.optional,
+    onTime: T.func.optional,
   };
 
   constructor(props) {
@@ -98,7 +104,14 @@ export class GameScreen extends Component {
     this.scrollLog();
   }
 
-  onUpdate() {
+  onUpdate(prevProps) {
+    // « Abandonner » disparaît avec la partie : s'il avait le focus, ou sa fenêtre, la consigne le reçoit.
+    if (isPlaying(prevProps.view) && !isPlaying(this.props.view)) {
+      this.after(0, () => {
+        const { activeElement, body } = globalThis.document;
+        if (activeElement === null || activeElement === body) this.focusSentence();
+      });
+    }
     // Tour passé, ou capacité jouée : sans cela, le choix se rouvrirait seul au tour suivant.
     if (this.state.picking !== null && this.picker === null) this.setState({ picking: null });
     if (this.lastFocused !== null && !this.lastFocused.isConnected) {
@@ -234,14 +247,28 @@ export class GameScreen extends Component {
       reason === null ? null : h('p', { key: 'raison', id: 'raison-carte', class: 'ludo-muted' }, reason));
   }
 
+  /** Temps restant pour la décision en cours, le mien ou celui d'un autre joueur. */
+  timer(view) {
+    const timer = decisionTimer(view);
+    return timer === null ? null : h(Countdown, {
+      key: 'temps', ...timer, total: DECISION_SECONDS, shape: 'ring', icon: icon('circle-alert', 'nyx-countdown__icon'),
+      now: this.props.now, onThreshold: this.props.onTime,
+    });
+  }
+
   actionsPanel(view) {
     const { pending } = this.props;
     const busy = Boolean(pending);
     const { turn, me } = view;
     const canRoll = turn?.seat === me.seat && turn.state !== 'move';
+    const warning = exclusionWarning(view);
+    const gone = departure(view);
     return h('section', { id: 'actions-du-tour', class: 'nyx-tile ludo-actions', role: 'group', 'aria-label': 'Actions du tour', 'aria-busy': busy ? 'true' : null, tabindex: '-1' },
       h('p', { class: 'ludo-actions__text', tabindex: '-1', ref: this.setSentence }, turnSentence(view)),
-      die(turn?.dice ?? null),
+      warning === null ? null : h('p', { key: 'exclusion', class: 'ludo-actions__warning' }, icon('circle-alert'), h('span', null, warning)),
+      h('div', { class: 'ludo-actions__state' }, die(turn?.dice ?? null), this.timer(view)),
+      gone === null ? null : h('p', { key: 'depart' }, gone),
+      gone === null ? null : h('a', { key: 'salon', class: 'nyx-button', href: '/salon' }, 'Retour au salon'),
       canRoll && turn.state === 'action' ? this.cardShortcut(view, busy) : null,
       canRoll && turn.state === 'action' ? this.abilityPanel(view, busy) : null,
       canRoll ? h('button', {
@@ -302,6 +329,7 @@ export class GameScreen extends Component {
         const { label, letter, key } = seatInfo(player.seat);
         const playing = view.turn?.seat === player.seat;
         const left = LEFT[player.status];
+        const absent = absence(player);
         return h('li', { key: player.seat, class: `ludo-seats__item ludo-zone--${key}${playing ? ' ludo-seats__item--turn' : ''}`, 'aria-current': playing ? 'true' : null },
           seatMarker(player.color), avatarBadge(player.user.avatar, 'sm'),
           h('span', { class: 'ludo-seats__name' }, player.user.nickname, player.seat === view.me.seat ? ' (vous)' : ''),
@@ -310,6 +338,7 @@ export class GameScreen extends Component {
             left ? h('span', { class: 'nyx-badge nyx-badge--neutral' }, left)
               : view.turn && h('span', { class: 'nyx-badge nyx-badge--neutral' }, `${player.cardCount} carte${player.cardCount > 1 ? 's' : ''}`),
             playing ? h('span', { class: 'nyx-badge' }, 'À son tour') : null,
+            absent ? h('span', { class: 'nyx-badge nyx-badge--warning' }, absent) : null,
             player.isCursed ? h('span', { class: 'nyx-badge' }, 'Maudit') : null,
             player.skipNextTurn ? h('span', { class: 'nyx-badge' }, 'Passera son tour') : null));
       })));
@@ -344,7 +373,7 @@ export class GameScreen extends Component {
       h('div', { key: 'actions', class: 'ludo-game__side' },
         finished && view.result ? this.resultPanel(view) : null,
         view.board === null ? null : this.actionsPanel(view),
-        view.board === null ? null : this.handPanel(view)),
+        view.board === null || departure(view) !== null ? null : this.handPanel(view)),
       h('div', { key: 'joueurs', class: 'ludo-game__players' }, this.playersPanel(view), this.logPanel(view)));
   }
 }

@@ -79,7 +79,7 @@ final class WebhookTest extends RoomTestCase
         [$game, $first, $move] = $this->almostWon();
         $this->assertSame([], $this->events, 'un coup ordinaire n\'annonce pas de fin');
         $this->http->requests = [];
-        $this->clock->advance('+90 seconds');
+        $this->clock->advance('+20 seconds');
         $key = Uuid::v4();
 
         $this->assertSame(200, $this->send($game, $first, $move, $key)['status']);
@@ -88,9 +88,9 @@ final class WebhookTest extends RoomTestCase
         $this->assertCount(1, $this->events);
         $this->assertCount(1, $this->http->requests);
         $envelope = $this->verified(0);
-        $this->assertSame(['game.finished', '2027-01-15T18:01:30+00:00'], [$envelope['event'], $envelope['occurredAt']]);
+        $this->assertSame(['game.finished', '2027-01-15T18:00:20+00:00'], [$envelope['event'], $envelope['occurredAt']]);
         $data = (array) $envelope['data'];
-        $this->assertSame([$game, 'pieces_arrived', 1, 90], [$data['gameId'], $data['endReason'], $data['rounds'], $data['durationSeconds']]);
+        $this->assertSame([$game, 'pieces_arrived', 1, 20], [$data['gameId'], $data['endReason'], $data['rounds'], $data['durationSeconds']]);
         $name = self::NAMES[$first - 1];
         $this->assertSame([
             'rank' => 1, 'seat' => $first, 'piecesArrived' => 2, 'finalProgress' => 112,

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Ludo\Lobby;
 
 use Ludo\Account\AuthenticatedUser;
+use Ludo\Game\GameCommandHandler;
 use Ludo\Game\GameRepositoryInterface;
 use Ludo\Game\GameViewBuilder;
 use Ludo\Game\InitialDealer;
+use Ludo\Game\TurnTimer;
 use Ludo\Rules\GameEngine;
 use Nyx\Http\EmptyResponse;
 use Nyx\Http\HttpException;
@@ -44,6 +46,8 @@ final class RoomController
         private readonly GameViewBuilder $views,
         private readonly InitialDealer $dealer,
         private readonly GameEngine $engine,
+        private readonly GameCommandHandler $commands,
+        private readonly TurnTimer $timer,
         private readonly RoomTransaction $transaction,
         private readonly ClockInterface $clock,
     ) {
@@ -71,8 +75,7 @@ final class RoomController
      * POST /api/games/{gameId}/leave → 204. Quitter une salle que l'on a déjà quittée ne
      * change rien.
      *
-     * Partie lancée : l'abandon (règles § 9.2 : pions et pièges retirés, tour suivant,
-     * victoire du dernier joueur) arrive avec le minuteur (S3-04). D'ici là, 409.
+     * Partie lancée : c'est un abandon (règles § 9.2, US-14), joué par le moteur.
      */
     public function leave(Request $request): Response
     {
@@ -84,7 +87,12 @@ final class RoomController
             if (!$this->rooms->isActiveMember($gameId, $userId) || in_array($room['status'], ['finished', 'cancelled'], true)) {
                 return;
             }
-            $this->refuseIfStarted($room);
+            if ($room['status'] === 'in_progress') {
+                // Transaction imbriquée, sous le verrou déjà pris : la partie n'a pas pu être lancée entre-temps.
+                $this->commands->abandon($gameId, $userId);
+
+                return;
+            }
             $this->rooms->removePlayer($gameId, $userId);
             $earliest = $this->rooms->earliestMember($gameId);
             if ($earliest === null) {
@@ -120,7 +128,8 @@ final class RoomController
                 throw HttpException::conflict('NOT_ENOUGH_PLAYERS', 'Il faut 3 ou 4 joueurs, tous prêts, pour lancer la partie.');
             }
             $deal = $this->dealer->deal($this->games->decks(), $seats, $this->dealer->drawFirstSeat($seats));
-            $this->games->start($gameId, $this->engine->start($deal), $this->clock->now());
+            $opening = $this->engine->start($deal);
+            $this->games->start($gameId, $opening, $this->timer->next($opening, null), $this->clock->now());
         });
 
         return JsonResponse::fromData($this->views->build($gameId, $userId), 200, self::NO_STORE);
@@ -131,6 +140,9 @@ final class RoomController
      *
      * L'appartenance est vérifiée avant le 304 (synchronisation.md § 4) : un autre joueur ne
      * peut pas savoir quand la partie bouge.
+     *
+     * Échéance du minuteur dépassée : l'action automatique est jouée d'abord (§ 6), et la version
+     * relue, que ce soit cette requête ou une autre qui l'ait jouée.
      */
     public function state(Request $request): Response
     {
@@ -138,15 +150,24 @@ final class RoomController
         $gameId = self::gameId($request);
         $since = $this->validator->validate($request->queryParams(), ['since' => ['integer_between:0,2147483647']])['since'] ?? null;
 
-        $current = $this->rooms->versionFor($gameId, $userId) ?? throw self::notFound();
-        if (!$current['isMember']) {
-            throw self::notAMember();
+        $current = $this->currentFor($gameId, $userId);
+        if ($this->timer->isDue($current['turnDeadline'])) {
+            $this->commands->expire($gameId);
+            $current = $this->currentFor($gameId, $userId);
         }
         if (is_numeric($since) && (int) $since === $current['version']) {
             return EmptyResponse::notModified(self::NO_STORE);
         }
 
         return JsonResponse::fromData($this->views->build($gameId, $userId), 200, self::NO_STORE);
+    }
+
+    /** @return array{version: int, isMember: bool, turnDeadline: \DateTimeImmutable|null} */
+    private function currentFor(int $gameId, int $userId): array
+    {
+        $current = $this->rooms->versionFor($gameId, $userId) ?? throw self::notFound();
+
+        return $current['isMember'] ? $current : throw self::notAMember();
     }
 
     /** @return LockedRoom */

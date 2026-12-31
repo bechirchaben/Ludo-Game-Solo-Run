@@ -221,7 +221,7 @@ try {
   await Promise.all(tabs.map((tab) => tab.until('[...document.querySelectorAll(".ludo-log__item")].some((line) => line.textContent.startsWith("Coup de Bouclier"))', 'capacité dans les 3 journaux')));
   const after = await player.evaluate(`({
     focus: document.activeElement.className, open: document.querySelector('.ludo-targets') !== null,
-    button: document.querySelector('.ludo-ability button').getAttribute('aria-disabled'), reason: document.querySelector('#raison-capacite')?.textContent,
+    button: document.querySelector('[aria-describedby=raison-capacite]')?.getAttribute('aria-disabled'), reason: document.querySelector('#raison-capacite')?.textContent,
   })`);
   check(after.focus === 'ludo-actions__text' && !after.open && after.button === 'true' && after.reason?.includes('une seule par tour'), 'capacité jouée au clavier, une seule par tour', after);
 

@@ -131,7 +131,7 @@ C1, C2, C5 et C8 sont livrés avec S2-08 (#45), C3, C4 et C7 avec S3-04 (#54), C
 - un test PHP ouvre **deux connexions PDO** : la première tient le verrou, on observe ce que fait la seconde. C'est **reproductible** (C8, cas INT-ACTION-05) ;
 - [cas-concurrence.mjs](../../scripts/cas-concurrence.mjs) envoie de **vraies requêtes HTTP simultanées** à une pile démarrée, sur plusieurs manches (`node scripts/cas-concurrence.mjs [adresse]`) : CONC-01 = C5, CONC-02 = C1, CONC-03 = C2, CONC-04 = C3 et C4 (six interrogations et un coup en retard à l'échéance), CONC-05 = C7, CONC-06 = C9. Il est écrit en Node et non en `curl`, car il faut lire l'état JSON pour choisir le coup suivant.
 
-**Contre-épreuves** (29/12/2026) : verrou retiré, CONC-01 échoue à la première manche (une des deux arrivées finit en erreur 500, arrêtée par la contrainte d'unicité) ; contrôle de la clé retiré, CONC-03 échoue (409 au lieu de 200).
+**Contre-épreuves** (29/12/2026) : verrou retiré, CONC-01 échoue à la première manche (une des deux arrivées finit en erreur 500, arrêtée par la contrainte d'unicité) ; contrôle de la clé retiré, CONC-03 échoue (409 au lieu de 200). Le 31/12/2026, verrou du message retiré, CONC-06 échoue : 2 messages sur 5 annoncent « 1, 1 » au lieu de « 1, 2 ».
 
 | # | Situation | Résultat attendu |
 |---|---|---|

@@ -1,8 +1,11 @@
 import { cardInfo } from '../game/cards.js';
 import { moveLabel, previewMoves } from '../game/preview.js';
+import { LAST_ON_TRACK } from '../game/rules.js';
 import { endReason, journal, playerName, turnSentence } from '../game/story.js';
+import { abilityOptions } from '../game/targeting.js';
 import { seatInfo } from '../game/words.js';
 import { Component, T, h } from '../nyx.js';
+import { AbilityPicker } from '../ui/ability-picker.js';
 import { avatarBadge } from '../ui/avatar.js';
 import { Board } from '../ui/board.js';
 import { die } from '../ui/die.js';
@@ -21,6 +24,9 @@ const LEFT = { abandoned: 'A abandonné', excluded: 'Exclu' };
  *
  * Focus : un bouton utilisé puis retiré (le dé, un coup) rend le focus à la consigne du
  * tour, juste avant les choix suivants ; jamais à un bouton, qu'une touche tenue activerait.
+ *
+ * Capacité (S3-02) : le choix en cours (`picking`) est tenu ici, car la liste et le plateau le
+ * montrent tous les deux. Annuler rend le focus au bouton « Capacité… ».
  */
 export class GameScreen extends Component {
   static props = {
@@ -32,13 +38,28 @@ export class GameScreen extends Component {
 
   constructor(props) {
     super(props);
-    this.state = { hinted: null };
+    this.state = { hinted: null, picking: null };
+    this.abilityButton = null;
     this.sentence = null;
     this.result = null;
     this.log = null;
     this.lastFocused = null;
     this.logAtEnd = true;
-    this.previewed = { view: null, moves: [] };
+    this.previewed = { view: null, moves: [], options: [] };
+    this.setAbilityButton = (element) => {
+      this.abilityButton = element;
+    };
+    this.togglePicker = () => (this.picker === null ? this.openPicker() : this.closePicker());
+    this.closePicker = () => {
+      this.setState({ picking: null });
+      this.abilityButton?.focus({ preventScroll: true });
+    };
+    this.pickCharacter = (character) => this.setState({ picking: { character, target: this.onlyTarget(character) } });
+    this.pickTarget = (target) => this.setState({ picking: { ...this.state.picking, target } });
+    this.playAbility = () => {
+      const target = this.picker?.target;
+      if (target) this.act(target.action);
+    };
     this.setSentence = (element) => {
       this.sentence = element;
     };
@@ -65,6 +86,8 @@ export class GameScreen extends Component {
   }
 
   onUpdate() {
+    // Tour passé, ou capacité jouée : sans cela, le choix se rouvrirait seul au tour suivant.
+    if (this.state.picking !== null && this.picker === null) this.setState({ picking: null });
     if (this.lastFocused !== null && !this.lastFocused.isConnected) {
       this.lastFocused = null;
       this.focusSentence();
@@ -89,25 +112,85 @@ export class GameScreen extends Component {
     this.props.onAct(action);
   }
 
-  /** Coups possibles de la vue affichée, calculés une seule fois par vue. */
+  /** Coups et capacités possibles de la vue affichée, calculés une seule fois par vue. */
+  get preview() {
+    const { view } = this.props;
+    if (this.previewed.view !== view) this.previewed = { view, moves: previewMoves(view), options: abilityOptions(view) };
+    return this.previewed;
+  }
+
   get moves() {
-    if (this.previewed.view !== this.props.view) this.previewed = { view: this.props.view, moves: previewMoves(this.props.view) };
-    return this.previewed.moves;
+    return this.preview.moves;
+  }
+
+  /** Choix de capacité en cours, ou null ; il s'efface de lui-même quand le tour avance. */
+  get picker() {
+    const { options } = this.preview;
+    const { picking } = this.state;
+    if (picking === null || options.length === 0) return null;
+    const option = options.find(({ character }) => character === picking.character);
+    return { option, target: option.targets.find(({ key }) => key === picking.target) };
+  }
+
+  /** Une seule cible : elle est déjà choisie. */
+  onlyTarget(character) {
+    const { targets } = this.preview.options.find((option) => option.character === character);
+    return targets.length === 1 ? targets[0].key : null;
+  }
+
+  openPicker() {
+    const possible = this.preview.options.find(({ targets }) => targets.length > 0);
+    if (possible === undefined || this.props.pending) return;
+    this.pickCharacter(possible.character);
   }
 
   boardPanel(view) {
     const { round, cycle, pieces } = view.board;
     const night = cycle.phase === 'night';
     const time = `${night ? 'Nuit' : 'Jour'} : tour de table ${Math.max(1, round)} sur ${MAX_ROUNDS}`;
+    const { picker } = this;
     return h('div', { class: 'ludo-game__center' },
       h('p', { class: 'ludo-cycle' }, icon(night ? 'lune' : 'soleil'), time),
-      h(Board, { label: `Plateau. ${time}`, pieces, moves: this.moves, hinted: this.state.hinted, busy: Boolean(this.props.pending), onPlay: this.playMove }),
+      h(Board, {
+        label: `Plateau. ${time}`, pieces, moves: this.moves, hinted: this.state.hinted, busy: Boolean(this.props.pending), onPlay: this.playMove,
+        targets: picker?.option.targets, targeted: picker?.target?.key, onTarget: this.pickTarget, onCancelTarget: this.closePicker,
+      }),
       h('ul', { class: 'ludo-legend', 'aria-label': 'Légende' },
         h('li', { key: 'sure' }, icon('case-sure', 'ludo-icon--sm'), 'Case sécurisée : pas de capture'),
         h('li', { key: 'coup' }, icon('chevron-right', 'ludo-icon--sm'), 'Contour bleu et flèche : coup possible'),
-        h('li', { key: 'capture' }, icon('sword', 'ludo-icon--sm'), 'Contour rouge et épée : capture')),
+        h('li', { key: 'capture' }, icon('sword', 'ludo-icon--sm'), 'Contour rouge et épée : capture'),
+        picker ? h('li', { key: 'cible' }, h('span', { class: 'ludo-legend__target', 'aria-hidden': 'true' }), 'Contour en pointillé : cible possible') : null),
       h('p', { id: 'aide-plateau', class: 'ludo-muted ludo-game__help' },
-        'Au clavier : flèches pour se déplacer, Entrée pour choisir un personnage puis valider sa case d\'arrivée, Échap pour annuler.'));
+        picker ? 'Au clavier : flèches pour se déplacer, Entrée pour choisir une cible, Échap pour annuler. Rien n\'est joué avant le bouton « Jouer ».'
+          : 'Au clavier : flèches pour se déplacer, Entrée pour choisir un personnage puis valider sa case d\'arrivée, Échap pour annuler.'));
+  }
+
+  /** Pourquoi le bouton « Capacité… » est inactif, ou null. */
+  abilityReason({ turn, me, board }) {
+    if (turn.abilityUsed) {
+      return turn.jumpReady ? 'Saut d\'Obstacle prêt : à ce tour, votre Cheval peut franchir un blocage.' : 'Capacité déjà jouée à ce tour : une seule par tour.';
+    }
+    if (this.preview.options.some(({ targets }) => targets.length > 0)) return null;
+    const out = board.pieces.some((piece) => piece.seat === me.seat && piece.progress >= 0 && piece.progress <= LAST_ON_TRACK);
+    return out ? 'Aucune capacité possible : personne n\'est à portée.' : 'Aucune capacité possible : aucun de vos personnages n\'est sur le circuit.';
+  }
+
+  /** Capacité d'un personnage (US-09), seulement pendant ma phase Action. */
+  abilityPanel(view, busy) {
+    const { picker } = this;
+    const reason = this.abilityReason(view);
+    return h('div', { key: 'capacite', class: 'ludo-ability' },
+      h('button', {
+        type: 'button', class: 'nyx-button nyx-button--block', ref: this.setAbilityButton,
+        'aria-expanded': picker ? 'true' : 'false', 'aria-controls': picker ? 'choix-capacite' : null,
+        'aria-disabled': busy || reason !== null ? 'true' : null, 'aria-describedby': reason === null ? null : 'raison-capacite',
+        onClick: this.togglePicker,
+      }, 'Capacité…'),
+      reason === null ? null : h('p', { key: 'raison', id: 'raison-capacite', class: 'ludo-muted' }, reason),
+      picker ? h(AbilityPicker, {
+        key: 'choix', options: this.preview.options, character: picker.option.character, target: picker.target, busy,
+        onCharacter: this.pickCharacter, onTarget: this.pickTarget, onSubmit: this.playAbility, onCancel: this.closePicker,
+      }) : null);
   }
 
   actionsPanel(view) {
@@ -118,6 +201,7 @@ export class GameScreen extends Component {
     return h('section', { id: 'actions-du-tour', class: 'nyx-tile ludo-actions', role: 'group', 'aria-label': 'Actions du tour', 'aria-busy': busy ? 'true' : null, tabindex: '-1' },
       h('p', { class: 'ludo-actions__text', tabindex: '-1', ref: this.setSentence }, turnSentence(view)),
       die(turn?.dice ?? null),
+      canRoll && turn.state === 'action' ? this.abilityPanel(view, busy) : null,
       canRoll ? h('button', {
         key: 'lancer', type: 'button', class: 'nyx-button nyx-button--primary nyx-button--lg nyx-button--block',
         'aria-disabled': busy ? 'true' : null, onClick: () => this.act({ type: 'roll' }),

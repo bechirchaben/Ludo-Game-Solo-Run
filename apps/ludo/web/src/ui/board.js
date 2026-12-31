@@ -1,5 +1,5 @@
 import { BASE_CORNERS, CELLS, ROWS, START_SEATS, centerOf, piecesByCell } from '../game/board.js';
-import { choose, sameMove } from '../game/choice.js';
+import { choose, chooseTarget, sameMove } from '../game/choice.js';
 import { SAFE_SQUARES } from '../game/rules.js';
 import { isProtected } from '../game/targets.js';
 import { CHARACTERS, cellName, pieceName, seatInfo, squareNumber } from '../game/words.js';
@@ -22,6 +22,8 @@ const cellIdAt = (target) => target.closest?.('[data-cell]')?.getAttribute('data
  * - **Passifs** (US-24) : la case survolée, sinon celle qui a le focus, montre sous le plateau le
  *   nom et le passif de ses personnages. Les lecteurs d'écran lisent le même texte, en
  *   description de la case.
+ * - **Choix d'une cible** (L9) : si `targets` est donné, les autres personnages sont estompés ;
+ *   valider une case choisit sa cible, sans rien envoyer ; Échap abandonne le choix.
  * - Les cases ont une clé stable : le focus reste en place quand la partie avance.
  *
  * Le fond (bases, zone d'arrivée, flèches) est décoratif et caché aux lecteurs d'écran.
@@ -34,6 +36,10 @@ export class Board extends Component {
     hinted: T.string.optional,
     busy: T.boolean,
     onPlay: T.func,
+    targets: T.array.optional,
+    targeted: T.string.optional,
+    onTarget: T.func.optional,
+    onCancelTarget: T.func.optional,
   };
 
   constructor(props) {
@@ -83,7 +89,8 @@ export class Board extends Component {
       return;
     }
     if (event.key === 'Escape') {
-      this.cancel();
+      if (this.props.targets) this.props.onCancelTarget();
+      else this.cancel();
       return;
     }
     const target = gridTarget(CELLS, id, event.key, { ctrlKey: event.ctrlKey });
@@ -93,8 +100,13 @@ export class Board extends Component {
   }
 
   activate(id) {
-    const { moves, busy, onPlay } = this.props;
+    const { moves, busy, onPlay, targets, targeted, onTarget } = this.props;
     if (id === null || busy) return;
+    if (targets) {
+      const target = chooseTarget(targets, targeted ?? null, id);
+      if (target !== null) onTarget(target.key);
+      return;
+    }
     const choice = choose(moves, this.selected, id);
     if (choice?.type === 'play') onPlay(choice.move);
     else if (choice?.type === 'select') this.select(choice.move);
@@ -115,7 +127,8 @@ export class Board extends Component {
 
   /** @param {object | null} focused seul coup montré (choisi ici, ou pointé dans la liste) */
   cell(cell, content, focused) {
-    const { occupants = [], arrivals = [], departures = [] } = content;
+    const { occupants = [], arrivals = [], departures = [], targets = [], targeted } = content;
+    const isTargeted = targets.some(({ key }) => key === targeted);
     const shownArrivals = focused === null ? arrivals : arrivals.filter((move) => sameMove(move, focused));
     const start = cell.kind === 'track' ? START_SEATS.get(cell.square) : undefined;
     const zone = cell.seat ?? start;
@@ -124,10 +137,11 @@ export class Board extends Component {
     if (start !== undefined) classes.push('ludo-board__cell--start');
     else if (SAFE_SQUARES.has(cell.square)) classes.push('ludo-board__cell--safe');
     if (shownArrivals.length > 0) classes.push(shownArrivals.some((move) => move.captured) ? 'ludo-board__cell--capture' : 'ludo-board__cell--legal');
+    if (targets.length > 0) classes.push('ludo-board__cell--target');
     if (occupants.length > 4) classes.push('ludo-board__cell--crowd');
     else if (occupants.length > 1) classes.push('ludo-board__cell--stack');
     const isStar = SAFE_SQUARES.has(cell.square);
-    const playable = departures.length > 0 || arrivals.length > 0;
+    const playable = departures.length > 0 || arrivals.length > 0 || targets.length > 0;
     return h('div', {
       key: cell.id,
       role: 'gridcell',
@@ -137,7 +151,7 @@ export class Board extends Component {
       'aria-colindex': cell.col + 1,
       'aria-rowspan': cell.rowSpan ?? null,
       'aria-colspan': cell.colSpan ?? null,
-      'aria-selected': playable ? String(departures.some((move) => sameMove(move, this.selected))) : null,
+      'aria-selected': playable ? String(isTargeted || departures.some((move) => sameMove(move, this.selected))) : null,
       'aria-describedby': occupants.length > 0 ? [...new Set(occupants.map((piece) => `passif-${piece.character}`))].join(' ') : null,
       'aria-label': cellName(cell, { ...content, arrivals: shownArrivals }),
       style: { '--row': cell.row + 1, '--col': cell.col + 1, '--rows': cell.rowSpan ?? 1, '--cols': cell.colSpan ?? 1 },
@@ -179,20 +193,22 @@ export class Board extends Component {
         const a = centerOf(move.fromCell);
         const b = centerOf(move.toCell);
         const bend = { x: (a.x + b.x) / 2 + (b.y - a.y) * 0.35, y: (a.y + b.y) / 2 - (b.x - a.x) * 0.35 };
-        return h('path', { key: move.character, class: 'ludo-board__arrow', d: `M${a.x} ${a.y} Q${bend.x} ${bend.y} ${b.x} ${b.y}`, 'marker-end': 'url(#pointe-de-fleche)' });
+        return h('path', { key: `${move.fromCell}-${move.toCell}`, class: 'ludo-board__arrow', d: `M${a.x} ${a.y} Q${bend.x} ${bend.y} ${b.x} ${b.y}`, 'marker-end': 'url(#pointe-de-fleche)' });
       }));
   }
 
   render() {
-    const { label, pieces, moves, hinted, busy } = this.props;
+    const { label, pieces, moves, hinted, busy, targets, targeted } = this.props;
     const { selected } = this;
     const occupants = piecesByCell(pieces);
     const shielded = pieces.filter((piece) => isProtected(pieces, piece));
     const { pointed, active, current } = this.state;
     const focused = selected ?? moves.find((move) => move.character === hinted) ?? null;
-    const shown = focused === null ? moves : [focused];
+    // Cible choisie : ses déplacements sont montrés avant l'envoi, comme un coup.
+    const paths = targets?.find(({ key }) => key === targeted)?.paths ?? [];
+    const shown = [...(focused === null ? moves : [focused]), ...paths];
     return h('div', null,
-      h('div', { class: 'ludo-board-wrap' }, h('div', { class: 'ludo-board' },
+      h('div', { class: 'ludo-board-wrap' }, h('div', { class: `ludo-board${targets?.some(({ cells }) => cells.length > 0) ? ' ludo-board--targeting' : ''}` },
         this.backdrop(),
         h('div', {
           class: 'ludo-board__grid', role: 'grid', 'aria-label': label, 'aria-describedby': 'aide-plateau', 'aria-busy': busy ? 'true' : null,
@@ -206,6 +222,8 @@ export class Board extends Component {
             shielded,
             arrivals: moves.filter((move) => move.toCell === cell.id),
             departures: moves.filter((move) => move.fromCell === cell.id),
+            targets: targets?.filter(({ cells: aimed }) => aimed.includes(cell.id)),
+            targeted,
           }, focused))))),
         this.arrows(shown))),
       this.details(occupants.get(pointed ?? (active ? current : null)) ?? [], shielded));

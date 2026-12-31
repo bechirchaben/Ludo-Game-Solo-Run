@@ -6,7 +6,7 @@
  */
 export function createGameApi(http) {
   return {
-    /** body : { type: 'roll' | 'move', character?, expectedVersion } → vue à jour. */
+    /** body : { type: 'roll' | 'move' | 'use_ability', character?, targetSeat?, targetCharacter?, expectedVersion } → vue à jour. */
     act: (gameId, body, key, signal) => http.post(`/api/games/${gameId}/actions`, body, { idempotencyKey: key, signal }),
   };
 }

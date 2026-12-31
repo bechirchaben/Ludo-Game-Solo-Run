@@ -82,6 +82,10 @@ $cell: var(--ludo-cell-size);
   position: absolute; inset-block-start: -0.125rem; inset-inline-start: -0.125rem; z-index: 1; padding: 0.0625rem;
   inline-size: 0.875rem; block-size: 0.875rem; border-radius: nyx.radius(sm); background-color: nyx.color(surface); color: nyx.color(danger);
 }
+// Choix d'une cible : contour en pointillé, plein une fois choisie ; les autres personnages s'estompent.
+.ludo-board__cell--target { box-shadow: none; outline: var(--nyx-border-width-focus) dashed nyx.color(primary); outline-offset: -0.1875rem; cursor: pointer; }
+.ludo-board__cell--target[aria-selected='true']:not(:focus-visible) { outline: none; }
+.ludo-board--targeting .ludo-board__cell:not(.ludo-board__cell--target) > .ludo-piece { opacity: 0.4; }
 .ludo-board__num {
   position: absolute; inset-block-start: 0.0625rem; inset-inline-start: 0.125rem;
   font-size: nyx.font-size(xs); line-height: 1; color: nyx.color(text-muted); font-variant-numeric: tabular-nums;
@@ -131,10 +135,16 @@ $cell: var(--ludo-cell-size);
   > li { display: inline-flex; align-items: center; gap: nyx.space(1); }
   .ludo-icon { color: var(--ludo-gold); }
 }
+.ludo-legend__target { inline-size: 0.875rem; block-size: 0.875rem; outline: var(--nyx-border-width-thick) dashed nyx.color(primary); }
 
 // ---------------------------------------------------------------- Actions du tour
 .ludo-actions { display: flex; flex-direction: column; gap: nyx.space(3); > * { margin: 0; } }
 .ludo-actions__text { font-weight: var(--nyx-font-weight-bold); }
+// Capacité et cible (L9).
+.ludo-ability, .ludo-targets { display: flex; flex-direction: column; gap: nyx.space(3); > p { margin: 0; } }
+.ludo-targets { padding: nyx.space(3); border: var(--nyx-border-width-thin) solid nyx.color(border-strong); border-radius: nyx.radius(lg); }
+.ludo-targets__buttons { display: flex; flex-wrap: wrap; gap: nyx.space(2); }
+.ludo-targets__submit { flex: 1 1 12rem; white-space: normal; }
 .ludo-die-row { display: flex; align-items: center; gap: nyx.space(3); }
 .ludo-die {
   display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); flex: none; box-sizing: border-box; padding: 0.375rem;

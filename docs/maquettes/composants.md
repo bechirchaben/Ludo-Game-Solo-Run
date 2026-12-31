@@ -259,12 +259,13 @@ Cinq composants génériques ont un comportement qui serait réécrit à chaque 
 - **Contenu** : boutons « Début », « Précédent », « Lecture » / « Pause » (bascule, `aria-pressed`), « Suivant », « Fin » ; curseur de position (`<input type="range">`) avec `aria-valuetext` (« Coup 12 sur 87 : Rouge lance 6 ») ; texte de l'événement courant.
 - **Comportement** : la lecture avance d'un événement par seconde et s'arrête à la fin ; elle se met en pause dès qu'un autre contrôle est utilisé (critère 2.2.2) ; chaque pas est annoncé par `announcer`.
 - **Clavier** : boutons natifs ; flèches sur le curseur (natif).
+- **Livré en S3-07**, avec trois écarts : « Lecture » devient « Pause » sans `aria-pressed` (le nom suffit, les deux ensemble se contredisent) ; pendant la lecture automatique, seul le coup où elle s'arrête est annoncé ; l'annonce passe par une région polie de la page en attendant la file d'annonces (S3-09). Sur mobile, les cinq boutons tiennent sur une ligne, icône seule, nom lu.
 
 ### L15 — Classement `.ludo-ranking`
 - **Usage** : fin de partie (E5) et classement général (E6).
 - **Rendu** : compose G13 ; colonnes Rang, Joueur (avec L4), Personnages arrivés, Progression ; la ligne du gagnant porte une couronne en or **et** le mot « Vainqueur » ; joueurs partis classés derniers avec la mention « A abandonné » ou « Exclu ».
 - **Actions** (E5) : « Revanche » (`--primary`), « Revoir la partie » (rejeu), « Retour au salon ».
-- **Livré en S3-06**, avec ces écarts à la maquette : en-têtes « Arrivés » et « Cases » pour que toutes les colonnes tiennent à 1280 ; plateau et liste des joueurs retirés à la fin, discussion et journal gardés ; dans le classement général, « Rang » se trie aussi, les boutons de page en bout de liste restent atteignables (`aria-disabled`) et, sur mobile, le numéro de page passe au-dessus des boutons. « Revoir la partie » arrive avec S3-07.
+- **Livré en S3-06**, avec ces écarts à la maquette : en-têtes « Arrivés » et « Cases » pour que toutes les colonnes tiennent à 1280 ; plateau et liste des joueurs retirés à la fin, discussion et journal gardés ; dans le classement général, « Rang » se trie aussi, les boutons de page en bout de liste restent atteignables (`aria-disabled`) et, sur mobile, le numéro de page passe au-dessus des boutons.
 
 ## 5. Matrice écrans × composants
 

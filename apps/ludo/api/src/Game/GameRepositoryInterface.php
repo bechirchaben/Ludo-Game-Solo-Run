@@ -74,9 +74,9 @@ interface GameRepositoryInterface
     public function history(int $gameId): array;
 
     /**
-     * Motif de fin, durée et classement figé ; null si la partie n'est pas terminée.
+     * Motif de fin, date, durée et classement figé ; null si la partie n'est pas terminée.
      *
-     * @return array{endReason: string, rounds: int, durationSeconds: int, ranking: list<FinalRank>}|null
+     * @return array{endReason: string, rounds: int, finishedAt: \DateTimeImmutable, durationSeconds: int, ranking: list<FinalRank>}|null
      */
     public function result(int $gameId): ?array;
 

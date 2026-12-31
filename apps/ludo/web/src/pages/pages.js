@@ -8,11 +8,13 @@ import { AccountForm } from './account-form.js';
 import { createLeaderboardPage } from './leaderboard-page.js';
 import { createLobbyPage } from './lobby-page.js';
 import { createProfilePage } from './profile-page.js';
+import { createReplayPage } from './replay-page.js';
 import { createRoomPage } from './room-page.js';
 
 /**
  * Pages de l'application (S2-02 : E1 Connexion et inscription ; S2-03 : E6 Profil ;
- * S2-04 : E2 Salon ; S2-05 : E3 Salle d'attente ; S2-09 : E4 Partie ; S3-06 : E5 Fin de partie, E6b Classement).
+ * S2-04 : E2 Salon ; S2-05 : E3 Salle d'attente ; S2-09 : E4 Partie ; S3-06 : E5 Fin de partie, E6b Classement ;
+ * S3-07 : E7 Rejeu).
  *
  * Les pages sont fabriquées avec les services de l'application (session, notifications,
  * API) : pas de variable globale, et un test peut leur passer des doublures. Le routeur
@@ -148,5 +150,14 @@ export function createPages({ session, notices, accounts, lobby, room, game, cha
     }
   }
 
-  return { LoginPage, RegisterPage, LobbyPage, RoomPage, ProfilePage, LeaderboardPage, NotFoundPage };
+  const Replay = createReplayPage({ session, notices, results, layout, fragment, memberHeader });
+
+  /** Même raison : une page neuve par partie rejouée. */
+  class ReplayPage extends Component {
+    render() {
+      return h(Replay, { key: `rejeu-${this.props.params.id}`, ...this.props });
+    }
+  }
+
+  return { LoginPage, RegisterPage, LobbyPage, RoomPage, ReplayPage, ProfilePage, LeaderboardPage, NotFoundPage };
 }

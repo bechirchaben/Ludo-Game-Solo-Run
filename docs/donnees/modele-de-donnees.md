@@ -254,7 +254,7 @@ Pour rejouer la partie `42` pas à pas :
 3. Le moteur part d'un état vide et applique chaque événement **sans aucun tirage** : chaque valeur de dé, chaque carte piochée, l'index de chaque carte volée et chaque tirage de pièges nocturnes est lu dans `randomness`.
 4. `cards` fournit le catalogue des cartes.
 
-`game_states` **n'est pas nécessaire** au rejeu. On peut même s'en servir comme contrôle : l'état reconstruit à la fin doit être identique au dernier instantané (test du risque R07).
+`game_states` **n'est pas nécessaire** au rejeu. On peut même s'en servir comme contrôle : l'état reconstruit à la fin doit être identique au dernier instantané (test du risque R07). `game_states` étant supprimé à la fin, l'API compare à chaque rejeu le classement reconstruit à celui de `game_players` (S3-07).
 
 ## 6. Contenu de l'instantané `game_states.state`
 

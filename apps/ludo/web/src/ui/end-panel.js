@@ -1,5 +1,5 @@
 import { Component, T, h } from '../nyx.js';
-import { outcome, standings } from '../results/results.js';
+import { outcome, replayUrl, standings } from '../results/results.js';
 import { avatarBadge } from './avatar.js';
 import { icon } from './icon.js';
 import { seatMarker } from './seat-marker.js';
@@ -8,7 +8,7 @@ const COLUMNS = ['Arrivés', 'Cases', 'Captures', 'Cartes jouées', 'Capacités'
 
 /**
  * Fin de partie (S3-06, US-17, maquette E5) : gagnant, classement final avec les statistiques
- * de la partie, puis la revanche.
+ * de la partie, puis la revanche et le rejeu.
  *
  * - Le classement est un vrai tableau : sur un écran étroit, lui seul défile (région nommée,
  *   atteignable au clavier).
@@ -83,6 +83,7 @@ export class EndPanel extends Component {
       h('section', { class: 'nyx-tile ludo-end__next', 'aria-labelledby': 'titre-suite' },
         h('h2', { id: 'titre-suite' }, 'Et maintenant ?'),
         this.choices(),
+        h('a', { key: 'rejeu', class: 'nyx-button', href: replayUrl(this.props.view.gameId) }, 'Revoir la partie'),
         h('a', { key: 'salon', class: 'nyx-button', href: '/salon' }, 'Retour au salon')));
   }
 }

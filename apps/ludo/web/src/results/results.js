@@ -54,6 +54,12 @@ export function standings(view) {
 
 const day = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
+/** « 15 janvier 2027 ». */
+export const dayText = (instant) => day.format(new Date(instant));
+
+/** Adresse du rejeu d'une partie terminée. */
+export const replayUrl = (gameId) => `/salle/${gameId}/rejeu`;
+
 /** Une partie de l'historique, vue par le joueur `userId`. */
 export function historyLine(item, userId) {
   const mine = item.ranking.find(({ user }) => user.id === userId);
@@ -63,7 +69,7 @@ export function historyLine(item, userId) {
     place: `${ordinal(item.rank, true)} place sur ${item.playerCount}`,
     outcome: item.rank === 1 ? 'Vous avez gagné' : `${winner.user.nickname} a gagné`,
     isWon: item.rank === 1,
-    detail: `${day.format(new Date(item.finishedAt))}, ${roundsText(item.rounds)}`,
+    detail: `${dayText(item.finishedAt)}, ${roundsText(item.rounds)}`,
   };
 }
 

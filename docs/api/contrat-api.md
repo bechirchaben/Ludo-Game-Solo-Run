@@ -134,6 +134,7 @@ Toutes les erreurs ont la même forme :
 | `METHOD_NOT_ALLOWED` | 405 | Méthode non prévue (en-tête `Allow`) | — |
 | `GAME_NOT_IN_PROGRESS` | 409 | Action de jeu sur une partie qui n'est pas `in_progress` | X2 |
 | `GAME_NOT_FINISHED` | 409 | Rejeu ou revanche d'une partie non terminée | — |
+| `REPLAY_UNAVAILABLE` | 409 | Historique incomplet, ou qui ne redonne pas le classement enregistré | US-18 |
 | `STALE_VERSION` | 409 | `expectedVersion` différente de la version courante | X3 |
 | `WRONG_PHASE` | 409 | Action impossible dans l'état du tour | X4, X5, X6 |
 | `NOT_ENOUGH_PLAYERS` | 409 | Lancement avec moins de 3 joueurs prêts | X14 |
@@ -215,3 +216,5 @@ Ces décisions ont été déduites de documents existants, sans question posée.
 **Ajout ultérieur (S0-13, 22/12/2026).** `GameView.recentEvents` contient les 20 derniers événements publics (schéma `PublicEvent`, réutilisé par `ReplayStep`). Sans ce champ, le client ne pourrait pas **annoncer** aux lecteurs d'écran ce qui vient de se passer (une carte jouée n'est pas visible dans l'état). C'est un ajout compatible, puisque rien n'est encore implémenté ([nyx-js.md](../architecture/nyx-js.md) § 8.1).
 
 **Ajouts ultérieurs (S3-06, 31/12/2026).** `GameView.result` reçoit `rounds`, `durationSeconds` et `statistics` (captures, cartes jouées, capacités utilisées par siège), et une partie de l'historique reçoit `rounds` : l'écran de fin de la maquette en a besoin. Le classement général accepte `sort` et renvoie `me`, la ligne du joueur connecté. Ces ajouts sont compatibles : aucun champ existant ne change.
+
+**Ajouts ultérieurs (S3-07, 31/12/2026).** Une étape du rejeu reçoit `turn` (joueur au trait, dé), et la page `hostUserId` et `finishedAt` : la maquette E7 les montre. Nouveau code `REPLAY_UNAVAILABLE`. Rien d'existant ne change.

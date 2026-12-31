@@ -744,6 +744,8 @@ paths:
         nouveau tirage (US-18). Chaque étape porte la **projection publique** de l'état : les mains restent
         cachées (seul leur nombre de cartes apparaît) et l'ordre des paquets n'est jamais envoyé (règles § 10).
         Accessible à tout joueur connecté pour une partie `finished` ; sinon 409 `GAME_NOT_FINISHED`.
+        À chaque lecture, le classement reconstruit est comparé au classement enregistré : s'ils diffèrent, ou si
+        l'historique est incomplet (parties de démonstration), 409 `REPLAY_UNAVAILABLE`.
       parameters:
         - $ref: '#/components/parameters/GameId'
         - name: fromSeq
@@ -1288,6 +1290,7 @@ components:
         - METHOD_NOT_ALLOWED
         - GAME_NOT_IN_PROGRESS
         - GAME_NOT_FINISHED
+        - REPLAY_UNAVAILABLE
         - STALE_VERSION
         - WRONG_PHASE
         - NOT_ENOUGH_PLAYERS
@@ -2002,18 +2005,35 @@ components:
       allOf:
         - $ref: '#/components/schemas/PublicEvent'
         - type: object
-          required: [board]
+          required: [board, cardCounts, turn]
           properties:
             board: { $ref: '#/components/schemas/BoardView' }
+            turn:
+              type: object
+              description: Joueur au trait et dé après l'événement.
+              required: [seat, isBonusTurn, dice]
+              properties:
+                seat: { $ref: '#/components/schemas/Seat' }
+                isBonusTurn: { type: boolean }
+                dice:
+                  description: '`null` avant le lancer.'
+                  type: [object, 'null']
+                  required: [raw, value, forced]
+                  properties:
+                    raw: { type: integer, minimum: 1, maximum: 6 }
+                    value: { type: integer, minimum: 1, maximum: 6 }
+                    forced: { type: boolean }
             cardCounts:
               type: object
               description: Nombre de cartes en main par siège après l'événement.
               additionalProperties: { type: integer, minimum: 0, maximum: 4 }
     ReplayPage:
       type: object
-      required: [gameId, players, totalSteps, steps, nextFromSeq]
+      required: [gameId, hostUserId, finishedAt, players, totalSteps, steps, nextFromSeq]
       properties:
         gameId: { type: integer, format: int64 }
+        hostUserId: { type: integer, format: int64 }
+        finishedAt: { type: string, format: date-time }
         players:
           type: array
           items:

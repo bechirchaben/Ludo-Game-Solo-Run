@@ -63,6 +63,7 @@
 | 31/12/2026 | 37 — Minuteur et abandon (S3-04) | Règles des cartes et limite de 40 tours validées ; ajout de §4.40 « Le minuteur : faire avancer une partie sans personne » ; §9 : questions 144 à 150 |
 | 31/12/2026 | 38 — Discussion et signalements (S3-05) | Choix du minuteur et de l'abandon validés ; ajout de §4.41 « La discussion : du texte écrit par des inconnus » ; §9 : questions 151 à 156 |
 | 31/12/2026 | 39 — Fin de partie et classement (S3-06) | Choix de la discussion validés ; ajout de §4.42 « La fin de partie, la revanche et le classement » ; §9 : questions 157 à 162 |
+| 31/12/2026 | 40 — Rejeu pas à pas (S3-07) | Choix de la fin de partie et du classement validés ; ajout de §4.43 « Le rejeu : refaire la partie sans la rejouer au hasard » ; §9 : questions 163 à 168 |
 
 ## Sommaire
 
@@ -2610,7 +2611,46 @@ CONC-07 envoie les demandes au même instant et vérifie qu'il n'y a qu'une sall
 
 **Une page qui se croyait encore la bonne.** De la partie finie à la salle de revanche, l'adresse passe de `/salle/12` à `/salle/13`. C'est la même page pour le DOM virtuel, qui la gardait, avec l'interrogation de l'ancienne partie. Une **clé** égale au numéro de la salle lui dit que ce n'est plus la même : il démonte l'une et crée l'autre.
 
-**Limites.** « Revoir la partie » arrive avec S3-07. Le profil public d'un autre joueur (`GET /api/users/{id}`), prévu au contrat mais demandé par aucun critère, n'est pas fait. La vue recalcule tout à chaque lecture ; sa vitesse sera mesurée avec S3-15.
+**Limites.** Le profil public d'un autre joueur (`GET /api/users/{id}`), prévu au contrat mais demandé par aucun critère, n'est pas fait. La vue recalcule tout à chaque lecture ; sa vitesse sera mesurée avec S3-15.
+
+### 4.43 Le rejeu : refaire la partie sans la rejouer au hasard (S3-07)
+
+**Le problème.** On veut revoir une partie finie, coup par coup, exactement comme elle s'est passée. L'état de la partie a pourtant été supprimé à la fin.
+
+**L'idée : garder les faits, pas les photos.** La table `moves` contient chaque événement : « Sami lance 4 », « le Mage va case 13 ». En partant de zéro et en appliquant les événements dans l'ordre, on retrouve l'état après chacun. C'est l'**event sourcing**, comme un relevé bancaire : le solde se recalcule à partir des opérations.
+
+**Pourquoi c'est exact.** Deux raisons :
+1. *Aucun hasard au rejeu.* Le dé, l'ordre des paquets et l'index de la carte volée ont été enregistrés au moment du tirage. Le rejeu les relit.
+2. *Le même code.* Pendant la partie, `GameEngine` décide et tire au sort, puis confie l'événement à `GameReducer`, qui calcule le nouvel état. Le rejeu appelle ce même `GameReducer`. Avec deux codes, l'un finirait par diverger.
+
+```php
+foreach ($history as $index => $event) {
+    $state = $this->reducer->apply($state, $event);   // état juste après cet événement
+    if ($seq >= $fromSeq && $seq < $fromSeq + $limit) {
+        $steps[] = $this->step($seq, $event, $state); // seulement la page demandée
+    }
+}
+```
+
+**Un contrôle à chaque lecture.** Le classement final est resté dans `game_players`. À la fin de la boucle, je le compare au classement reconstruit. S'ils diffèrent, la réponse est 409 `REPLAY_UNAVAILABLE`. C'est le cas des parties de démonstration : elles ont un début et une fin, mais leurs coups n'ont jamais existé.
+
+Pour faire ce contrôle, toute l'histoire est rejouée, même si l'on ne demande que la page 2. Une partie de 311 événements revient en 185 ms, pour deux pages, sur mon poste.
+
+**Ce qui reste secret.** Le rejeu est ouvert à tout joueur connecté. Il passe par la même projection que la partie en cours (`BoardProjection`) : nombre de cartes, jamais lesquelles. Les tirages ne sortent pas du serveur. Une partie en cours est refusée, sinon le rejeu servirait à espionner.
+
+**Le client ne connaît pas les règles.** Il reçoit toutes les étapes, puis se promène dedans : avancer, c'est changer un numéro. Le dernier coup est trouvé en **comparant** deux étapes : tout personnage dont la position a changé reçoit une flèche. Déplacement, capture, recul ou échange de places, une seule règle suffit, et reculer marche comme avancer.
+
+**La lecture automatique.** Un minuteur avance d'un coup par seconde. Il s'arrête à la fin, sur « Pause », et dès qu'on touche une autre commande : la règle WCAG 2.2.2 demande de pouvoir arrêter ce qui bouge tout seul. Il est aussi arrêté quand on quitte la page (`this.every` du framework).
+
+**Au clavier et à l'oreille.**
+- Le curseur est un vrai `<input type="range">` : les flèches marchent sans code. Sans aide, un lecteur d'écran dirait « 12 ». `aria-valuetext` lui fait dire « Coup 12 sur 87 : Sami (V) lance 4. »
+- Un bouton annonce son coup dans une région `aria-live`. Le curseur non, il se lit déjà lui-même.
+- Pendant la lecture automatique, une phrase par seconde s'empilerait : seul le coup d'arrêt est annoncé.
+- À la fin, « Coup suivant » ne disparaît pas : il devient `aria-disabled`. Un bouton retiré ferait perdre le focus.
+
+**Comment je le prouve.** INT-REPLAY-01 joue une partie entière au hasard, avec cartes, capacités et un abandon. Il note l'état après chaque action, puis compare chaque étape du rejeu à sa note. Vérifier seulement la fin laisserait passer deux erreurs qui se compensent.
+
+**Limites.** Une partie de démonstration ne se rejoue pas. Les nuits arriveront dans le rejeu avec S3-08. L'écoute avec NVDA reste à faire (action C2).
 
 ## 5. Les techniques expliquées
 
@@ -3063,3 +3103,9 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 160. Comment laisser choisir le tri sans injection SQL ? (La valeur reçue choisit l'un des quatre tris écrits dans le code ; elle n'entre jamais dans la requête.)
 161. Que se passe-t-il si trois joueurs cliquent « Revanche » en même temps ? (Le verrou les fait passer un par un : le premier crée la salle, les autres reçoivent son numéro.)
 162. Pourquoi ne pas remettre la partie à zéro ? (Son historique sert au classement, aux statistiques et au rejeu.)
+163. Comment rejouer une partie sans que le dé change ? (Chaque tirage est enregistré avec son événement ; le rejeu le relit et ne tire rien.)
+164. Qu'est-ce que l'event sourcing ? (Stocker les faits dans l'ordre et recalculer l'état, comme un solde à partir des opérations.)
+165. Comment prouvez-vous que le rejeu est exact ? (Un test relève l'état pendant une vraie partie et compare chaque étape ; l'API compare aussi le classement final à chaque lecture.)
+166. Pourquoi une partie de démonstration ne se rejoue-t-elle pas ? (Ses coups n'existent pas en base ; le classement reconstruit serait faux, donc le serveur répond 409.)
+167. Le rejeu montre-t-il les mains des joueurs ? (Non : seulement le nombre de cartes, par la même projection que la partie en cours.)
+168. Pourquoi ne pas annoncer chaque coup pendant la lecture automatique ? (Les phrases durent plus d'une seconde et s'empileraient ; coup par coup, avec les boutons, chacune est annoncée.)

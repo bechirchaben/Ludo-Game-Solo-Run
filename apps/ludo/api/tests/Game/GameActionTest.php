@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ludo\Tests\Game;
 
+use Ludo\Game\BoardProjection;
 use Ludo\Game\GameRepositoryInterface;
 use Ludo\Game\GameViewBuilder;
 use Ludo\Lobby\GameRoomRepositoryInterface;
@@ -484,7 +485,7 @@ final class GameActionTest extends RoomTestCase
         $before = $games->state($game) ?? throw new \LogicException('Partie sans état.');
         $racing = new RacingGameRepository($games, fn () => $games->record($game, $engine->move($before, $first, 'thief'), null, null, $this->clock->now()));
 
-        $view = (new GameViewBuilder($this->container->get(GameRoomRepositoryInterface::class), $racing, $this->container->get(MoveRules::class), $this->clock))
+        $view = (new GameViewBuilder($this->container->get(GameRoomRepositoryInterface::class), $racing, $this->container->get(MoveRules::class), new BoardProjection(), $this->clock))
             ->build($game, $this->ids[self::NAMES[$first % 3]]);
 
         $this->assertSame(['finished', null, null, $this->version($game)], [$view['status'], $view['board'], $view['turn'], $view['version']]);

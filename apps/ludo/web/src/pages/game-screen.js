@@ -1,23 +1,19 @@
 import { cardOptions, handReason } from '../game/card-options.js';
 import { cardInfo } from '../game/cards.js';
-import { DECISION_SECONDS, DEPARTED, absence, decisionTimer, departure, exclusionWarning, isPlaying } from '../game/presence.js';
+import { DECISION_SECONDS, decisionTimer, departure, exclusionWarning, isPlaying } from '../game/presence.js';
 import { moveLabel, previewMoves } from '../game/preview.js';
 import { LAST_ON_TRACK } from '../game/rules.js';
 import { journal, playerName, turnSentence } from '../game/story.js';
 import { abilityOptions } from '../game/targeting.js';
-import { seatInfo } from '../game/words.js';
 import { Component, Countdown, T, h } from '../nyx.js';
 import { AbilityPicker } from '../ui/ability-picker.js';
-import { avatarBadge } from '../ui/avatar.js';
 import { Board } from '../ui/board.js';
 import { CardPicker } from '../ui/card-picker.js';
+import { cycleBanner, cycleText } from '../ui/cycle.js';
 import { die } from '../ui/die.js';
 import { EndPanel } from '../ui/end-panel.js';
 import { icon } from '../ui/icon.js';
-import { seatMarker } from '../ui/seat-marker.js';
-
-/** Limite de durée (règles § 9.3). */
-const MAX_ROUNDS = 40;
+import { playersPanel } from '../ui/players-panel.js';
 
 /**
  * Écran de partie (S2-09, maquette E4) : plateau, actions du tour, main, joueurs et journal.
@@ -193,14 +189,12 @@ export class GameScreen extends Component {
   }
 
   boardPanel(view) {
-    const { round, cycle, pieces, traps = [] } = view.board;
-    const night = cycle.phase === 'night';
-    const time = `${night ? 'Nuit' : 'Jour'} : tour de table ${Math.max(1, round)} sur ${MAX_ROUNDS}`;
+    const { pieces, traps = [] } = view.board;
     const { picker } = this;
     return h('div', { class: 'ludo-game__center' },
-      h('p', { class: 'ludo-cycle' }, icon(night ? 'lune' : 'soleil'), time),
+      cycleBanner(view.board),
       h(Board, {
-        label: `Plateau. ${time}`, pieces, traps, moves: this.moves, hinted: this.state.hinted, busy: Boolean(this.props.pending), onPlay: this.playMove,
+        label: `Plateau. ${cycleText(view.board)}`, pieces, traps, moves: this.moves, hinted: this.state.hinted, busy: Boolean(this.props.pending), onPlay: this.playMove,
         targets: picker?.option.targets, targeted: picker?.target?.key, onTarget: this.pickTarget, onCancelTarget: this.closePicker,
       }),
       h('ul', { class: 'ludo-legend', 'aria-label': 'Légende' },
@@ -329,28 +323,6 @@ export class GameScreen extends Component {
       }) : null);
   }
 
-  playersPanel(view) {
-    return h('section', { class: 'nyx-tile', 'aria-labelledby': 'titre-joueurs' },
-      h('h2', { id: 'titre-joueurs' }, 'Joueurs'),
-      h('ol', { class: 'ludo-seats' }, view.players.map((player) => {
-        const { label, letter, key } = seatInfo(player.seat);
-        const playing = view.turn?.seat === player.seat;
-        const left = DEPARTED[player.status];
-        const absent = absence(player);
-        return h('li', { key: player.seat, class: `ludo-seats__item ludo-zone--${key}${playing ? ' ludo-seats__item--turn' : ''}`, 'aria-current': playing ? 'true' : null },
-          seatMarker(player.color), avatarBadge(player.user.avatar, 'sm'),
-          h('span', { class: 'ludo-seats__name' }, player.user.nickname, player.seat === view.me.seat ? ' (vous)' : ''),
-          h('span', { class: 'ludo-muted' }, `${label} (${letter})`),
-          h('span', { class: 'ludo-seats__chips' },
-            left ? h('span', { class: 'nyx-badge nyx-badge--neutral' }, left)
-              : view.turn && h('span', { class: 'nyx-badge nyx-badge--neutral' }, `${player.cardCount} carte${player.cardCount > 1 ? 's' : ''}`),
-            playing ? h('span', { class: 'nyx-badge' }, 'À son tour') : null,
-            absent ? h('span', { class: 'nyx-badge nyx-badge--warning' }, absent) : null,
-            player.isCursed ? h('span', { class: 'nyx-badge' }, 'Maudit') : null,
-            player.skipNextTurn ? h('span', { class: 'nyx-badge' }, 'Passera son tour') : null));
-      })));
-  }
-
   /** Pas de région live ici : les mêmes phrases sont annoncées par la page (L11). */
   logPanel(view) {
     return h('section', { class: 'nyx-tile', 'aria-labelledby': 'titre-journal' },
@@ -377,6 +349,6 @@ export class GameScreen extends Component {
         view.board === null ? null : this.actionsPanel(view),
         view.board === null || departure(view) !== null ? null : this.handPanel(view),
         this.props.chat ?? null),
-      h('div', { key: 'joueurs', class: 'ludo-game__players' }, this.playersPanel(view), this.logPanel(view)));
+      h('div', { key: 'joueurs', class: 'ludo-game__players' }, playersPanel(view), this.logPanel(view)));
   }
 }

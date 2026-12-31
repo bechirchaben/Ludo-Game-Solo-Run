@@ -53,6 +53,6 @@ Les données sont **reproductibles** : le tirage utilise un générateur à germ
 
 ## Limites connues
 
-- **Historique réduit** : les coups intermédiaires (lancers, déplacements, cartes) ne sont pas inventés. Ils doivent venir du moteur de règles (S2-07), sinon le rejeu (S3-07) les refuserait. On ne peut donc pas encore rejouer pas à pas une partie du jeu de démonstration : seules les parties jouées dans l'application le permettront.
+- **Historique réduit** : les coups intermédiaires (lancers, déplacements, cartes) ne sont pas inventés. Ils doivent venir du moteur de règles (S2-07), sinon le rejeu serait faux. « Revoir » sur une partie de démonstration affiche donc « elle ne peut pas être rejouée » : seules les parties jouées dans l'application ont un rejeu (S3-07).
 - **Pas de partie en cours ni de salle d'attente** : une salle inactive est annulée après 30 minutes, donc une salle chargée d'avance aurait disparu avant la démonstration. Les parties de démonstration se créent en direct avec les comptes de test.
 - **Pas de messages de chat** : le chat arrive avec son ticket (S3-05).

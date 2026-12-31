@@ -75,7 +75,7 @@
 | Angle A ≥ 3 types d'actions | `Ludo\Rules\GameEngine` | S2-07, S3-02, S3-03 | ☑ (lancer et déplacer : S2-07 ; capacités : S3-02 ; cartes : S3-03) |
 | Angle A aperçu client revérifié serveur | `apps/ludo/web/src/game/preview.js` et `rules.js` : calcul local sans requête ; serveur : `Ludo\Rules\` ; mêmes 72 cas en PHP et en JS (cas JS-GAME-02, RULE-MOVE, RULE-PASSIVE) | S2-07 ☑, S2-09 ☑ | ☑ |
 | Angle A délai par tour + action auto | `TurnTimer`, `GameCommandHandler::expire`, `timers:tick` ; `Countdown` ; cas SYNC-08, 09 et 13 à 18, RULE-AUTO, CONC-04 | S3-04 | ☑ |
-| Angle A rejeu pas à pas depuis la BDD | jeu | S3-07 | ☐ |
+| Angle A rejeu pas à pas depuis la BDD | `GameReplay` et `ReplayController`, page `/salle/:id/rejeu` ; cas INT-REPLAY-01 à 05, JS-REPLAY-01 à 05, section « Rejeu » du parcours Chrome | S3-07 ☑ | ☑ |
 | B5 SASS maison, tokens en maps → CSS custom props | frameworks/nyx-sass ([nyx-sass.md § 11](../architecture/nyx-sass.md#11-écarts-entre-la-conception-et-le-code-s1-14-35), 32 contrôles de compilation) | S1-14 | ☑ |
 | B5 ≥ 5 mixins (dont breakpoints), ≥ 3 fonctions, utilitaires en boucles | idem (9 mixins, 7 fonctions, 94 classes utilitaires) | S1-14 | ☑ |
 | B5 Grille responsive + ≥ 12 composants BEM | 14 blocs dans `frameworks/nyx-sass/src/components/` ([nyx-sass.md § 12](../architecture/nyx-sass.md#12-écarts-entre-la-conception-et-le-code-des-composants-s2-10-47)) ; comportement dans `frameworks/nyx-js/src/ui/` | S1-14, S2-10 | ☑ |

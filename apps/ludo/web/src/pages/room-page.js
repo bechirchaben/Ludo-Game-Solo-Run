@@ -300,7 +300,7 @@ export function createRoomPage({ session, notices, room, game, rooms, layout, fr
           h('button', { type: 'button', class: 'nyx-button', onClick: this.stay }, 'Continuer la partie'),
           h('button', { type: 'button', class: 'nyx-button nyx-button--danger', onClick: () => this.leave() }, 'Abandonner'),
         ],
-      }, 'Vos personnages et vos pièges quitteront le plateau, et vous serez classé dernier. Vous ne pourrez pas revenir.');
+      }, 'Vos personnages et vos pièges quitteront le plateau, et vous finirez derrière les joueurs encore en jeu. Vous ne pourrez pas revenir.');
     }
 
     content() {

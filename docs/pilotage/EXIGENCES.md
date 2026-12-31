@@ -16,7 +16,7 @@
 | A2 PHP : cycle de requête + UML ≥ 15 classes | docs/architecture/nyx-php.md | S0-12 | ☑ |
 | A2 JS : cycle de rendu + flux de données | docs/architecture/nyx-js.md | S0-13 | ☑ |
 | A2 SASS : architecture, nommage, tokens | docs/architecture/nyx-sass.md | S0-14 | ☑ |
-| A2 Synchronisation (protocole, fréquence, versions, perte de connexion) | docs/architecture/synchronisation.md ; code : `Poller` (nyx-js), `GameSync` (client du jeu), `GET /api/games/{id}/state?since=` ; cas SYNC-01 à 03, JS-SYNC-01 à 04, JS-POLLER-01 à 03 | S0-15 ; S2-06 ☑ (échéance vérifiée par le serveur : S3-04) | ☑ |
+| A2 Synchronisation (protocole, fréquence, versions, perte de connexion) | docs/architecture/synchronisation.md ; code : `Poller` (nyx-js), `GameSync` (client du jeu), `GET /api/games/{id}/state?since=` ; cas SYNC-01 à 03, JS-SYNC-01 à 04, JS-POLLER-01 à 03 | S0-15 ; S2-06 ☑ ; échéance vérifiée par le serveur : S3-04 ☑ | ☑ |
 | A2 ≥ 5 ADR (vDOM, synchro, auth, DI, SASS, no code) | docs/adr/ | S0-16 | ☑ |
 | A2 Blocs réutilisables + ajout sans refonte | [docs/conception/README.md](../conception/README.md) § 3 et § 4 | S0-21 | ☑ |
 | A2 Arborescence framework / jeu | README.md | — | ☑ |
@@ -67,14 +67,14 @@
 | B4 Salon continu, filtres, public/privé, en ligne | `Ludo\Lobby\` (`GET` et `POST /api/games`, `POST /api/games/join` : `ETag`, code d'invitation, limite dédiée) ; `Poller` de nyx-js ; écrans `/salon` (filtres locaux, joueurs en ligne) et `/salle/:id` provisoire ; cas INT-ROOM-01 à 03, JS-LOBBY-01 à 03, JS-POLLER-01 à 03 | S2-04 ☑ | ☑ |
 | B4 Salle d'attente, prêt, hôte, transfert | `Ludo\Lobby\RoomController` (`/ready`, `/start`, `/leave`, `/state?since=`), `Ludo\Game\` (tirages, vue par joueur), commande `rooms:expire` ; écran `/salle/:id` interrogé toutes les 2 s (5 s au repos), annonces `aria-live` ; cas INT-ROOM-04 et 05, JS-ROOM-01 à 04 | S2-05 ☑ | ☑ |
 | B4 Serveur arbitre, actions illégales refusées et journalisées | `Ludo\Rules\` : dé tiré par le serveur, coups vérifiés, refus avec un code d'erreur (cas RULE-TURN) ; `POST /actions` et journal `action_logs` (`RefusalLogMiddleware`, cas INT-X1-01, INT-X2-01) | S2-07 ☑, S2-08 ☑ | ☑ |
-| B4 ≥ 3 joueurs, minuteur, scores, annonces, déconnexion | `GameScreen` : 3 à 4 joueurs, tour, joueurs et journal, coups adverses annoncés (`aria-live`), coupure signalée (S2-06) ; minuteur et abandon en S3-04 | S2-09 ☑, S3-04 | ☐ (minuteur au Sprint 3) |
+| B4 ≥ 3 joueurs, minuteur, scores, annonces, déconnexion | `GameScreen` : 3 à 4 joueurs, tour, joueurs et journal, coups adverses annoncés (`aria-live`), coupure signalée (S2-06) ; compte à rebours commun, joueur absent puis exclu, abandon (S3-04) | S2-09 ☑, S3-04 ☑ | ☑ |
 | B4 Chat (rate limit, filtrage) | jeu | S3-05 | ☐ |
 | B4 Fin, classement, stats, revanche, historique, classement général | jeu | S3-06 | ☐ |
 | B4 ≥ 4 écrans auto-actualisés + ≥ 5 interactions locales | Écrans : salon, salle d'attente, partie (3 sur 4 ; discussion en S3-05). Interactions sans serveur : filtres du salon, aperçu des coups, choix d'un personnage sur le plateau, coup mis en évidence depuis la liste, déplacement au clavier dans la grille, copie du code d'invitation | S2-04 à S2-09 ☑, S3-05 | ☐ (4e écran : discussion) |
 | B4 Utilisable en 3G lente, aucune action en double | `game/intents.js` (une clé d'idempotence par intention), boutons inactifs pendant l'envoi ; sur 3G lente dans Chrome, 5 validations du même coup donnent 1 requête et 1 coup (session 29) ; cas JS-GAME-06, CONC-03 | S2-09 ☑, S3-16 | ☐ (poids des pages en S3-16) |
 | Angle A ≥ 3 types d'actions | `Ludo\Rules\GameEngine` | S2-07, S3-02, S3-03 | ☑ (lancer et déplacer : S2-07 ; capacités : S3-02 ; cartes : S3-03) |
 | Angle A aperçu client revérifié serveur | `apps/ludo/web/src/game/preview.js` et `rules.js` : calcul local sans requête ; serveur : `Ludo\Rules\` ; mêmes 72 cas en PHP et en JS (cas JS-GAME-02, RULE-MOVE, RULE-PASSIVE) | S2-07 ☑, S2-09 ☑ | ☑ |
-| Angle A délai par tour + action auto | jeu | S3-04 | ☐ |
+| Angle A délai par tour + action auto | `TurnTimer`, `GameCommandHandler::expire`, `timers:tick` ; `Countdown` ; cas SYNC-08, 09 et 13 à 18, RULE-AUTO, CONC-04 | S3-04 | ☑ |
 | Angle A rejeu pas à pas depuis la BDD | jeu | S3-07 | ☐ |
 | B5 SASS maison, tokens en maps → CSS custom props | frameworks/nyx-sass ([nyx-sass.md § 11](../architecture/nyx-sass.md#11-écarts-entre-la-conception-et-le-code-s1-14-35), 32 contrôles de compilation) | S1-14 | ☑ |
 | B5 ≥ 5 mixins (dont breakpoints), ≥ 3 fonctions, utilitaires en boucles | idem (9 mixins, 7 fonctions, 94 classes utilitaires) | S1-14 | ☑ |

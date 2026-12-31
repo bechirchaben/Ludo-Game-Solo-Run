@@ -146,8 +146,9 @@ $cell: var(--ludo-cell-size);
 // ---------------------------------------------------------------- Actions du tour
 .ludo-actions { display: flex; flex-direction: column; gap: nyx.space(3); > * { margin: 0; } }
 .ludo-actions__text { font-weight: var(--nyx-font-weight-bold); }
-// Dé et temps restant sur une ligne ; le temps ne bouge pas quand le nom du joueur change.
-.ludo-actions__state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: nyx.space(3); }
+// Dé et temps restant toujours sur une ligne : sous 10 s, l'icône d'avertissement ne doit pas faire
+// descendre les boutons. Sa place est réservée, et c'est le texte du dé qui se replie.
+.ludo-actions__state { display: flex; align-items: center; justify-content: space-between; gap: nyx.space(3); > .ludo-die-row { min-inline-size: 0; } > .nyx-countdown { flex: none; min-inline-size: 7rem; } }
 .ludo-actions__warning { display: flex; gap: nyx.space(2); font-weight: var(--nyx-font-weight-bold); > .ludo-icon { flex: none; color: nyx.color(danger); } }
 // Capacité et cible (L9).
 .ludo-ability, .ludo-targets { display: flex; flex-direction: column; gap: nyx.space(3); > p { margin: 0; } }

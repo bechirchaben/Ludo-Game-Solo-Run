@@ -484,9 +484,9 @@ paths:
         - En salle d'attente : la participation est supprimée ; si l'hôte part, le rôle passe au joueur arrivé
           le plus tôt ; la salle est annulée s'il ne reste personne.
         - Partie en cours : le joueur passe `abandoned` (règles § 9.2). **Toujours accepté**, sans contrôle
-          de version (concurrence.md, C7). **Livré avec S3-04** : d'ici là, quitter une partie lancée
-          répond 409 `GAME_ALREADY_STARTED`.
-        **Idempotente** : quitter une partie que l'on a déjà quittée renvoie 204.
+          de version (concurrence.md, C7). Ses personnages et ses pièges quittent le plateau ; il peut
+          rejoindre une autre partie et garde la lecture de celle-ci. Dernier joueur actif : il gagne (S3-04).
+        **Idempotente** : quitter une partie déjà quittée, ou terminée, renvoie 204.
       parameters:
         - $ref: '#/components/parameters/GameId'
       responses:
@@ -509,9 +509,9 @@ paths:
         - Version inchangée → **304** sans corps (lecture d'un entier, sans verrou).
         - Sinon → **200** avec la **projection** de l'état **pour le joueur qui demande** : sa main seulement,
           le nombre de cartes des autres, jamais l'ordre des paquets (règles § 10, risque R08).
-        Avec le minuteur (S3-04, pas encore livré), le serveur vérifiera l'échéance avant de répondre
-        (« vérifiée deux fois », concurrence.md § 2.4) : si elle est dépassée, il jouera l'action automatique,
-        ce qui créera une nouvelle version.
+        Le serveur vérifie l'échéance (`turnDeadline`) avant de répondre (« vérifiée deux fois »,
+        concurrence.md § 2.4) : si elle est dépassée, il joue l'action automatique, ce qui crée une
+        nouvelle version (S3-04).
         Réservée aux membres de la partie (`NOT_A_MEMBER`) ; une partie terminée reste lisible par ses membres.
       parameters:
         - $ref: '#/components/parameters/GameId'
@@ -551,15 +551,16 @@ paths:
         Paquet Sombre répondent 422 `INVALID_TARGET` jusqu'à S3-08). Le client n'envoie qu'une intention : un champ en trop
         (une valeur de dé, par exemple) est ignoré.
 
-        Ordre des contrôles, sous verrou de la partie (`SELECT … FOR UPDATE`) :
+        Échéance du minuteur dépassée → l'action automatique est jouée d'abord, dans sa propre transaction
+        (S3-04) ; l'action reçue arrive alors avec une version périmée.
+        Ordre des contrôles ensuite, sous verrou de la partie (`SELECT … FOR UPDATE`) :
         1. partie inconnue → 404 ; demandeur non membre → 403 `NOT_A_MEMBER` ;
         2. clé d'idempotence déjà enregistrée → **200** avec l'état actuel, sans nouvel effet (X17) ;
            même clé mais intention différente → 422 `IDEMPOTENCY_KEY_REUSED` ;
-        3. échéance du minuteur dépassée → action automatique d'abord (S3-04) ;
-        4. partie pas en cours → 409 `GAME_NOT_IN_PROGRESS` (X2) ;
+        3. partie pas en cours → 409 `GAME_NOT_IN_PROGRESS` (X2) ;
            `expectedVersion` ≠ version courante → 409 `STALE_VERSION` (X3) ;
-        5. moteur de règles → 403 / 409 / 422 (X1 à X16) ;
-        6. écriture des événements (`moves`), version + 1, COMMIT, puis webhooks éventuels.
+        4. moteur de règles → 403 / 409 / 422 (X1 à X16) ;
+        5. écriture des événements (`moves`), version + 1, COMMIT, puis webhooks éventuels.
 
         Chaque refus 403, 409 ou 422 est **journalisé** (`action_logs`), sans le corps reçu.
         Clé absente ou mal formée → 422 `VALIDATION_FAILED` (champ `idempotencyKey`).

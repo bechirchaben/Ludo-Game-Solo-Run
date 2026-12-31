@@ -60,6 +60,7 @@
 | 29/12/2026 | 34 — Passifs et parcours Chrome (S3-01) | §4 : ajout de §4.37 « Les passifs des quatre personnages » ; §9 : questions 127 à 130 |
 | 31/12/2026 | 35 — Capacités actives (S3-02) | Choix des passifs validés ; ajout de §4.38 « Les capacités actives : proposer et vérifier avec la même liste » ; §4.37 mis à jour ; §9 : questions 131 à 136 |
 | 31/12/2026 | 36 — Cartes et pièges (S3-03) | Choix des capacités validés ; ajout de §4.39 « Les cartes et les pièges : des effets qui durent » ; §4.37 et §4.38 mis à jour ; §9 : questions 137 à 143 |
+| 31/12/2026 | 37 — Minuteur et abandon (S3-04) | Règles des cartes et limite de 40 tours validées ; ajout de §4.40 « Le minuteur : faire avancer une partie sans personne » ; §9 : questions 144 à 150 |
 
 ## Sommaire
 
@@ -2473,6 +2474,53 @@ Presque toutes les cartes font reculer quelqu'un. Les autres parties s'arrêtent
 
 **Limites.** *Éclipse* et le Paquet Sombre attendent S3-08. Neuf cas limites ne sont pas dans le règlement : je les ai déduits et notés dans [regles-du-jeu.md § 6.2](docs/conception/regles-du-jeu.md#62-paquet-jour-30-cartes).
 
+### 4.40 Le minuteur : faire avancer une partie sans personne (S3-04)
+
+**Le problème.** Chaque décision doit être prise en 30 secondes. Sinon, le serveur joue à la place du joueur. Mais PHP ne tourne pas en continu : il se réveille pour répondre à une requête, puis s'arrête. Il ne peut pas « attendre 30 secondes ».
+
+**La solution : une heure, pas un chronomètre.** La base garde l'heure limite de la décision (`games.turn_deadline`). Rien ne sonne. On compare cette heure à l'heure actuelle à chaque occasion :
+
+| Qui regarde l'heure | Quand | Retard |
+|---|---|---|
+| Un joueur qui interroge l'état | Une demi-seconde après l'échéance, grâce au réveil du client | Moins d'une seconde |
+| Une action ou un abandon | Avant d'être traité | Aucun |
+| `timers:tick`, lancée par le planificateur | Toutes les 15 secondes | 15 secondes au plus |
+
+La troisième ligne sert quand tous les onglets sont fermés. Sans elle, la partie resterait figée et ses joueurs ne pourraient jamais en rejoindre une autre.
+
+**Une seule action automatique, même à quatre.** À l'échéance, les quatre navigateurs interrogent presque ensemble. Chacun voit l'heure dépassée. L'heure est donc vérifiée **deux fois** :
+
+```php
+$room = $this->rooms->lockById($gameId);                 // 1. un seul entre à la fois
+if ($room === null || !$this->timer->isDue($room['turnDeadline'])) {
+    return false;                                        // 2. un autre a déjà joué
+}
+$this->record($room, $this->engine->timeout($state), null);
+```
+
+Le premier obtient le verrou, joue, et repousse l'échéance de 30 secondes. Les suivants attendent, relisent l'échéance, voient qu'elle est dans le futur et ne font rien. CONC-04 le vérifie avec sept vraies requêtes simultanées.
+
+**Deux transactions, pas une.** Un joueur envoie son coup à la 31e seconde. Le serveur joue l'action automatique, puis refuse le coup avec un 409. Un refus annule la transaction en cours. Si l'action automatique était dedans, elle serait annulée aussi, et le joueur suivant recommencerait la même chose. Elle a donc sa propre transaction, terminée avant de traiter le coup.
+
+**Le nouveau délai.** Il part du moment où l'action automatique est jouée. S'il partait de l'ancienne échéance, un planificateur en retard de 14 secondes n'en laisserait que 16 au joueur suivant.
+- L'abandon d'un autre joueur ne change pas l'échéance : sinon, un départ offrirait 30 secondes au joueur au trait.
+- Ma première version comparait « le tour avant » et « le tour après » pour savoir si la décision était nouvelle. C'était faux : si l'adversaire est dans une fosse, son tour est passé et le même joueur rejoue. Les deux tours sont identiques, et il n'aurait pas eu de nouveau délai. Le test SYNC-17 couvre ce cas.
+
+**Présent, absent, exclu.** Un tour entièrement automatique ajoute 1 au compteur du joueur. Une seule vraie décision le remet à zéro. À 3, il est exclu : ses personnages et ses pièges quittent le plateau, la partie continue. Les autres voient « Absent (2 tours automatiques) ». Le joueur concerné est averti avant le tour qui l'exclurait.
+
+**Le compte à rebours.** `Countdown` (nyx-js) reçoit l'échéance et une fonction `now` qui rend l'heure **du serveur** : l'heure du poste plus l'écart mesuré à chaque réponse. Une horloge fausse de deux minutes ne change donc rien.
+- Un lecteur d'écran n'entend pas chaque seconde. Il entend « Il vous reste 10 secondes » (annonce polie, qui attend la fin de la phrase en cours), puis « Plus que 5 secondes » (annonce immédiate). Seul le joueur qui doit décider est prévenu.
+- La couleur n'est pas seule : une icône apparaît, et le nombre est écrit.
+
+**Abandonner.** Le bouton est dans l'en-tête. Pendant une partie, la navigation et « Se déconnecter » disparaissent, car un clic par erreur coûterait des tours. La confirmation met le focus sur « Continuer la partie », le choix sans conséquence, et Échap annule. Le serveur accepte toujours un abandon, sans vérifier la version : on ne refuse pas à quelqu'un de partir. Le joueur parti peut regarder la partie, sans main.
+
+**Une fenêtre qui changerait de sens.** Imagine la confirmation « Quitter la salle ? » ouverte au moment où l'hôte lance la partie. Sans précaution, elle deviendrait « Abandonner la partie ? », et le clic déjà lancé ferait perdre. `leaveMode()` dit si un départ libère une place, abandonne, ou ne veut rien dire ; quand la réponse change, la fenêtre se ferme. Il reste un cas : le clic part avant que le navigateur ne sache que la partie a commencé. C'est alors un abandon.
+
+**Les boutons qui descendent.** Une capture à 5 secondes de la fin a montré que l'icône d'avertissement prenait de la place : le temps passait à la ligne et « Lancer le dé » descendait de 52 px, au moment où le joueur se dépêche. La place de l'icône est maintenant réservée.
+- J'avais ajouté un contrôle au parcours Chrome. Il réussissait, mais aussi **avant** la correction : à cet endroit du parcours, le texte du dé est plus court et rien ne débordait. Un test qu'on n'a jamais vu échouer ne prouve rien. Je l'ai retiré et j'ai mesuré la position avec l'ancien style, puis le nouveau.
+
+**Limites.** Un joueur qui revient après la fermeture de tous les onglets peut attendre jusqu'à 15 secondes l'action automatique en retard. Le décalage des boutons a été mesuré à la main ; la CI ne le surveille pas.
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -2905,3 +2953,10 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 141. Pourquoi la carte n'est-elle pas un grand bouton ? (Un bouton fait disparaître les titres qu'il contient pour un lecteur d'écran. La carte garde son titre, avec un bouton « Jouer » dedans.)
 142. As-tu équilibré ton jeu ? (Je l'ai mesuré : avec les cartes, moins de la moitié des parties simulées sont gagnées avant 40 tours, contre plus de 90 % sans. Le classement donne toujours un gagnant. La simulation vise au hasard, donc elle ne remplace pas de vraies parties.)
 143. Pourquoi une carte est-elle visible mais injouable ? (Éclipse déclenche la nuit, pas encore livrée. La laisser jouer la ferait perdre sans effet ; l'écran dit pourquoi elle attend.)
+144. Comment fais-tu un minuteur avec PHP, qui ne tourne pas en continu ? (Je stocke l'heure limite. Chaque interrogation, chaque action et une commande toutes les 15 secondes la comparent à l'heure actuelle.)
+145. Quatre joueurs interrogent en même temps à l'échéance : combien d'actions automatiques ? (Une. L'échéance est relue après avoir obtenu le verrou ; le premier l'a déjà repoussée.)
+146. Que se passe-t-il si tout le monde ferme son navigateur ? (`timers:tick` joue à leur place. Après 3 tours automatiques, chacun est exclu, et la partie se termine quand il n'en reste qu'un.)
+147. Un joueur peut-il tricher en changeant l'heure de son ordinateur ? (Non. L'échéance est vérifiée avec l'heure du serveur. L'heure du poste ne sert qu'à l'affichage, corrigée de l'écart.)
+148. Pourquoi l'abandon n'a-t-il pas de contrôle de version ? (Un départ reste valable quel que soit l'état de la partie. S'il arrive avant un coup simultané, c'est le coup qui est refusé.)
+149. Comment un joueur aveugle sait-il que le temps passe ? (Deux annonces seulement, à 10 et 5 secondes, et seulement quand c'est à lui de jouer. La seconde interrompt la lecture.)
+150. Pourquoi l'action automatique a-t-elle sa propre transaction ? (Le coup en retard est refusé, et un refus annule sa transaction. Dans la même, l'action automatique serait annulée avec lui.)

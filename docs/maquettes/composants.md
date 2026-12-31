@@ -220,6 +220,7 @@ Cinq composants génériques ont un comportement qui serait réécrit à chaque 
 - **Contenu** : la phase en mots (« Phase Action : jouez au plus une carte et une capacité, puis lancez le dé »), le compte à rebours (G12) et les boutons des trois types d'actions de l'angle A : « Jouer une carte » (renvoie à la main), « Capacité… » (choix du personnage puis de la cible), « Lancer le dé » (`--primary`).
 - **États** : hors de son tour, tous les boutons sont absents et la phrase dit qui joue ; capacité déjà utilisée (`aria-disabled` + raison) ; requête en cours (chargement, aucun double envoi possible).
 - **Élément** : `role="group"` nommé « Actions du tour » (pas `toolbar`, pour garder la tabulation habituelle).
+- **Minuteur (S3-04)** : dé et temps restant sur une même ligne, avec la place de l'icône d'avertissement réservée : les boutons ne bougent pas quand elle apparaît.
 
 ### L9 — Choix de la cible `.ludo-targets` · `TargetPicker`
 - **Usage** : une carte ou une capacité qui demande une cible. Les cibles possibles sont calculées par le module de règles du client (l'aperçu), puis revérifiées par le serveur.
@@ -321,5 +322,5 @@ Lecture rapide : E1 couvre les deux routes `/connexion` et `/inscription` ; E2 a
 - **S0-19** : maquettes fil de fer des 7 écrans, construites uniquement avec ces composants (vérification par la matrice du § 5).
 - **S1-14 / S2-10** : tokens puis blocs `nyx-` ; composants `src/ui/` de nyx-js (D3).
 - **S2-09** : livré ; plateau (L1 à L3), dé (L6), main en lecture seule (L7), coups possibles (L10), journal (L11). Sur mobile, l'ordre est plateau, actions, main, joueurs, journal.
-- **S2-10** : livré ; les 14 blocs `nyx-` et les 5 composants de `src/ui/`. Écarts : [nyx-sass.md § 12](../architecture/nyx-sass.md#12-écarts-entre-la-conception-et-le-code-des-composants-s2-10-47) et [nyx-js.md § 6.5](../architecture/nyx-js.md#65-les-composants-dinterface-srcui-s2-10-47). `Tabs`, `Countdown` et `Disclosure` attendent leurs écrans (S3-04 et suivants).
+- **S2-10** : livré ; les 14 blocs `nyx-` et les 5 composants de `src/ui/`. Écarts : [nyx-sass.md § 12](../architecture/nyx-sass.md#12-écarts-entre-la-conception-et-le-code-des-composants-s2-10-47) et [nyx-js.md § 6.5](../architecture/nyx-js.md#65-les-composants-dinterface-srcui-s2-10-47). `Countdown` est utilisé depuis S3-04 ; `Tabs` et `Disclosure` attendent leurs écrans.
 - **S4-04** : audit RGAA ; chaque fiche ci-dessus sert de liste de contrôle (rôle, clavier, annonces).

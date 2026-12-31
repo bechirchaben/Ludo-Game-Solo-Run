@@ -762,3 +762,15 @@
 - **Analyse critique** :
   - Le règlement ne couvre pas tous les cas limites : l'IA en a déduit neuf, à valider par le titulaire.
   - Les cartes allongent nettement les parties. La simulation joue une carte dès que possible et la vise au hasard : elle donne un ordre de grandeur, pas la durée d'une vraie partie.
+
+**Session 37 — Minuteur, action automatique et abandon (S3-04)** :
+- **Prompt** : « oui, fusionne la PR #140 et passe au ticket S3-04 ».
+- **Résultat** : échéance de 30 s tenue par le serveur, commande `timers:tick`, abandon, compte à rebours et annonces, joueurs absents ou exclus.
+- **Vérification** : tests PHP avec PostgreSQL, requêtes simultanées contre une vraie pile, parcours Chrome à trois joueurs, 26 mutants, captures relues à 1280 et 360, en clair et en sombre.
+- **Corrections** :
+  - l'IA reconnaissait une « nouvelle décision » en comparant les tours : faux quand l'adversaire passe le sien et que le même joueur rejoue. Elle se fie maintenant à la liste des événements ;
+  - les nouveaux cas de test portaient des numéros SYNC déjà réservés à d'autres scénarios : renumérotés ;
+  - une capture a montré que les boutons descendaient de 52 px sous 10 s. Un premier contrôle automatique passait avec et sans le défaut : retiré, puis remplacé par une mesure avec l'ancien et le nouveau style.
+- **Analyse critique** :
+  - Un test qui passe ne prouve rien tant qu'on ne l'a pas vu échouer sur le défaut visé.
+  - Le décalage des boutons n'est pas surveillé par la CI ; il est seulement mesuré à la main.

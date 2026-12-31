@@ -90,15 +90,15 @@ flowchart LR
 
 | Commande | Fréquence | Ticket qui la livre |
 |---|---|---|
-| `bin/nyx timers:tick` | toutes les 15 s | S3-04 |
+| `bin/nyx timers:tick` | toutes les 15 s | **Livrée** avec S3-04 |
 | `bin/nyx rooms:expire` | toutes les 5 min (transition P6 de [machines-a-etats.md](../conception/machines-a-etats.md) : 30 min sans événement) | **Livrée** avec S2-05, salle d'attente (rattachement déduit : aucun ticket ne la nomme) |
 | `bin/nyx webhooks:retry` | toutes les minutes : nouvel essai après 1, 5, 15 puis 60 min, 5 tentatives au plus | **Livrée** avec S2-12 |
 | `bin/nyx purge` | une fois par jour (au démarrage, puis à chaque changement de date UTC) | S3-14 |
 
 - Tant que `bin/nyx` n'existe pas (S1-08), le service attend sans rien lancer.
 - Une commande en échec n'est signalée qu'**une fois**, puis une seconde fois quand elle refonctionne. Les journaux ne sont donc pas inondés toutes les 15 s par une commande pas encore écrite.
-- Au tout premier démarrage, avant `bin/nyx migrate`, `rooms:expire` et `webhooks:retry` échouent une fois (tables absentes). C'est attendu : le journal indique « fonctionne de nouveau » à leur premier passage réussi.
-- Ce qu'une commande affiche est repris dans le journal. **Règle pour S3-04** : `timers:tick` ne doit rien afficher quand il n'a rien fait.
+- Au tout premier démarrage, avant `bin/nyx migrate`, `timers:tick`, `rooms:expire` et `webhooks:retry` échouent une fois (tables absentes). C'est attendu : le journal indique « fonctionne de nouveau » à leur premier passage réussi.
+- Ce qu'une commande affiche est repris dans le journal. `timers:tick` n'affiche donc rien quand il n'a rien fait.
 - `sleep … & wait` : le signal d'arrêt est traité immédiatement (arrêt mesuré : 4 s, contre 10 s si Docker devait forcer l'arrêt).
 - Lancer deux fois la même commande en même temps est sans danger : chaque commande verrouille la partie et re-teste l'échéance ([concurrence.md § 2.4](../donnees/concurrence.md)).
 

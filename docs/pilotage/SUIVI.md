@@ -6,17 +6,17 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 31/12/2026 (session 39) |
-| **Sprint en cours** | Sprint 3 — S3-06 en revue, S3-01 à S3-05 terminés ; Sprint 2 clos à 13 tickets sur 13 ([revue](revues/sprint-2.md)) ; Sprint 1 clos à 16 sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 31/12/2026 (session 40) |
+| **Sprint en cours** | Sprint 3 — S3-07 en revue, S3-01 à S3-06 terminés ; Sprint 2 clos à 13 tickets sur 13 ([revue](revues/sprint-2.md)) ; Sprint 1 clos à 16 sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | Démonstration intégrée J4 et v0.3.0 le 12/01 (tags v0.2.0 posés le 29/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S3-06** (#56) : valider les points déduits, voir [decisions.md](decisions.md), et fusionner la PR.
+1. **S3-07** (#57) : valider les points déduits, voir [decisions.md](decisions.md), et fusionner la PR.
 2. **S0-01** (#1, action C1 de la rétrospective du Sprint 2) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md. **Échéance : aujourd'hui, 31/12.**
-3. **S3-07** (#57) : rejeu pas à pas, et le bouton « Revoir » de l'écran de fin et de l'historique. Avant S3-09 : écoute avec NVDA et Firefox (action C2).
+3. **S3-08** (#58) : Tour Nocturne, cycle jour et nuit. Avant S3-09 : écoute avec NVDA et Firefox (action C2).
 4. **Points laissés par les Sprints 1 et 2** :
    - commande `purge` (S3-14) à livrer : le planificateur la signale absente, en une ligne ;
    - limite générale de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) : posée sur le profil et le salon ; à poser sur chaque nouvelle route ;
@@ -27,6 +27,19 @@
 5. **Actions reconduites du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 40 — 31/12/2026 — Rejeu pas à pas (S3-07)
+**Fait** :
+- **Ouverture.** PR #143 fusionnée (#56 terminé), choix de la fin de partie et du classement validés, CI de `main` verte ; #57 passé en cours, branche `feat/57-rejeu`.
+- **Serveur** : [GameReplay.php](../../apps/ludo/api/src/Game/GameReplay.php) rejoue `moves` avec le réducteur de la partie, et refuse un historique qui ne redonne pas le classement enregistré ; projection du plateau partagée avec la partie en cours ([BoardProjection.php](../../apps/ludo/api/src/Game/BoardProjection.php)).
+- **Écran** : page `/salle/:id/rejeu` ([replay-page.js](../../apps/ludo/web/src/pages/replay-page.js)), curseur, début, précédent, lecture et pause, suivant, fin ; flèche et contour du dernier coup ; liens « Revoir » dans l'historique et l'écran de fin.
+- **Tests** : INT-REPLAY-01 à 05, JS-REPLAY-01 à 05, section « Rejeu » du parcours Chrome ; 43 mutants, 42 détectés, le dernier est équivalent. Une partie entière jouée par l'API : 223 états relevés, aucun écart avec le rejeu.
+
+**En cours** : PR de S3-07 en revue.
+
+**Prochaine étape** : valider les points déduits, fusionner, puis S3-08.
+
+**Blocages** : Docker Desktop ne répond plus sur le poste ; pile Docker vérifiée par la CI. Message de validation de S0-01 à envoyer aujourd'hui.
 
 ### Session 39 — 31/12/2026 — Fin de partie, revanche et classement (S3-06)
 **Fait** :

@@ -800,3 +800,15 @@
   - Le ticket citait INT-GAME-01 à 03, déjà utilisés par S3-04 : l'IA a pris les numéros suivants au lieu d'écraser l'existant.
   - Deux mutants survivent parce qu'ils ne changent rien au résultat ; ils ont été examinés un par un, pas écartés d'office.
   - L'IA a ajouté des champs au contrat d'API : ils sont signalés comme points à valider.
+
+**Session 40 — Rejeu pas à pas (S3-07)** :
+- **Prompt** : « oui, fusionne la PR #143 et passe au ticket S3-07 ».
+- **Résultat** : route du rejeu, page de rejeu au clavier, liens « Revoir ».
+- **Vérification** : tests PHP avec PostgreSQL, tests JS, 43 mutants, parcours Chrome, partie entière jouée par l'API puis comparée à son rejeu, captures relues à 1280, 360 et 320, en clair et en sombre.
+- **Corrections** :
+  - un mutant a survécu : aucun test ne couvrait une page qui s'arrête un coup avant la fin. Cas ajouté ;
+  - une capture à 360 a montré le bouton « Fin » seul sur une deuxième ligne : cinq colonnes égales ;
+  - le parcours modifie des parties dans la base : leur rejeu est refusé, à juste titre. Le script vérifie ce refus, puis rejoue la revanche, qu'il ne modifie pas.
+- **Analyse critique** :
+  - Vérifier seulement l'état final aurait laissé passer une étape fausse au milieu : le test compare chaque étape.
+  - Se taire pendant la lecture automatique est un choix de l'IA, à confirmer par une écoute avec NVDA.

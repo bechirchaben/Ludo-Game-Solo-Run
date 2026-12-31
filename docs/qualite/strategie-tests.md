@@ -64,7 +64,7 @@ Chaque critère d'acceptation d'une user story (format « Étant donné… quand
 | US-15 | Chat | INT, JS, SYNC, SEC | `INT-CHAT-01` et `-02` (accès, 280 caractères, filtrage, 429), `SYNC-04`, `JS-CHAT-01` à `-04` ; section « Discussion » du parcours Chrome : HTML affiché en texte brut chez 3 joueurs (risque R09) ; S3-05 |
 | US-16 | Signaler un message | INT, SEC | `INT-CHAT-03` (signalement compté une fois ; webhook émis, signé et journalisé), `CONC-06` (deux signalements simultanés), section « Discussion » du parcours Chrome (signalement au clavier) ; S3-05 |
 | US-17 | Classement et revanche | INT, JS, CONC, A11Y, REC | `RULE-END-01` à `03` (victoire, limite, départs ; S2-07), `INT-GAME-04` à `-08` (statistiques, revanche, refus, réponses, invitations fermées), `JS-RESULT-01` à `-07` (écran de fin, invitations), `CONC-07` (revanches simultanées), section « Fin de partie et revanche » du parcours Chrome ; S3-06. Reste `A11Y-END` (écoute) et `REC-02`. Le ticket annonçait `INT-GAME-01` à `-03`, déjà pris par l'abandon (US-14) |
-| US-18 | Rejeu pas à pas | INT, RULE, A11Y | `RULE-REPLAY-01` et `02` (60 parties rejouées, état identique après chaque événement ; S2-07), `INT-REPLAY` (état final reconstruit identique, sans tirage), `A11Y-REPLAY` (pause, annonces) |
+| US-18 | Rejeu pas à pas | INT, RULE, A11Y | `RULE-REPLAY-01` et `02` (60 parties rejouées, état identique après chaque événement ; S2-07), `INT-REPLAY-01` à `-05` (chaque étape = état relevé pendant la partie, sans tirage ; secrets ; pages ; refus ; historique incomplet), `JS-REPLAY-01` à `-05` (récit, commandes, lecture, pause, annonces), section « Rejeu » du parcours Chrome (clavier, état final) ; S3-07. Reste `A11Y-REPLAY` (écoute) |
 | US-19 | Modération sans tout lire | REC-NC, INT, SEC | `REC-NC-01` (signalé 3 fois → masqué), `INT-AI` (repli si l'IA ne répond pas en 5 s), `INT-HMAC-01` à `03`, `INT-ADMIN-01` à `04` (S2-12) |
 | US-20 | Récapitulatif hebdomadaire | REC-NC | `REC-NC-02` (déclenchement du lundi, route d'administration à clé), `INT-ADMIN-05` (statistiques ; S2-12) |
 | US-21 | Export et suppression | INT, SEC | `INT-GDPR` (export sans données d'autrui, anonymisation), `SEC-AUTHZ` |
@@ -84,7 +84,7 @@ Chaque risque de [risques.md](../conception/risques.md) a au moins un type de te
 | R04 Double clic, requête rejouée | 6 | INT | Même clé d'idempotence deux fois : un coup en base, deux réponses identiques (`INT-X17-01`), même en parallèle (`CONC-03`) ; S2-08. Côté client : une clé par intention (`JS-GAME-06`, S2-09) |
 | R05 Joueur absent | 6 | SYNC, RULE | Échéance dépassée sans requête : action automatique ; 3 tours automatiques : exclusion |
 | R06 Divergence aperçu / serveur | 4 | RULE | Le fichier de cas partagé passe à l'identique en PHP et en JS |
-| R07 Rejeu infidèle | 6 | INT | État final reconstruit = état final enregistré, sans aucun tirage |
+| R07 Rejeu infidèle | 6 | INT | État final reconstruit = état final enregistré, sans aucun tirage (`INT-REPLAY-01`) ; l'API refait cette comparaison à chaque lecture et refuse un écart (`INT-REPLAY-05`) |
 | R08 Fuite de la main adverse | 6 | INT, SEC | État lu par A : aucune carte de B ; aucune réponse avec `password`, `token` ou l'e-mail d'autrui |
 | R09 XSS | 9 | JS, SEC, REC | `JS-H` : une chaîne `<img onerror>` devient un nœud texte ; recette : chat et pseudonyme affichés en texte brut ; en-tête CSP présent |
 | R10 Injection SQL | 6 | INT, STAT | Code `' OR 1=1 --` : 404 normal ; `grep` : aucune requête par concaténation |

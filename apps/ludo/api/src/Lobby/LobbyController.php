@@ -34,17 +34,12 @@ final class LobbyController
 
     private const ONLINE_LIMIT = 50;
 
-    private const MAX_SEATS = 4;
-
-    /** Essais de tirage d'un code libre ; une collision est déjà très improbable. */
-    private const CODE_ATTEMPTS = 5;
-
     private const NO_STORE = ['Cache-Control' => 'no-store'];
 
     public function __construct(
         private readonly Validator $validator,
         private readonly GameRoomRepositoryInterface $rooms,
-        private readonly InviteCodeGeneratorInterface $codes,
+        private readonly RoomEntry $entry,
         private readonly GameViewBuilder $views,
         private readonly RoomTransaction $transaction,
         private readonly ClockInterface $clock,
@@ -85,14 +80,11 @@ final class LobbyController
             'visibility' => ['required', 'string', new InRule(['public', 'private'])],
         ]);
         $visibility = $data['visibility'] === 'private' ? 'private' : 'public';
-        $now = $this->clock->now();
 
-        $gameId = $this->transaction->run(function () use ($userId, $visibility, $now): int {
+        $gameId = $this->transaction->run(function () use ($userId, $visibility): int {
             $this->rooms->lockPlayer($userId);
-            $this->refuseIfAlreadyPlaying($userId);
-            $code = $visibility === 'private' ? $this->unusedCode() : null;
 
-            return $this->rooms->create($userId, $visibility, $code, $now);
+            return $this->entry->open($userId, $visibility);
         });
 
         return JsonResponse::fromData($this->views->build($gameId, $userId), 201, self::NO_STORE + ['Location' => '/api/games/' . $gameId . '/state']);
@@ -123,9 +115,8 @@ final class LobbyController
         }
         $byCode = is_string($data['code'] ?? null) ? $data['code'] : null;
         $byId = is_numeric($data['gameId'] ?? null) ? (int) $data['gameId'] : null;
-        $now = $this->clock->now();
 
-        $gameId = $this->transaction->run(function () use ($userId, $byCode, $byId, $now): int {
+        $gameId = $this->transaction->run(function () use ($userId, $byCode, $byId): int {
             $this->rooms->lockPlayer($userId);
             $game = $byCode !== null ? $this->rooms->lockByCode($byCode) : $this->rooms->lockById((int) $byId);
             $member = $game !== null && $this->rooms->isActiveMember($game['id'], $userId);
@@ -140,37 +131,11 @@ final class LobbyController
             if ($game['status'] === 'in_progress') {
                 throw HttpException::conflict('GAME_ALREADY_STARTED', 'Cette partie a déjà commencé.');
             }
-            $this->refuseIfAlreadyPlaying($userId);
-            $free = array_values(array_diff(range(1, self::MAX_SEATS), $this->rooms->takenSeats($game['id'])));
-            if ($free === []) {
-                throw HttpException::conflict('GAME_FULL', 'Cette salle est complète : 4 joueurs au plus.');
-            }
-            $this->rooms->addPlayer($game['id'], $userId, $free[0], $now);
+            $this->entry->admit($game['id'], $userId);
 
             return $game['id'];
         });
 
         return JsonResponse::fromData($this->views->build($gameId, $userId), 200, self::NO_STORE);
-    }
-
-    private function refuseIfAlreadyPlaying(int $userId): void
-    {
-        $current = $this->rooms->unfinishedGameOf($userId);
-        if ($current !== null) {
-            throw HttpException::conflict('ALREADY_IN_GAME', 'Vous êtes déjà dans une partie.', ['gameId' => $current]);
-        }
-    }
-
-    /** Code qu'aucune partie n'utilise, même terminée (contrainte UNIQUE de `games.code`). */
-    private function unusedCode(): string
-    {
-        for ($attempt = 0; $attempt < self::CODE_ATTEMPTS; ++$attempt) {
-            $code = $this->codes->generate();
-            if (!$this->rooms->codeExists($code)) {
-                return $code;
-            }
-        }
-
-        throw new \RuntimeException('Aucun code d\'invitation libre après ' . self::CODE_ATTEMPTS . ' tirages.');
     }
 }

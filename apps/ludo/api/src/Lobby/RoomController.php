@@ -42,6 +42,7 @@ final class RoomController
     public function __construct(
         private readonly Validator $validator,
         private readonly GameRoomRepositoryInterface $rooms,
+        private readonly InvitationRepositoryInterface $invitations,
         private readonly GameRepositoryInterface $games,
         private readonly GameViewBuilder $views,
         private readonly InitialDealer $dealer,
@@ -97,6 +98,7 @@ final class RoomController
             $earliest = $this->rooms->earliestMember($gameId);
             if ($earliest === null) {
                 $this->rooms->cancel($gameId, $this->clock->now());
+                $this->invitations->expire($gameId);
 
                 return;
             }
@@ -130,6 +132,7 @@ final class RoomController
             $deal = $this->dealer->deal($this->games->decks(), $seats, $this->dealer->drawFirstSeat($seats));
             $opening = $this->engine->start($deal);
             $this->games->start($gameId, $opening, $this->timer->next($opening, null), $this->clock->now());
+            $this->invitations->expire($gameId);
         });
 
         return JsonResponse::fromData($this->views->build($gameId, $userId), 200, self::NO_STORE);

@@ -157,6 +157,30 @@ final class DatabaseGameRepository implements GameRepositoryInterface
         ], $rows)];
     }
 
+    /** Une seule requête : `FILTER` compte chaque sorte d'événement dans le même parcours. */
+    public function statistics(int $gameId): array
+    {
+        $rows = $this->db->select(
+            'SELECT gp.seat,
+                    COUNT(*) FILTER (WHERE m.type = \'piece_moved\' AND jsonb_typeof(m.params->\'captured\') = \'object\') AS captures,
+                    COUNT(*) FILTER (WHERE m.type = \'card_played\') AS cards_played,
+                    COUNT(*) FILTER (WHERE m.type = \'ability_used\') AS abilities_used
+               FROM game_players gp
+               LEFT JOIN moves m ON m.game_id = gp.game_id AND m.user_id = gp.user_id
+              WHERE gp.game_id = :game
+              GROUP BY gp.seat
+              ORDER BY gp.seat',
+            ['game' => $gameId],
+        );
+
+        return array_map(static fn (array $row): array => [
+            'seat' => self::int($row['seat'] ?? null),
+            'captures' => self::int($row['captures'] ?? null),
+            'cardsPlayed' => self::int($row['cards_played'] ?? null),
+            'abilitiesUsed' => self::int($row['abilities_used'] ?? null),
+        ], $rows);
+    }
+
     public function recentEvents(int $gameId, int $limit): array
     {
         $rows = $this->db->select(

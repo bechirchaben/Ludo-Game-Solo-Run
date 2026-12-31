@@ -69,6 +69,11 @@ final class RacingGameRepository implements GameRepositoryInterface
         return $this->inner->result($gameId);
     }
 
+    public function statistics(int $gameId): array
+    {
+        return $this->inner->statistics($gameId);
+    }
+
     public function recentEvents(int $gameId, int $limit): array
     {
         return $this->inner->recentEvents($gameId, $limit);

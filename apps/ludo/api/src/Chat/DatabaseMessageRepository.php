@@ -79,8 +79,7 @@ final class DatabaseMessageRepository implements MessageRepositoryInterface
             'SELECT m.game_id, m.user_id, m.ai_verdict,
                     EXISTS (SELECT 1 FROM game_players gp WHERE gp.game_id = m.game_id AND gp.user_id = :user) AS is_member
                FROM messages m
-              WHERE m.id = :id
-                FOR UPDATE OF m',
+              WHERE m.id = :id',
             ['id' => $messageId, 'user' => $userId],
         );
 

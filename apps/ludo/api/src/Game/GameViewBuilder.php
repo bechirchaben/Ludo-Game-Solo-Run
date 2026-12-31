@@ -32,6 +32,7 @@ final class GameViewBuilder
         private readonly GameRoomRepositoryInterface $rooms,
         private readonly GameRepositoryInterface $games,
         private readonly MoveRules $rules,
+        private readonly BoardProjection $boards,
         private readonly ClockInterface $clock,
     ) {
     }
@@ -86,7 +87,7 @@ final class GameViewBuilder
             'turnDeadline' => $room['turnDeadline'] === null ? null : self::instant($room['turnDeadline']),
             'players' => array_values($players),
             'me' => ['seat' => $mySeat, 'hand' => $state->players[$mySeat]['hand'] ?? [], 'lastStolenCard' => $state->players[$mySeat]['stolenCard'] ?? null],
-            'board' => $state === null ? null : self::board($state),
+            'board' => $state === null ? null : $this->boards->of($state),
             'turn' => $state === null ? null : $this->turn($state),
             'recentEvents' => $this->games->recentEvents($gameId, self::RECENT_EVENTS),
             'result' => $room['status'] === 'finished' ? $this->result($gameId, $players) : null,
@@ -103,25 +104,6 @@ final class GameViewBuilder
     private function room(int $gameId): array
     {
         return $this->rooms->room($gameId) ?? throw new \LogicException('Partie introuvable : son existence se vérifie avant la vue.');
-    }
-
-    /**
-     * Plateau visible par tous, pièges posés compris (§ 6.1). Le cycle jour et nuit et les pièges
-     * nocturnes gardent leur valeur de départ jusqu'au Tour Nocturne (S3-08).
-     *
-     * @return array<string, mixed>
-     */
-    private static function board(GameState $state): array
-    {
-        return [
-            'round' => $state->round,
-            'cycle' => ['phase' => 'day', 'dayRounds' => 0, 'nightRoundsLeft' => 0, 'eclipsePending' => false],
-            'pieces' => $state->pieces,
-            'traps' => $state->traps,
-            'nightTraps' => [],
-            // Le nombre de cartes seulement : jamais leur ordre (règles § 10).
-            'decks' => array_map(static fn (array $deck): array => ['drawCount' => count($deck['draw']), 'discardCount' => count($deck['discard'])], $state->decks),
-        ];
     }
 
     /** @return array<string, mixed> tour en cours, avec les coups légaux recalculés */

@@ -61,6 +61,7 @@
 | 31/12/2026 | 35 — Capacités actives (S3-02) | Choix des passifs validés ; ajout de §4.38 « Les capacités actives : proposer et vérifier avec la même liste » ; §4.37 mis à jour ; §9 : questions 131 à 136 |
 | 31/12/2026 | 36 — Cartes et pièges (S3-03) | Choix des capacités validés ; ajout de §4.39 « Les cartes et les pièges : des effets qui durent » ; §4.37 et §4.38 mis à jour ; §9 : questions 137 à 143 |
 | 31/12/2026 | 37 — Minuteur et abandon (S3-04) | Règles des cartes et limite de 40 tours validées ; ajout de §4.40 « Le minuteur : faire avancer une partie sans personne » ; §9 : questions 144 à 150 |
+| 31/12/2026 | 38 — Discussion et signalements (S3-05) | Choix du minuteur et de l'abandon validés ; ajout de §4.41 « La discussion : du texte écrit par des inconnus » ; §9 : questions 151 à 156 |
 
 ## Sommaire
 
@@ -2521,6 +2522,47 @@ Le premier obtient le verrou, joue, et repousse l'échéance de 30 secondes. Les
 
 **Limites.** Une partie que personne ne regarde peut avoir jusqu'à 15 secondes de retard ; dès qu'un joueur revient, sa première interrogation la remet à l'heure. Le décalage des boutons a été mesuré à la main ; la CI ne le surveille pas.
 
+### 4.41 La discussion : du texte écrit par des inconnus (S3-05)
+
+**Le problème.** Les joueurs s'écrivent en salle d'attente et pendant la partie. Un message est un texte que je ne contrôle pas : il peut contenir du code, des insultes, ou arriver cent fois par minute. Et il ne doit jamais gêner un coup.
+
+**À part de la partie.** Un message n'augmente pas la version de la partie. Sinon, écrire « salut » pendant qu'un joueur réfléchit rendrait son coup périmé (409). La discussion a donc sa propre adresse, interrogée toutes les 3 secondes. Le serveur joint une empreinte de la réponse (`ETag`) ; si rien n'a changé, il répond 304, sans contenu.
+
+**Le danger : le HTML.** Imagine ce message : `<img src=x onerror="…">`. Collé dans la page avec `innerHTML`, il exécuterait du code chez les autres joueurs. C'est une faille **XSS**. Trois barrières :
+
+| Barrière | Effet |
+|---|---|
+| Le DOM virtuel crée des nœuds **texte** | Le message s'affiche tel quel, chevrons compris |
+| La CSP de nginx | Même injecté, un script en ligne ne s'exécuterait pas |
+| Un contrôle statique (STAT-03) | `innerHTML` est refusé dans la CI |
+
+Le serveur garde le texte **brut**. L'échapper avant de l'enregistrer serait une erreur : on échappe pour une destination précise. Le même texte part aussi dans un webhook JSON, où `&lt;` n'aurait aucun sens.
+
+**Filtrer sans liste de mots.** Le serveur retire les caractères de contrôle et ceux qui inversent le sens de lecture (ils peuvent faire lire autre chose que ce qui est écrit), réduit les espaces, puis compte. Un message fait seulement de caractères invisibles est vide. Il n'y a pas de liste de gros mots : elle se contourne avec une faute d'orthographe et bloque des mots innocents. Les propos sont jugés par les joueurs, avec le signalement, puis par l'IA (S3-13).
+
+**Limiter le débit.** 10 messages par minute et par compte. Au-delà : **429**, avec l'en-tête `Retry-After`. L'écran affiche « réessayez dans 42 secondes » et garde le texte dans le champ.
+
+**Signaler une seule fois.** La table `message_reports` a une clé unique (message, joueur). L'insertion se fait avec `ON CONFLICT DO NOTHING` : si elle n'ajoute aucune ligne, c'est un doublon, donc un 409. Pas besoin de vérifier avant, ce qui laisserait passer deux clics simultanés.
+
+**Deux signalements au même instant.** Le webhook annonce le nombre de signalements ; au troisième, n8n masquera le message (S3-10). Si deux joueurs signalent ensemble, chaque transaction ne voit pas l'autre : toutes deux compteraient 1. D'où le verrou :
+
+```php
+$message = $this->messages->lock($messageId, $userId);   // SELECT … FOR UPDATE : un seul à la fois
+$this->messages->addReport(…);
+$event = new MessageReported(…, $this->messages->reportCount($messageId), …);
+$this->transaction->afterCommit(fn () => $this->events->dispatch($event));   // jamais avant le COMMIT
+```
+
+CONC-06 le vérifie avec de vraies requêtes simultanées.
+
+**Ne pas couper la parole.** Lire chaque message à voix haute rendrait le jeu injouable avec un lecteur d'écran. La page annonce « 2 nouveaux messages dans la discussion », au plus toutes les 30 secondes. L'historique déjà présent à l'arrivée n'est pas une nouvelle.
+
+**Ne jamais renvoyer tout seul.** Si le réseau coupe pendant l'envoi, on ne sait pas si le message est arrivé. Un coup a une clé d'idempotence, un message n'en a pas : le renvoyer pourrait l'écrire deux fois. L'écran le dit et laisse le joueur décider. Après un envoi, le message n'est pas ajouté à la main : il arrive par l'interrogation suivante, lancée aussitôt. Une seule source, donc pas de doublon.
+
+**Un défaut, et une fausse piste.** Dans la CI, le champ de message restait introuvable au clavier pour l'hôte qui venait de créer sa salle : le panneau était replié. J'ai d'abord cru à un défaut de nyx-js et écrit un test pour le montrer. Il passait **avant** ma correction : l'hypothèse était donc fausse, et j'ai tout annulé. La vraie cause : `Disclosure` ne lit `open` qu'à sa création, et la page ouvrait le panneau juste après. Elle le fait maintenant avant le premier rendu.
+
+**Limites.** « Signalé » est gardé en mémoire : après un rechargement, le bouton revient, et le serveur répond qu'il est déjà signalé. Un message ne compte pas comme une activité : une salle où l'on ne fait que discuter ferme quand même après 30 minutes.
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -2960,3 +3002,9 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 148. Pourquoi l'abandon n'a-t-il pas de contrôle de version ? (Un départ reste valable quel que soit l'état de la partie. S'il arrive avant un coup simultané, c'est le coup qui est refusé.)
 149. Comment un joueur aveugle sait-il que le temps passe ? (Deux annonces seulement, à 10 et 5 secondes, et seulement quand c'est à lui de jouer. La seconde interrompt la lecture.)
 150. Pourquoi l'action automatique a-t-elle sa propre transaction ? (Le coup en retard est refusé, et un refus annule sa transaction. Dans la même, l'action automatique serait annulée avec lui.)
+151. Pourquoi un message n'augmente-t-il pas la version de la partie ? (Il rendrait périmé le coup d'un joueur qui réfléchit.)
+152. Pourquoi échapper le texte à l'affichage et non à l'enregistrement ? (L'échappement dépend de la destination : page HTML, JSON, e-mail…)
+153. Que se passe-t-il si un joueur écrit `<script>` ? (Un nœud texte l'affiche tel quel ; la CSP bloquerait de toute façon un script en ligne.)
+154. Comment garantir qu'un joueur ne signale un message qu'une fois ? (Une contrainte d'unicité en base, pas une vérification préalable.)
+155. Pourquoi verrouiller le message pendant un signalement ? (Sans verrou, deux signalements simultanés compteraient 1 tous les deux.)
+156. Pourquoi ne pas renvoyer automatiquement un message après une coupure ? (Il n'a pas de clé d'idempotence : il pourrait être écrit deux fois.)

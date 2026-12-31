@@ -252,6 +252,7 @@ Cinq composants génériques ont un comportement qui serait réécrit à chaque 
 - **Structure** : panneau (G14 sur ordinateur, onglet G10 sur mobile) ; liste des messages (`<ol>`) : marqueur de siège, nom, heure, texte ; champ d'envoi (G2 avec compteur sur 280 caractères) ; bouton « Signaler » sur chaque message des autres (`aria-label` « Signaler le message de Lina »), qui ouvre une fenêtre (G5) avec le motif (G3).
 - **États** : message masqué par la modération (« Message masqué par la modération », sans le texte) ; message signalé par soi (« Signalé », bouton retiré) ; envoi en cours ; erreur d'envoi (le texte reste dans le champ).
 - **Annonce** : pas de lecture de chaque message pendant la partie. Le panneau fermé ou l'onglet inactif affiche le nombre de non-lus (G8), et `announcer` dit « 2 nouveaux messages » au plus toutes les 30 s.
+- **Livré en S3-05**, avec deux écarts : le même panneau repliable sert **aussi sur mobile** (pas d'onglets), sous la main ; une région polie propre à la page porte l'annonce, en attendant la file d'annonces (S3-09). Le panneau est déplié en salle d'attente et replié au lancement.
 
 ### L14 — Commandes du rejeu `.ludo-replay` · `ReplayControls`
 - **Usage** : écran de rejeu (E7), pas à pas depuis l'historique.
@@ -322,5 +323,5 @@ Lecture rapide : E1 couvre les deux routes `/connexion` et `/inscription` ; E2 a
 - **S0-19** : maquettes fil de fer des 7 écrans, construites uniquement avec ces composants (vérification par la matrice du § 5).
 - **S1-14 / S2-10** : tokens puis blocs `nyx-` ; composants `src/ui/` de nyx-js (D3).
 - **S2-09** : livré ; plateau (L1 à L3), dé (L6), main en lecture seule (L7), coups possibles (L10), journal (L11). Sur mobile, l'ordre est plateau, actions, main, joueurs, journal.
-- **S2-10** : livré ; les 14 blocs `nyx-` et les 5 composants de `src/ui/`. Écarts : [nyx-sass.md § 12](../architecture/nyx-sass.md#12-écarts-entre-la-conception-et-le-code-des-composants-s2-10-47) et [nyx-js.md § 6.5](../architecture/nyx-js.md#65-les-composants-dinterface-srcui-s2-10-47). `Countdown` est utilisé depuis S3-04 ; `Tabs` et `Disclosure` attendent leurs écrans.
+- **S2-10** : livré ; les 14 blocs `nyx-` et les 5 composants de `src/ui/`. Écarts : [nyx-sass.md § 12](../architecture/nyx-sass.md#12-écarts-entre-la-conception-et-le-code-des-composants-s2-10-47) et [nyx-js.md § 6.5](../architecture/nyx-js.md#65-les-composants-dinterface-srcui-s2-10-47). `Countdown` est utilisé depuis S3-04 ; `Disclosure` depuis S3-05 ; `Tabs` attend son écran.
 - **S4-04** : audit RGAA ; chaque fiche ci-dessus sert de liste de contrôle (rôle, clavier, annonces).

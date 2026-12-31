@@ -774,3 +774,15 @@
 - **Analyse critique** :
   - Un test qui passe ne prouve rien tant qu'on ne l'a pas vu échouer sur le défaut visé.
   - Le décalage des boutons n'est pas surveillé par la CI ; il est seulement mesuré à la main.
+
+**Session 38 — Discussion et signalements (S3-05)** :
+- **Prompt** : « oui, fusionne la PR #141 et passe au ticket S3-05 ».
+- **Résultat** : lecture, envoi et signalement des messages, panneau « Discussion » en salle d'attente et en partie, webhook `message.reported`.
+- **Vérification** : tests PHP avec PostgreSQL, tests JS, 42 mutants, parcours Chrome et requêtes simultanées dans la CI, captures relues à 1280, 360 et 320 avec une API simulée.
+- **Corrections** :
+  - des mutants JS survivants ont montré une condition inutile, retirée, et des tests trop faibles, renforcés ;
+  - la CI a trouvé un panneau replié pour l'hôte qui crée sa salle. L'IA a d'abord accusé nyx-js et écrit un « correctif » : le test censé échouer passait déjà. Correctif annulé ; la cause était dans la page, qui ouvrait le panneau après son premier rendu ;
+  - une requête SQL du nouveau cas CONC-06 triait sur une constante au lieu d'une colonne : vue à la relecture.
+- **Analyse critique** :
+  - Écrire le test avant la correction a évité de modifier le framework pour rien.
+  - Docker Desktop s'est bloqué sur le poste : la pile complète n'a été vérifiée que par la CI.

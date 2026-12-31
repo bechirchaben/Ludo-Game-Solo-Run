@@ -344,7 +344,7 @@ sequenceDiagram
 | SYNC-17 | Tour adverse passé (Fosse Piégée) : le même joueur rejoue | Nouveau délai complet |
 | SYNC-18 | Une partie illisible parmi celles à traiter | Signalée par `timers:tick`, les autres avancent |
 
-**Automatisés en S2-06** : SYNC-01 à 03 dans [RoomTest.php](../../apps/ludo/api/tests/Lobby/RoomTest.php) ; SYNC-05, 06, 07 et 12 dans [game-sync.test.js](../../apps/ludo/web/tests/game-sync.test.js) (JS-SYNC-01 à 04, horloge factice). SYNC-06, 07 et 11 ont aussi été vérifiés dans Chrome (session 26, hors CI), sur la salle d'attente, puis sur l'écran de partie (S2-09, session 29). **Automatisés en S3-04** : SYNC-08, 09 et 13 à 18 dans [TurnTimerTest.php](../../apps/ludo/api/tests/Game/TurnTimerTest.php) ; SYNC-09 aussi avec de vraies requêtes simultanées (CONC-04). Reste SYNC-04 (chat).
+**Automatisés en S2-06** : SYNC-01 à 03 dans [RoomTest.php](../../apps/ludo/api/tests/Lobby/RoomTest.php) ; SYNC-05, 06, 07 et 12 dans [game-sync.test.js](../../apps/ludo/web/tests/game-sync.test.js) (JS-SYNC-01 à 04, horloge factice). SYNC-06, 07 et 11 ont aussi été vérifiés dans Chrome (session 26, hors CI), sur la salle d'attente, puis sur l'écran de partie (S2-09, session 29). **Automatisés en S3-04** : SYNC-08, 09 et 13 à 18 dans [TurnTimerTest.php](../../apps/ludo/api/tests/Game/TurnTimerTest.php) ; SYNC-09 aussi avec de vraies requêtes simultanées (CONC-04). **Automatisé en S3-05** : SYNC-04 dans [ChatTest.php](../../apps/ludo/api/tests/Chat/ChatTest.php). Côté client, [ChatFeed](../../apps/ludo/web/src/chat/chat-feed.js) interroge la discussion toutes les 3 s, à part de l'état, et s'arrête 100 réponses inchangées après la fin de la partie (JS-CHAT).
 
 ## 12. Vérification
 

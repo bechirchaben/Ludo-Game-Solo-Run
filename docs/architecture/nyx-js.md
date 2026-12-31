@@ -278,7 +278,7 @@ Cinq composants génériques, dont le balisage produit les classes de [nyx-sass]
 | `Tabs` | `id`, `label`, `tabs`, `initial`, `onChange`, `fill` | Motif « tabs » ; flèches, Début, Fin ; tous les panneaux restent dans le DOM, masqués par `hidden` |
 | `Toaster` | `toasts`, `onDismiss`, `announce`, `max`, `duration`, `renderIcon` | Pile de 3 au plus ; délai de 5 s pour `info` et `success` ; pause au survol et au focus |
 | `Countdown` | `deadline`, `total`, `label`, `shape`, `thresholds`, `onThreshold`, `onEnd`, `now` | Calcule le temps restant depuis l'échéance ; se recale au retour de l'onglet |
-| `Disclosure` | `id`, `title`, `level`, `open`, `side`, `onToggle` | Titre avec bouton `aria-expanded`, contenu masqué par `hidden` |
+| `Disclosure` | `id`, `title`, `extra` (nœud après le titre), `level`, `open` (état de départ seulement), `side`, `onToggle` | Titre avec bouton `aria-expanded`, contenu masqué par `hidden` |
 
 La logique est dans des fonctions pures, testées sans DOM : `tabTarget`, `stackedToasts`, `remainingSeconds`, `delayToNextSecond`, `crossedThreshold`.
 

@@ -1,0 +1,14 @@
+@use '../../../../frameworks/nyx-sass/src' as nyx;
+
+// Discussion (S3-05, L13), en salle d'attente et en partie.
+.ludo-chat .nyx-panel__title { margin: 0; }
+.ludo-chat .nyx-panel__content { display: flex; flex-direction: column; gap: nyx.space(3); &[hidden] { display: none; } > * { margin: 0; } }
+.ludo-chat__scroll { max-block-size: 18rem; overflow-y: auto; }
+.ludo-chat__list { display: flex; flex-direction: column; gap: nyx.space(3); margin: 0; padding: 0; list-style: none; }
+.ludo-chat__message { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: 0 nyx.space(2); align-items: start; }
+.ludo-chat__content > p { margin: 0; }
+// Un mot de 280 caractères passe à la ligne au lieu d'élargir la page.
+.ludo-chat__head, .ludo-chat__text, .ludo-chat__quote { overflow-wrap: anywhere; }
+.ludo-chat__hidden { font-style: italic; color: nyx.color(text-muted); }
+.ludo-chat__report { display: flex; flex-direction: column; gap: nyx.space(4); > * { margin: 0; } }
+.ludo-chat__quote { padding: nyx.space(2) nyx.space(3); border-inline-start: var(--nyx-border-width-thick) solid nyx.color(border-strong); }

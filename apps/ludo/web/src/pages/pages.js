@@ -17,9 +17,9 @@ import { createRoomPage } from './room-page.js';
  * API) : pas de variable globale, et un test peut leur passer des doublures. Le routeur
  * leur donne en plus params, query, url et router.
  *
- * @param {{ session: object, notices: object, accounts: object, lobby: object, room: object, game: object, rooms: object }} services
+ * @param {{ session: object, notices: object, accounts: object, lobby: object, room: object, game: object, chat: object, rooms: object }} services
  */
-export function createPages({ session, notices, accounts, lobby, room, game, rooms }) {
+export function createPages({ session, notices, accounts, lobby, room, game, chat, rooms }) {
   /** Gabarit commun : en-tête, contenu principal (cible du lien d'évitement), notifications. */
   const layout = (header, ...content) => [
     header,
@@ -133,7 +133,7 @@ export function createPages({ session, notices, accounts, lobby, room, game, roo
 
   const ProfilePage = createProfilePage({ session, notices, accounts, layout, fragment, memberHeader });
   const LobbyPage = createLobbyPage({ session, notices, lobby, rooms, layout, fragment, memberHeader });
-  const RoomPage = createRoomPage({ session, notices, room, game, rooms, layout, fragment, memberHeader });
+  const RoomPage = createRoomPage({ session, notices, room, game, chat, rooms, layout, fragment, memberHeader });
 
   return { LoginPage, RegisterPage, LobbyPage, RoomPage, ProfilePage, NotFoundPage };
 }

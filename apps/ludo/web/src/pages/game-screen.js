@@ -34,6 +34,8 @@ const LEFT = { abandoned: 'A abandonné', excluded: 'Exclu' };
  *
  * Minuteur (S3-04) : le compte à rebours suit l'échéance du serveur (`now` en rend l'heure) ; ses
  * seuils remontent par `onTime`, et la page décide de l'annonce.
+ *
+ * Discussion (S3-05) : `chat` est le panneau de la page, posé sous la main.
  */
 export class GameScreen extends Component {
   static props = {
@@ -43,6 +45,7 @@ export class GameScreen extends Component {
     onAct: T.func,
     now: T.func.optional,
     onTime: T.func.optional,
+    chat: T.any.optional,
   };
 
   constructor(props) {
@@ -373,7 +376,8 @@ export class GameScreen extends Component {
       h('div', { key: 'actions', class: 'ludo-game__side' },
         finished && view.result ? this.resultPanel(view) : null,
         view.board === null ? null : this.actionsPanel(view),
-        view.board === null || departure(view) !== null ? null : this.handPanel(view)),
+        view.board === null || departure(view) !== null ? null : this.handPanel(view),
+        this.props.chat ?? null),
       h('div', { key: 'joueurs', class: 'ludo-game__players' }, this.playersPanel(view), this.logPanel(view)));
   }
 }

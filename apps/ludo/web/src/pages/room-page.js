@@ -70,6 +70,7 @@ export function createRoomPage({ session, notices, room, game, chat, rooms, layo
         onAnnounce: (text) => this.setState({ news: { id: this.state.news.id + 1, text } }),
         onExpired: (error) => this.redirected(error),
       });
+      if (this.state.view !== null) this.unfoldChat(this.state.view);
       this.thankReport = () => notices.push('Message signalé. L\'équipe de modération l\'examinera.', 'success');
       this.serverNow = () => Date.now() + (this.sync?.offset ?? 0);
       this.warnTime = (seconds) => this.announceTime(seconds);
@@ -92,7 +93,7 @@ export function createRoomPage({ session, notices, room, game, chat, rooms, layo
         },
       });
       this.sync.start();
-      if (this.state.view !== null) this.openChat(this.state.view);
+      if (this.state.view !== null) this.feed.start();
     }
 
     onUnmount() {
@@ -100,10 +101,9 @@ export function createRoomPage({ session, notices, room, game, chat, rooms, layo
       this.feed.stop();
     }
 
-    /** Première vue reçue : le joueur est bien membre, la discussion peut être demandée. */
-    openChat(view) {
+    /** Dépliée en salle d'attente. À régler avant le premier rendu : `Disclosure` ne lit `open` qu'à sa création. */
+    unfoldChat(view) {
       if (['waiting', 'ready'].includes(view.status)) this.feed.toggle(true);
-      this.feed.start();
     }
 
     /** Affiche une vue plus récente (interrogation ou réponse à une action) et annonce ce qui a changé. */
@@ -118,7 +118,11 @@ export function createRoomPage({ session, notices, room, game, chat, rooms, layo
         this.launched = true;
         this.feed.toggle(false);
       }
-      if (known === null) this.openChat(view);
+      if (known === null) {
+        // Première vue reçue : le joueur est bien membre, la discussion peut être demandée.
+        this.unfoldChat(view);
+        this.feed.start();
+      }
       if (view.status === 'finished') this.feed.finish();
       this.setState({
         view,

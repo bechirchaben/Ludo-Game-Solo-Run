@@ -227,7 +227,7 @@ try {
 
   console.log('Cartes (US-09)');
   setUpAction(gameId, ['ECLIPSE', 'PIT_TRAP', 'STRIKE']);
-  await player.until('document.querySelectorAll("[data-card]").length === 3 && document.querySelectorAll("[data-card][aria-disabled]").length === 1', 'main de 3 cartes');
+  await player.until('[...document.querySelectorAll(".ludo-card__name")].map((name) => name.textContent).join() === "Éclipse,Fosse Piégée,Frappe"', 'main de 3 cartes');
   const hand = () => player.evaluate(`({
     focus: document.activeElement.dataset.card ?? document.activeElement.id ?? '', section: document.activeElement.className,
     blocked: [...document.querySelectorAll('[data-card]')].map((card) => card.getAttribute('aria-disabled') === 'true'),

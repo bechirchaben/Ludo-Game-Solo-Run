@@ -1,11 +1,11 @@
 /**
  * Parcours du jeu dans Chrome (REC-01 court, action C3 de la revue du Sprint 2) : trois joueurs,
- * trois navigateurs, clavier seul, de l'inscription à la fin de partie.
+ * trois navigateurs, clavier seul, de l'inscription à la fin de partie, puis à la revanche et au classement.
  *
  *   node scripts/parcours-jeu.mjs [adresse]     (défaut : http://localhost:8080)
  *
  * À lancer depuis le dossier de la pile, sur une **base de test** : le script crée 3 comptes et
- * une partie. Les pseudonymes ont 20 caractères larges : c'est ce qui avait caché l'anomalie #135.
+ * deux parties (la seconde est la revanche). Les pseudonymes ont 20 caractères larges : c'est ce qui avait caché l'anomalie #135.
  *
  * Une partie entière dure plusieurs minutes. Après quelques vrais tours, les personnages sont
  * donc avancés dans la base (`docker compose exec db`), près de l'arrivée ; les derniers coups
@@ -391,6 +391,45 @@ try {
   const ends = await Promise.all(tabs.map((tab) => tab.evaluate('document.querySelector("#titre-fin").textContent')));
   check(ends.filter((title) => title === 'Vous avez gagné !').length === 1, 'fin chez les 3 joueurs, un seul gagnant', ends);
   await fits(host, 'Fin de partie');
+
+  console.log('Fin de partie et revanche (US-17)');
+  const ending = await Promise.all(tabs.map((tab) => tab.evaluate(`(() => {
+    const rows = [...document.querySelectorAll('.ludo-ranking tbody tr')];
+    const cells = rows.map((row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent));
+    return { ranks: cells.map(([rank]) => rank).join(), stats: cells.every((line) => line.length === 6 && line.slice(2).every((value) => /^\\d+$/.test(value))),
+      mine: rows.filter((row) => row.getAttribute('aria-current') === 'true' && row.textContent.includes('(vous)')).length, left: document.querySelector('.ludo-ranking').textContent.includes('A abandonné') };
+  })()`)));
+  check(ending.every(({ ranks, stats, mine, left }) => ranks === '1,2,3' && stats && mine === 1 && left), 'classement final sans égalité, statistiques, ma ligne marquée, chez les 3 joueurs', ending);
+  await host.press(button('Revanche'));
+  await host.until(`location.pathname.startsWith('/salle/') && location.pathname !== '${path}' && document.querySelector('.ludo-roster') !== null`, 'nouvelle salle');
+  const room = await host.evaluate('location.pathname');
+  await Promise.all(guests.map((tab) => tab.until(`[...document.querySelectorAll('button')].some((a) => ${button(`Accepter (${PLAYERS[0].nickname})`)})`, 'revanche proposée aux autres')));
+  const told = await Promise.all(guests.map((tab) => tab.evaluate(`[...document.querySelectorAll('.nyx-toast')].filter((toast) => toast.textContent.includes('propose une revanche')).length`)));
+  check(told.every((count) => count === 1), 'proposition reçue sans recharger, annoncée une seule fois', told);
+  await fits(writer, 'Revanche proposée');
+  await writer.press(button(`Accepter (${PLAYERS[0].nickname})`));
+  await writer.until(`location.pathname === '${room}'`, 'salle de la revanche');
+  await host.until('document.querySelectorAll(".ludo-roster__item:not(.ludo-roster__item--free)").length === 2', 'le joueur qui accepte arrive dans la salle');
+  check(await host.evaluate('document.querySelector("h1").textContent !== "Partie terminée"'), 'nouvelle salle, avec l\'hôte et le joueur qui a accepté');
+  await reporter.send('Page.navigate', { url: `${BASE}/salon` });
+  await reporter.until('document.querySelector("#titre-invitations") !== null', 'invitation visible dans le salon');
+  await fits(reporter, 'Invitation dans le salon');
+  await reporter.press(button('Refuser'));
+  await reporter.until('document.querySelector("#titre-invitations") === null && document.activeElement.tagName === "H1"', 'invitation refusée, focus sur le titre');
+  check(sql(`SELECT string_agg(status, ',' ORDER BY status) FROM invitations WHERE game_id = ${Number(room.split('/').pop())}`) === 'accepted,declined', 'une invitation acceptée, une refusée');
+
+  console.log('Classement et historique (US-23)');
+  await reporter.press('a.getAttribute("href") === "/classement"');
+  await reporter.until('document.querySelector(".ludo-ranking tbody tr") !== null', 'classement général');
+  await reporter.press(button('Taux de victoire'));
+  await reporter.until('location.search === "?tri=winRate" && document.querySelector("th[aria-sort=descending]")?.textContent === "Taux de victoire"', 'tri par le serveur');
+  const sorted = await reporter.evaluate('({ focus: document.activeElement.textContent, heads: document.querySelectorAll("th[scope=col]").length, place: document.querySelector(".ludo-leaderboard > p").textContent })');
+  check(sorted.focus === 'Taux de victoire' && sorted.heads === 5 && /^Vous êtes \d+e?r? sur \d+ joueurs classés\.$/.test(sorted.place), 'tri au clavier, focus gardé sur l\'en-tête, ma place écrite', sorted);
+  await fits(reporter, 'Classement');
+  await reporter.press('a.getAttribute("href") === "/profil"');
+  await reporter.until('document.querySelector(".ludo-history__game") !== null', 'historique');
+  check(await reporter.evaluate('document.querySelectorAll(".ludo-history__game").length === 1'), 'la partie est dans l\'historique du joueur qui a abandonné');
+  await fits(reporter, 'Profil');
   const errors = tabs.flatMap((tab) => tab.errors);
   check(errors.length === 0, 'aucune erreur dans les consoles', errors.slice(0, 4));
   console.log(`${moves} coup(s) joué(s) à l'écran, dont ${Math.ceil(moves / 2)} sur le plateau, ${Math.round((Date.now() - started) / 1000)} s.`);

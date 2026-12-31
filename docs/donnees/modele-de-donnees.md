@@ -216,9 +216,9 @@ erDiagram
 
 **13 tables** (le sujet en exige au moins 8). Deux sont des **données de référence**, remplies par migration : `avatars` et `cards`. Deux sont des **journaux** : `webhook_logs` et `action_logs`.
 
-### Vue prévue
+### Vue
 
-`v_leaderboard` (créée par migration au Sprint 3, S3-06) : pour chaque joueur, le nombre de parties terminées, de victoires, le taux de victoire et le **rang** calculé par une fonction de fenêtrage (`RANK() OVER (ORDER BY …)`). Les statistiques ne sont **jamais stockées** dans `users`, elles sont calculées (§ 4).
+`v_leaderboard`, créée par la migration [0006_classement.sql](../../apps/ludo/api/migrations/0006_classement.sql) (S3-06) : pour chaque joueur, le nombre de parties terminées, de victoires, le taux de victoire et le **rang** calculé par une fonction de fenêtrage (`RANK() OVER (ORDER BY …)`) sur les victoires, puis le taux de victoire non arrondi. Seuls les joueurs ayant terminé une partie y figurent, sans les comptes supprimés. Les statistiques ne sont **jamais stockées** dans `users`, elles sont calculées (§ 4).
 
 ## 4. Normalisation (3FN) : justification
 

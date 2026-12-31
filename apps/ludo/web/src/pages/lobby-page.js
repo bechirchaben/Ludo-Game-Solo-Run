@@ -3,6 +3,7 @@ import { CODE_MESSAGES, SORTS, createdAgo, freeSeats, joinError, normalizeCode, 
 import { avatarBadge } from '../ui/avatar.js';
 import { FormField } from '../ui/form-field.js';
 import { icon } from '../ui/icon.js';
+import { Invitations } from '../ui/invitations.js';
 
 /** Rythme d'interrogation du salon (synchronisation.md § 5.1). */
 const POLL_INTERVAL = 3000;
@@ -27,11 +28,11 @@ const CLOCK_INTERVAL = 30_000;
  * - Créer une partie publique ou privée, rejoindre depuis la liste ou par code : la vue de
  *   la salle reçue est gardée (rooms) et le joueur va dans la salle d'attente.
  *
- * Les invitations à une revanche (maquette) arrivent avec S3-07.
+ * Les invitations à une revanche (S3-06) ont leur composant et leur propre rythme.
  *
- * @param {{ session: object, notices: object, lobby: object, rooms: object, layout: Function, fragment: Function, memberHeader: Function }} services
+ * @param {{ session: object, notices: object, lobby: object, results: object, rooms: object, layout: Function, fragment: Function, memberHeader: Function }} services
  */
-export function createLobbyPage({ session, notices, lobby, rooms, layout, fragment, memberHeader }) {
+export function createLobbyPage({ session, notices, lobby, results, rooms, layout, fragment, memberHeader }) {
   return class LobbyPage extends Component {
     constructor(props) {
       super(props);
@@ -55,6 +56,17 @@ export function createLobbyPage({ session, notices, lobby, rooms, layout, fragme
       this.codeInput = null;
       this.focusCode = false;
       this.failures = 0;
+      this.title = null;
+      this.setTitle = (element) => {
+        this.title = element;
+      };
+      this.onExpired = () => this.expire();
+      this.onAccepted = (view, { invitedBy }) => this.enter(view, `Vous avez rejoint la revanche de ${invitedBy.nickname}.`);
+      this.onDeclined = ({ invitedBy }) => {
+        notices.push(`Revanche de ${invitedBy.nickname} refusée.`);
+        // Le bouton utilisé vient de disparaître.
+        this.title?.focus();
+      };
     }
 
     onMount() {
@@ -326,10 +338,11 @@ export function createLobbyPage({ session, notices, lobby, rooms, layout, fragme
     render() {
       const { lost } = this.state;
       return fragment(layout(memberHeader(this, 'salon'),
-        h('h1', null, 'Salon'),
+        h('h1', { tabindex: '-1', ref: this.setTitle }, 'Salon'),
         lost ? h('div', { class: 'nyx-banner nyx-banner--warning', role: 'status' },
           icon('wifi-off', 'nyx-banner__icon'), h('p', { class: 'nyx-banner__text' }, 'Connexion perdue, nouvelle tentative…')) : null,
         this.banner(),
+        h(Invitations, { key: 'invitations', results, onAccepted: this.onAccepted, onDeclined: this.onDeclined, onExpired: this.onExpired }),
         h('div', { class: 'ludo-lobby' },
           h('div', { class: 'ludo-lobby__side' }, this.createForm(), this.codeForm()),
           this.games(),

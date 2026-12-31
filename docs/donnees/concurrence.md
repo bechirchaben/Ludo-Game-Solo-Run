@@ -125,11 +125,11 @@ On garde quand même le **contrôle optimiste côté client** (la version attend
 
 ## 5. Cas de test « actions simultanées »
 
-C1, C2, C5 et C8 sont livrés avec S2-08 (#45), C3, C4 et C7 avec S3-04 (#54), C9 avec S3-05 (#55) ; tous seront repris dans le cahier de tests (S4-01, #68).
+C1, C2, C5 et C8 sont livrés avec S2-08 (#45), C3, C4 et C7 avec S3-04 (#54), C9 avec S3-05 (#55), C10 et C11 avec S3-06 (#56) ; tous seront repris dans le cahier de tests (S4-01, #68).
 
 **Méthode.** Deux outils complémentaires :
 - un test PHP ouvre **deux connexions PDO** : la première tient le verrou, on observe ce que fait la seconde. C'est **reproductible** (C8, cas INT-ACTION-05) ;
-- [cas-concurrence.mjs](../../scripts/cas-concurrence.mjs) envoie de **vraies requêtes HTTP simultanées** à une pile démarrée, sur plusieurs manches (`node scripts/cas-concurrence.mjs [adresse]`) : CONC-01 = C5, CONC-02 = C1, CONC-03 = C2, CONC-04 = C3 et C4 (six interrogations et un coup en retard à l'échéance), CONC-05 = C7, CONC-06 = C9. Il est écrit en Node et non en `curl`, car il faut lire l'état JSON pour choisir le coup suivant.
+- [cas-concurrence.mjs](../../scripts/cas-concurrence.mjs) envoie de **vraies requêtes HTTP simultanées** à une pile démarrée, sur plusieurs manches (`node scripts/cas-concurrence.mjs [adresse]`) : CONC-01 = C5, CONC-02 = C1, CONC-03 = C2, CONC-04 = C3 et C4 (six interrogations et un coup en retard à l'échéance), CONC-05 = C7, CONC-06 = C9, CONC-07 = C10 et C11. Il est écrit en Node et non en `curl`, car il faut lire l'état JSON pour choisir le coup suivant.
 
 **Contre-épreuves** (29/12/2026) : verrou retiré, CONC-01 échoue à la première manche (une des deux arrivées finit en erreur 500, arrêtée par la contrainte d'unicité) ; contrôle de la clé retiré, CONC-03 échoue (409 au lieu de 200). Le 31/12/2026, verrou du message retiré, CONC-06 échoue : 2 messages sur 5 annoncent « 1, 1 » au lieu de « 1, 2 ».
 
@@ -144,3 +144,5 @@ C1, C2, C5 et C8 sont livrés avec S2-08 (#45), C3, C4 et C7 avec S3-04 (#54), C
 | C7 | Abandon d'un adversaire pendant le coup du joueur actif (S6) | L'abandon ne dépend pas de la version : il est toujours accepté. S'il passe en premier, le coup reçoit 409 `STALE_VERSION` ; sinon, le coup est appliqué puis l'abandon. État final cohérent dans les deux cas |
 | C8 | Verrou tenu plus de 2 s (transaction bloquée simulée) | 503 `GAME_BUSY` avec `Retry-After: 1`, aucune écriture |
 | C9 | Deux joueurs signalent le même message (S3-05) | Deux 201 ; la ligne du message est verrouillée, donc les deux webhooks annoncent 1 puis 2 signalements |
+| C10 | Plusieurs joueurs proposent la revanche en même temps (S3-06) | Un 201, les autres 409 `REMATCH_ALREADY_PROPOSED` avec la même salle : la ligne de la partie terminée est verrouillée |
+| C11 | La même invitation est acceptée deux fois en même temps (S3-06) | Un 200 et un 409 `INVITATION_CLOSED` ; une seule place occupée |

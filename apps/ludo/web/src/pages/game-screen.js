@@ -1,9 +1,9 @@
 import { cardOptions, handReason } from '../game/card-options.js';
 import { cardInfo } from '../game/cards.js';
-import { DECISION_SECONDS, absence, decisionTimer, departure, exclusionWarning, isPlaying } from '../game/presence.js';
+import { DECISION_SECONDS, DEPARTED, absence, decisionTimer, departure, exclusionWarning, isPlaying } from '../game/presence.js';
 import { moveLabel, previewMoves } from '../game/preview.js';
 import { LAST_ON_TRACK } from '../game/rules.js';
-import { endReason, journal, playerName, turnSentence } from '../game/story.js';
+import { journal, playerName, turnSentence } from '../game/story.js';
 import { abilityOptions } from '../game/targeting.js';
 import { seatInfo } from '../game/words.js';
 import { Component, Countdown, T, h } from '../nyx.js';
@@ -12,12 +12,12 @@ import { avatarBadge } from '../ui/avatar.js';
 import { Board } from '../ui/board.js';
 import { CardPicker } from '../ui/card-picker.js';
 import { die } from '../ui/die.js';
+import { EndPanel } from '../ui/end-panel.js';
 import { icon } from '../ui/icon.js';
 import { seatMarker } from '../ui/seat-marker.js';
 
 /** Limite de durée (règles § 9.3). */
 const MAX_ROUNDS = 40;
-const LEFT = { abandoned: 'A abandonné', excluded: 'Exclu' };
 
 /**
  * Écran de partie (S2-09, maquette E4) : plateau, actions du tour, main, joueurs et journal.
@@ -36,6 +36,9 @@ const LEFT = { abandoned: 'A abandonné', excluded: 'Exclu' };
  * seuils remontent par `onTime`, et la page décide de l'annonce.
  *
  * Discussion (S3-05) : `chat` est le panneau de la page, posé sous la main.
+ *
+ * Fin (S3-06) : `EndPanel` remplace le plateau et la liste des joueurs, que le classement porte
+ * déjà ; la discussion et le journal restent. `rematch` lui est transmis tel quel.
  */
 export class GameScreen extends Component {
   static props = {
@@ -46,6 +49,7 @@ export class GameScreen extends Component {
     now: T.func.optional,
     onTime: T.func.optional,
     chat: T.any.optional,
+    rematch: T.object.optional,
   };
 
   constructor(props) {
@@ -331,7 +335,7 @@ export class GameScreen extends Component {
       h('ol', { class: 'ludo-seats' }, view.players.map((player) => {
         const { label, letter, key } = seatInfo(player.seat);
         const playing = view.turn?.seat === player.seat;
-        const left = LEFT[player.status];
+        const left = DEPARTED[player.status];
         const absent = absence(player);
         return h('li', { key: player.seat, class: `ludo-seats__item ludo-zone--${key}${playing ? ' ludo-seats__item--turn' : ''}`, 'aria-current': playing ? 'true' : null },
           seatMarker(player.color), avatarBadge(player.user.avatar, 'sm'),
@@ -355,26 +359,21 @@ export class GameScreen extends Component {
         h('ol', { class: 'ludo-log__list' }, journal(view).map(({ seq, text }) => h('li', { key: seq, class: 'ludo-log__item' }, text)))));
   }
 
-  /** Fin de partie, version courte ; l'écran complet (classement, revanche) arrive avec S3-06. */
-  resultPanel(view) {
-    const { endReason: reason, ranking } = view.result;
-    const winner = ranking[0];
-    return h('section', { class: 'nyx-tile ludo-actions', 'aria-labelledby': 'titre-fin' },
-      h('h2', { id: 'titre-fin', tabindex: '-1', ref: this.setResult }, winner.seat === view.me.seat ? 'Vous avez gagné !' : `${playerName(view, winner.seat)} a gagné`),
-      h('p', null, `Partie terminée : ${endReason(reason)}.`),
-      h('ol', { class: 'ludo-ranking' }, ranking.map((entry) => h('li', { key: entry.seat },
-        `${playerName(view, entry.seat)} : ${entry.piecesArrived} arrivé${entry.piecesArrived > 1 ? 's' : ''}, ${entry.finalProgress} case${entry.finalProgress > 1 ? 's' : ''}`))),
-      h('a', { class: 'nyx-button nyx-button--primary', href: '/salon' }, 'Retour au salon'));
+  /** Partie finie : la vue n'a plus de plateau. */
+  finished(view) {
+    return h('div', { class: 'ludo-game ludo-game--over', onFocusIn: this.onFocusIn },
+      h(EndPanel, { key: 'fin', view, pending: this.props.pending, rematch: this.props.rematch, titleRef: this.setResult }),
+      h('div', { key: 'actions', class: 'ludo-game__side' }, this.props.chat ?? null),
+      h('div', { key: 'joueurs', class: 'ludo-game__players' }, this.logPanel(view)));
   }
 
   render() {
     const { view } = this.props;
-    const finished = view.status === 'finished';
+    if (view.status === 'finished' && view.result) return this.finished(view);
     return h('div', { class: 'ludo-game', 'data-ludo-cycle': view.board?.cycle.phase ?? 'day', onFocusIn: this.onFocusIn },
-      finished || view.board === null ? null : h('a', { key: 'evitement', class: 'ludo-skip', href: '#actions-du-tour' }, 'Aller aux actions du tour'),
+      view.board === null ? null : h('a', { key: 'evitement', class: 'ludo-skip', href: '#actions-du-tour' }, 'Aller aux actions du tour'),
       view.board === null ? null : this.boardPanel(view),
       h('div', { key: 'actions', class: 'ludo-game__side' },
-        finished && view.result ? this.resultPanel(view) : null,
         view.board === null ? null : this.actionsPanel(view),
         view.board === null || departure(view) !== null ? null : this.handPanel(view),
         this.props.chat ?? null),

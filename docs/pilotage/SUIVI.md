@@ -6,17 +6,17 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 31/12/2026 (session 38) |
-| **Sprint en cours** | Sprint 3 — S3-05 en revue, S3-01 à S3-04 terminés ; Sprint 2 clos à 13 tickets sur 13 ([revue](revues/sprint-2.md)) ; Sprint 1 clos à 16 sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 31/12/2026 (session 39) |
+| **Sprint en cours** | Sprint 3 — S3-06 en revue, S3-01 à S3-05 terminés ; Sprint 2 clos à 13 tickets sur 13 ([revue](revues/sprint-2.md)) ; Sprint 1 clos à 16 sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | Démonstration intégrée J4 et v0.3.0 le 12/01 (tags v0.2.0 posés le 29/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S3-05** (#55) : valider les points déduits, voir [decisions.md](decisions.md), et fusionner la PR.
+1. **S3-06** (#56) : valider les points déduits, voir [decisions.md](decisions.md), et fusionner la PR.
 2. **S0-01** (#1, action C1 de la rétrospective du Sprint 2) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md. **Échéance : aujourd'hui, 31/12.**
-3. **S3-06** (#56) : fin de partie, statistiques, revanche et classement. Avant S3-09 : écoute avec NVDA et Firefox (action C2).
+3. **S3-07** (#57) : rejeu pas à pas, et le bouton « Revoir » de l'écran de fin et de l'historique. Avant S3-09 : écoute avec NVDA et Firefox (action C2).
 4. **Points laissés par les Sprints 1 et 2** :
    - commande `purge` (S3-14) à livrer : le planificateur la signale absente, en une ligne ;
    - limite générale de 120 requêtes par minute (`RATE_LIMIT_PER_MINUTE`) : posée sur le profil et le salon ; à poser sur chaque nouvelle route ;
@@ -27,6 +27,20 @@
 5. **Actions reconduites du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 39 — 31/12/2026 — Fin de partie, revanche et classement (S3-06)
+**Fait** :
+- **Ouverture.** PR #142 fusionnée (#55 terminé), choix de la discussion validés, CI de `main` verte ; #56 passé en cours, branche `feat/56-fin-de-partie`.
+- **Serveur** : vue `v_leaderboard` ([0006_classement.sql](../../apps/ludo/api/migrations/0006_classement.sql)), revanche et invitations ([RematchController.php](../../apps/ludo/api/src/Lobby/RematchController.php)), historique et classement ([DatabaseResultsRepository.php](../../apps/ludo/api/src/Results/DatabaseResultsRepository.php)), statistiques de la partie calculées depuis `moves`.
+- **Écrans** : fin de partie ([end-panel.js](../../apps/ludo/web/src/ui/end-panel.js)), invitations dans le salon, historique dans le profil, page `/classement` paginée et triée.
+- **Tests** : INT-GAME-04 à 09, INT-RANKING-01 et 02, JS-RESULT-01 à 09, CONC-07 ; deux sections de plus dans le parcours Chrome ; 44 mutants, 42 détectés, les 2 autres sont équivalents.
+- **Défaut trouvé par le parcours** : le bouton « Accepter » débordait à 320 avec un pseudonyme de 20 caractères. Corrigé.
+
+**En cours** : PR de S3-06 en revue.
+
+**Prochaine étape** : valider les points déduits, fusionner, puis S3-07.
+
+**Blocages** : Docker Desktop ne répond plus sur le poste ; vérification locale avec PHP et un PostgreSQL 16 portable, puis pile Docker par la CI. Message de validation de S0-01 à envoyer aujourd'hui.
 
 ### Session 38 — 31/12/2026 — Discussion et signalements (S3-05)
 **Fait** :

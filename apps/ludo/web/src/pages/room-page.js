@@ -4,6 +4,7 @@ import { createIntents, isUnknownOutcome } from '../game/intents.js';
 import { isPlaying, leaveMode, timeAlert } from '../game/presence.js';
 import { gameChanges, gameError } from '../game/story.js';
 import { roomChanges, roomError, startState } from '../lobby/room.js';
+import { invitationTo, rematchError } from '../results/results.js';
 import { GameSync } from '../sync/game-sync.js';
 import { avatarBadge } from '../ui/avatar.js';
 import { Chat } from '../ui/chat.js';
@@ -39,9 +40,13 @@ const MAX_PLAYERS = 4;
  * au lancement. Ses nouveaux messages ont leur propre région polie, pour ne pas remplacer une
  * annonce du jeu qui vient d'être écrite.
  *
- * @param {{ session: object, notices: object, room: object, game: object, chat: object, rooms: object, layout: Function, fragment: Function, memberHeader: Function }} services
+ * Revanche (S3-06) : la proposition d'un joueur augmente la version de la partie finie ; la page
+ * la reçoit par l'interrogation habituelle, cherche alors l'invitation du joueur, et le bouton
+ * « Revanche » devient « Accepter » et « Refuser ».
+ *
+ * @param {{ session: object, notices: object, room: object, game: object, chat: object, results: object, rooms: object, layout: Function, fragment: Function, memberHeader: Function }} services
  */
-export function createRoomPage({ session, notices, room, game, chat, rooms, layout, fragment, memberHeader }) {
+export function createRoomPage({ session, notices, room, game, chat, results, rooms, layout, fragment, memberHeader }) {
   return class RoomPage extends Component {
     constructor(props) {
       super(props);
@@ -59,10 +64,13 @@ export function createRoomPage({ session, notices, room, game, chat, rooms, layo
         pending: null,
         leaving: false,
         confirming: false,
+        invitation: undefined,
       };
       this.intents = createIntents(createIdempotencyKey);
       this.play = (action) => this.act(action);
       this.launched = false;
+      this.propose = () => this.proposeRematch();
+      this.answer = (invitation, status) => this.answerRematch(invitation, status);
       this.feed = new ChatFeed({
         api: chat,
         gameId,
@@ -124,6 +132,8 @@ export function createRoomPage({ session, notices, room, game, chat, rooms, layo
         this.feed.start();
       }
       if (view.status === 'finished') this.feed.finish();
+      const proposed = view.result?.rematchGameId ?? null;
+      if (proposed !== null && (known?.result?.rematchGameId ?? null) === null) this.findInvitation(proposed, known !== null);
       this.setState({
         view,
         failed: false,
@@ -174,14 +184,54 @@ export function createRoomPage({ session, notices, room, game, chat, rooms, layo
       this.props.router.navigate('/salon', { replace: true });
     }
 
+    /**
+     * Mon invitation à la revanche proposée. Un joueur déjà sur l'écran de fin est prévenu par une
+     * notification, seule annonce de cette nouvelle. Si la recherche échoue, l'écran renvoie au
+     * salon, où l'invitation attend aussi.
+     */
+    async findInvitation(roomId, isNews) {
+      let invitation = null;
+      try {
+        const { data } = await this.request((signal) => results.invitations(signal));
+        invitation = invitationTo(data, roomId);
+      } catch (error) {
+        if (error?.code === 'ABORTED' || error?.status === 401) return;
+      }
+      if (invitation !== null && isNews) notices.push(`${invitation.invitedBy.nickname} propose une revanche.`);
+      this.setState({ invitation });
+    }
+
+    proposeRematch() {
+      return this.run('rematch', (signal) => results.rematch(this.state.gameId, signal), rematchError,
+        (view) => this.enterRematch(view, 'Revanche proposée : les autres joueurs sont invités.'));
+    }
+
+    answerRematch(invitation, status) {
+      return this.run(status, (signal) => results.answer(invitation.id, status, signal), rematchError, ({ game: joined }) => {
+        if (joined !== null) {
+          this.enterRematch(joined, `Vous avez rejoint la revanche de ${invitation.invitedBy.nickname}.`);
+          return;
+        }
+        notices.push('Revanche refusée.');
+        this.setState({ invitation: null });
+      });
+    }
+
+    /** La nouvelle salle a sa propre page (clé par salle, pages.js) : celle-ci s'arrête en se démontant. */
+    enterRematch(view, message) {
+      rooms.remember(view);
+      notices.push(message);
+      this.props.router.navigate(`/salle/${view.gameId}`);
+    }
+
     /** Une seule demande à la fois ; un refus s'affiche dans le bandeau et recharge l'état. */
-    async run(pending, call, explain = roomError) {
+    async run(pending, call, explain = roomError, done = (view) => this.sync.accept(view)) {
       if (this.state.pending !== null) return;
       this.setState({ pending, banner: null });
       try {
-        const view = await this.request(call);
+        const response = await this.request(call);
         this.setState({ pending: null });
-        this.sync.accept(view);
+        done(response);
       } catch (error) {
         if (error?.code === 'ABORTED' || this.redirected(error)) return;
         this.setState({ pending: null, banner: explain(error), attempt: this.state.attempt + 1 });
@@ -356,6 +406,7 @@ export function createRoomPage({ session, notices, room, game, chat, rooms, layo
           key: 'partie', view, pending: this.state.pending, launched: this.launched,
           now: this.serverNow, onAct: this.play, onTime: this.warnTime,
           chat: this.discussion(view),
+          rematch: { invitation: this.state.invitation, onPropose: this.propose, onAnswer: this.answer },
         });
       }
       return h('div', { key: 'salle', class: 'ludo-room' },
@@ -376,8 +427,10 @@ export function createRoomPage({ session, notices, room, game, chat, rooms, layo
       const { view, lost, banner, attempt, announcement, urgent, news, pending } = this.state;
       const playing = isPlaying(view);
       const host = view?.players.find((player) => player.isHost)?.user.nickname;
+      let title = host ? `Partie de ${host}` : 'Salle d\'attente';
+      if (view?.status === 'finished') title = 'Partie terminée';
       return fragment(layout(memberHeader(this, 'salon', playing ? { onAbandon: this.askLeave, busy: pending !== null } : {}),
-        h('h1', null, host ? `Partie de ${host}` : 'Salle d\'attente'),
+        h('h1', null, title),
         // Région toujours présente : un lecteur d'écran ne lit que ce qui change dedans.
         h('div', { class: 'nyx-u-visually-hidden ludo-room__live', 'aria-live': 'polite' },
           announcement.text === '' ? null : h('p', { key: `annonce-${announcement.id}` }, announcement.text)),

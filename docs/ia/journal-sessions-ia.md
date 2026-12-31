@@ -786,3 +786,17 @@
 - **Analyse critique** :
   - Écrire le test avant la correction a évité de modifier le framework pour rien.
   - Docker Desktop s'est bloqué sur le poste : la pile complète n'a été vérifiée que par la CI.
+
+**Session 39 — Fin de partie, revanche et classement (S3-06)** :
+- **Prompt** : « oui, fusionne la PR #142 et passe au ticket S3-06 ».
+- **Résultat** : écran de fin avec statistiques, revanche et invitations, historique, classement général par une vue SQL avec fenêtrage.
+- **Vérification** : tests PHP avec PostgreSQL, tests JS, 44 mutants, parcours Chrome et requêtes simultanées contre une vraie API et une vraie base, captures relues à 1280, 360 et 320, en clair et en sombre.
+- **Corrections** :
+  - le parcours a trouvé un bouton trop large à 320 avec un pseudonyme de 20 caractères ;
+  - les captures ont montré deux colonnes de statistiques cachées à 1280 : en-têtes raccourcis ;
+  - des mutants JS survivants ont montré des tests trop faibles, renforcés ;
+  - passer d'une salle à celle de la revanche gardait l'ancienne page : elle est maintenant recréée.
+- **Analyse critique** :
+  - Le ticket citait INT-GAME-01 à 03, déjà utilisés par S3-04 : l'IA a pris les numéros suivants au lieu d'écraser l'existant.
+  - Deux mutants survivent parce qu'ils ne changent rien au résultat ; ils ont été examinés un par un, pas écartés d'office.
+  - L'IA a ajouté des champs au contrat d'API : ils sont signalés comme points à valider.

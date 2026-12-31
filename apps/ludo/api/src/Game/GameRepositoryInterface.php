@@ -15,6 +15,7 @@ use Ludo\Rules\Transition;
  * transaction et supprimé à la fin de la partie (ADR 006).
  *
  * @phpstan-import-type Decks from InitialDealer
+ * @phpstan-type SeatStatistics array{seat: int, captures: int, cardsPlayed: int, abilitiesUsed: int}
  * @phpstan-type FinalRank array{rank: int, seat: int, piecesArrived: int, finalProgress: int}
  * @phpstan-type PublicEvent array{seq: int, round: int, seat: int|null, type: string, isAutomatic: bool, params: object}
  *
@@ -78,6 +79,14 @@ interface GameRepositoryInterface
      * @return array{endReason: string, rounds: int, durationSeconds: int, ranking: list<FinalRank>}|null
      */
     public function result(int $gameId): ?array;
+
+    /**
+     * Ce que chaque joueur a fait, compté dans l'historique (`moves`) et jamais stocké. Une
+     * capture est un déplacement sur la case d'un adversaire.
+     *
+     * @return list<SeatStatistics> dans l'ordre des places
+     */
+    public function statistics(int $gameId): array;
 
     /**
      * Derniers événements, du plus ancien au plus récent, sans leurs tirages (`randomness`).

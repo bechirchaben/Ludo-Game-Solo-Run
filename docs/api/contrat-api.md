@@ -213,3 +213,5 @@ Ces décisions ont été déduites de documents existants, sans question posée.
 | **Joueurs en ligne** : pseudonyme et avatar seulement, jamais l'horodatage | Minimisation (RGPD) | — |
 
 **Ajout ultérieur (S0-13, 22/12/2026).** `GameView.recentEvents` contient les 20 derniers événements publics (schéma `PublicEvent`, réutilisé par `ReplayStep`). Sans ce champ, le client ne pourrait pas **annoncer** aux lecteurs d'écran ce qui vient de se passer (une carte jouée n'est pas visible dans l'état). C'est un ajout compatible, puisque rien n'est encore implémenté ([nyx-js.md](../architecture/nyx-js.md) § 8.1).
+
+**Ajouts ultérieurs (S3-06, 31/12/2026).** `GameView.result` reçoit `rounds`, `durationSeconds` et `statistics` (captures, cartes jouées, capacités utilisées par siège), et une partie de l'historique reçoit `rounds` : l'écran de fin de la maquette en a besoin. Le classement général accepte `sort` et renvoie `me`, la ligne du joueur connecté. Ces ajouts sont compatibles : aucun champ existant ne change.

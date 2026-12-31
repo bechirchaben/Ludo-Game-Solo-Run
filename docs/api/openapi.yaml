@@ -255,7 +255,8 @@ paths:
       summary: Accepter ou refuser une invitation
       description: |
         `accepted` fait rejoindre la salle (mêmes gardes que `join` : salle pleine, déjà dans une partie…).
-        Seule la personne invitée peut répondre.
+        Seule la personne invitée peut répondre. Une invitation déjà fermée (salle lancée ou annulée, réponse
+        déjà donnée) → 409 `INVITATION_CLOSED`. Si la salle refuse l'entrée, l'invitation reste ouverte.
       parameters:
         - $ref: '#/components/parameters/InvitationId'
       requestBody:
@@ -778,11 +779,16 @@ paths:
         **Une seule revanche par partie** (`games.rematch_of` unique) : si un autre joueur l'a déjà proposée,
         409 `REMATCH_ALREADY_PROPOSED` avec l'identifiant de la salle dans `details` (le joueur a déjà reçu
         son invitation).
+        Ordre des refus : 404, 403, `GAME_NOT_FINISHED`, `REMATCH_ALREADY_PROPOSED`, `ALREADY_IN_GAME`.
       parameters:
         - $ref: '#/components/parameters/GameId'
       responses:
         '201':
           description: Salle de revanche créée.
+          headers:
+            Location:
+              description: '`/api/games/{gameId}/state`'
+              schema: { type: string }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/GameView' }
@@ -797,7 +803,14 @@ paths:
       tags: [Après-partie]
       operationId: getLeaderboard
       summary: Classement général (vue `v_leaderboard`, paginé)
+      description: |
+        Joueurs ayant terminé au moins une partie, comptes supprimés exclus. Rang : victoires, puis taux de
+        victoire ; à égalité, même rang, et le rang suivant est sauté (1, 2, 2, 4). `sort` change l'ordre
+        des lignes, du meilleur au moins bon, jamais le rang (ajouté par S3-06).
       parameters:
+        - name: sort
+          in: query
+          schema: { type: string, enum: [rank, gamesPlayed, wins, winRate], default: rank }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
@@ -1598,12 +1611,18 @@ components:
           oneOf:
             - type: 'null'
             - type: object
-              required: [endReason, ranking]
+              required: [endReason, rounds, durationSeconds, ranking, statistics, rematchGameId]
               properties:
                 endReason: { $ref: '#/components/schemas/EndReason' }
+                rounds: { type: integer, minimum: 1, description: Tour de table de la fin (ajouté par S3-06). }
+                durationSeconds: { type: integer, minimum: 0, description: Durée de la partie (ajouté par S3-06). }
                 ranking:
                   type: array
                   items: { $ref: '#/components/schemas/RankingEntry' }
+                statistics:
+                  type: array
+                  description: Calculées depuis `moves` à chaque lecture, jamais stockées (ajouté par S3-06).
+                  items: { $ref: '#/components/schemas/SeatStatistics' }
                 rematchGameId: { type: [integer, 'null'], format: int64 }
     PlayerView:
       type: object
@@ -1723,6 +1742,17 @@ components:
         user: { $ref: '#/components/schemas/PublicUser' }
         piecesArrived: { type: integer, minimum: 0, maximum: 4 }
         finalProgress: { type: integer, minimum: 0, maximum: 224 }
+    SeatStatistics:
+      type: object
+      required: [seat, captures, cardsPlayed, abilitiesUsed]
+      properties:
+        seat: { $ref: '#/components/schemas/Seat' }
+        captures:
+          type: integer
+          minimum: 0
+          description: Déplacements terminés sur un adversaire ; les poussées des capacités et des cartes ne comptent pas.
+        cardsPlayed: { type: integer, minimum: 0 }
+        abilitiesUsed: { type: integer, minimum: 0 }
 
     # ─── Actions de jeu ───
     GameAction:
@@ -1890,11 +1920,12 @@ components:
     # ─── Après-partie ───
     HistoryItem:
       type: object
-      required: [gameId, finishedAt, endReason, rank, playerCount, ranking]
+      required: [gameId, finishedAt, endReason, rounds, rank, playerCount, ranking]
       properties:
         gameId: { type: integer, format: int64 }
         finishedAt: { type: string, format: date-time }
         endReason: { $ref: '#/components/schemas/EndReason' }
+        rounds: { type: integer, minimum: 1 }
         rank: { type: integer, minimum: 1, maximum: 4 }
         playerCount: { type: integer, minimum: 3, maximum: 4 }
         ranking:
@@ -1919,8 +1950,13 @@ components:
         winRate: { type: number, minimum: 0, maximum: 1 }
     LeaderboardPage:
       type: object
-      required: [data, pagination]
+      required: [data, pagination, me]
       properties:
+        me:
+          description: Ma ligne, quelle que soit la page ; `null` sans partie terminée (ajouté par S3-06).
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/LeaderboardEntry'
         data:
           type: array
           items: { $ref: '#/components/schemas/LeaderboardEntry' }

@@ -1,12 +1,12 @@
 /**
- * Cas de concurrence CONC-01 à CONC-06 (S2-08, S3-04 et S3-05, docs/donnees/concurrence.md) : de vraies
+ * Cas de concurrence CONC-01 à CONC-07 (S2-08, S3-04 à S3-06, docs/donnees/concurrence.md) : de vraies
  * requêtes simultanées contre une pile démarrée, ce que les tests PHP (un seul processus) ne
  * peuvent pas faire.
  *
  *   node scripts/cas-concurrence.mjs [adresse]     (défaut : http://localhost:8080)
  *
- * À lancer depuis le dossier de la pile (CONC-06 lit le journal des webhooks), sur une base de test : le script crée 5 comptes au nom tiré au hasard et une partie
- * qui reste en cours. Aucune dépendance ; code de sortie 1 au premier écart.
+ * À lancer depuis le dossier de la pile (CONC-06 lit le journal des webhooks), sur une base de test : le script crée 5 comptes au nom tiré au hasard une partie
+ * et sa revanche, qui reste en attente. Aucune dépendance ; code de sortie 1 au premier écart.
  */
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -157,3 +157,20 @@ next = await state('état après l\'abandon');
 check(next.version === view.version + (played.status === 200 ? 2 : 1), 'CONC-05 : version', [view.version, next.version, played.status]);
 check(next.players.find(({ user }) => user.id === quitter.id).status === 'abandoned', 'CONC-05 : joueur parti', next.players);
 console.log(`CONC-05 : abandon accepté, coup simultané ${played.status === 200 ? 'appliqué avant' : 'refusé après'}.`);
+
+// CONC-07 : la partie finie, les trois joueurs proposent la revanche en même temps, deux fois chacun.
+const leaver = seated.find(({ id }) => id !== quitter.id);
+await ok(call('POST', `/api/games/${gameId}/leave`, { token: leaver.token }), 'fin de la partie');
+const proposals = await Promise.all([...seated, ...seated].map(({ token }) => call('POST', `/api/games/${gameId}/rematch`, { token })));
+same(outcomes(proposals), ['201 undefined', ...Array(5).fill('409 REMATCH_ALREADY_PROPOSED')], 'CONC-07 : une seule salle');
+const room = proposals.find(({ status }) => status === 201).json;
+check(proposals.every(({ status, json }) => status === 201 || json.error.details.gameId === room.gameId), 'CONC-07 : les refus donnent la même salle', proposals);
+const invited = seated.filter(({ id }) => id !== room.hostUserId);
+const answers = await Promise.all(invited.map(async ({ token }) => {
+  const { data } = await ok(call('GET', '/api/me/invitations', { token }), 'invitations');
+  return Promise.all([1, 2].map(() => call('PATCH', `/api/invitations/${data.find((item) => item.gameId === room.gameId).id}`, { token, body: { status: 'accepted' } })));
+}));
+answers.forEach((responses) => same(outcomes(responses), ['200', '409 INVITATION_CLOSED'], 'CONC-07 : invitation acceptée une fois'));
+const { players: gathered } = await ok(call('GET', `/api/games/${room.gameId}/state`, { token: invited[0].token }), 'salle de la revanche');
+check(gathered.map(({ seat }) => seat).join() === '1,2,3', 'CONC-07 : une place par joueur', gathered);
+console.log('CONC-07 : six propositions simultanées, une seule salle ; deux invitations acceptées au même instant, une place chacune.');

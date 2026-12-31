@@ -29,7 +29,9 @@ use Ludo\Game\ActionController;
 use Ludo\Game\RefusalLogMiddleware;
 use Ludo\Health\HealthController;
 use Ludo\Lobby\LobbyController;
+use Ludo\Lobby\RematchController;
 use Ludo\Lobby\RoomController;
+use Ludo\Results\ResultsController;
 use Nyx\Config\Config;
 use Nyx\Middleware\ApiKeyMiddleware;
 use Nyx\Middleware\AuthMiddleware;
@@ -73,6 +75,13 @@ return static function (Router $router, Config $config): void {
         $r->get('/games/{gameId:int}/messages', [ChatController::class, 'index'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class, ETagMiddleware::class);
         $r->post('/games/{gameId:int}/messages', [ChatController::class, 'post'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class)->rateLimit($chatLimit);
         $r->post('/messages/{messageId:int}/reports', [ChatController::class, 'report'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
+
+        // Après-partie (S3-06) : opérations 8 à 10, 25 et 26 ; les invitations sont interrogées toutes les 10 s (ETag).
+        $r->get('/me/games', [ResultsController::class, 'history'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
+        $r->get('/leaderboard', [ResultsController::class, 'leaderboard'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
+        $r->post('/games/{gameId:int}/rematch', [RematchController::class, 'propose'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
+        $r->get('/me/invitations', [RematchController::class, 'index'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class, ETagMiddleware::class);
+        $r->patch('/invitations/{invitationId:int}', [RematchController::class, 'answer'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
 
         // Administration (S2-12) : opérations 27 à 30, réservées à n8n (X-Admin-Key).
         $r->group('/admin', [RateLimitMiddleware::class, ApiKeyMiddleware::class], static function (Router $admin): void {

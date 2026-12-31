@@ -43,8 +43,11 @@ interface GameRoomRepositoryInterface
     /** Vrai si le code est déjà utilisé, par une partie de n'importe quel statut. */
     public function codeExists(string $code): bool;
 
-    /** Crée la salle et y place l'hôte en Rouge ; renvoie son identifiant. */
-    public function create(int $hostUserId, string $visibility, ?string $code, \DateTimeImmutable $now): int;
+    /** Crée la salle et y place l'hôte en Rouge ; renvoie son identifiant. $rematchOf : partie dont elle est la revanche. */
+    public function create(int $hostUserId, string $visibility, ?string $code, \DateTimeImmutable $now, ?int $rematchOf = null): int;
+
+    /** Salle de revanche d'une partie terminée, ou null. */
+    public function rematchOf(int $gameId): ?int;
 
     /** @return LockedRoom|null */
     public function lockById(int $gameId): ?array;
@@ -78,7 +81,7 @@ interface GameRoomRepositoryInterface
     /** Annule la salle ; la version augmente de 1. */
     public function cancel(int $gameId, \DateTimeImmutable $now): void;
 
-    /** Annule les salles sans événement depuis avant $idleSince ; renvoie leur nombre. */
+    /** Annule les salles sans événement depuis avant $idleSince, avec leurs invitations ; renvoie leur nombre. */
     public function cancelIdle(\DateTimeImmutable $idleSince, \DateTimeImmutable $now): int;
 
     /**

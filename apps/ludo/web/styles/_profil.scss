@@ -1,6 +1,7 @@
 @use '../../../../frameworks/nyx-sass/src' as nyx;
 
-// Page /profil (S2-03), d'après la maquette E6 : identité à gauche, statistiques à droite.
+// Page /profil (S2-03), d'après la maquette E6 : identité à gauche, parties à droite
+// (onglets historique et statistiques).
 
 .ludo-profile {
   display: grid; gap: nyx.space(5);
@@ -8,6 +9,7 @@
   h2 { margin: 0; font-size: nyx.font-size(lg); }
 }
 .ludo-profile__identity { display: flex; flex-direction: column; gap: nyx.space(4); }
+.ludo-profile__games { display: flex; flex-direction: column; gap: nyx.space(3); }
 .ludo-profile__stats { display: flex; flex-direction: column; gap: nyx.space(4); > p { margin: 0; } }
 
 .ludo-identity {

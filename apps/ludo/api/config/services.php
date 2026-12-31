@@ -27,9 +27,13 @@ use Ludo\Game\GameRepositoryInterface;
 use Ludo\Health\DatabaseProbeInterface;
 use Ludo\Health\ConnectionDatabaseProbe;
 use Ludo\Lobby\DatabaseGameRoomRepository;
+use Ludo\Lobby\DatabaseInvitationRepository;
 use Ludo\Lobby\GameRoomRepositoryInterface;
+use Ludo\Lobby\InvitationRepositoryInterface;
 use Ludo\Lobby\InviteCodeGeneratorInterface;
 use Ludo\Lobby\RandomInviteCodeGenerator;
+use Ludo\Results\DatabaseResultsRepository;
+use Ludo\Results\ResultsRepositoryInterface;
 use Ludo\Webhook\DatabaseWebhookLog;
 use Ludo\Webhook\WebhookListener;
 use Ludo\Webhook\WebhookLogInterface;
@@ -113,6 +117,9 @@ return static function (Container $container): void {
     $container->bind(GameRoomRepositoryInterface::class, DatabaseGameRoomRepository::class);
     $container->bind(InviteCodeGeneratorInterface::class, RandomInviteCodeGenerator::class);
     $container->bind(GameRepositoryInterface::class, DatabaseGameRepository::class);
+    // Après-partie (S3-06) : invitations à une revanche, historique et classement général.
+    $container->bind(InvitationRepositoryInterface::class, DatabaseInvitationRepository::class);
+    $container->bind(ResultsRepositoryInterface::class, DatabaseResultsRepository::class);
     // Tirages du jeu (S2-05) : le moteur par défaut est cryptographiquement sûr, comme random_int.
     $container->singleton(Randomizer::class, static fn (): Randomizer => new Randomizer(new Secure()));
 

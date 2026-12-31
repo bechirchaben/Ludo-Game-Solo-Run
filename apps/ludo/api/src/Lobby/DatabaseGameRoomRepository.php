@@ -125,12 +125,12 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
         return $this->db->selectOne('SELECT 1 AS found FROM games WHERE code = :code', ['code' => $code]) !== null;
     }
 
-    public function create(int $hostUserId, string $visibility, ?string $code, \DateTimeImmutable $now): int
+    public function create(int $hostUserId, string $visibility, ?string $code, \DateTimeImmutable $now, ?int $rematchOf = null): int
     {
         $row = $this->db->selectOne(
-            'INSERT INTO games (visibility, code, host_user_id, created_at, updated_at)
-             VALUES (:visibility, :code, :host, :now, :now) RETURNING id',
-            ['visibility' => $visibility, 'code' => $code, 'host' => $hostUserId, 'now' => $now->format(DATE_ATOM)],
+            'INSERT INTO games (visibility, code, host_user_id, created_at, updated_at, rematch_of)
+             VALUES (:visibility, :code, :host, :now, :now, :rematch) RETURNING id',
+            ['visibility' => $visibility, 'code' => $code, 'host' => $hostUserId, 'now' => $now->format(DATE_ATOM), 'rematch' => $rematchOf],
         );
         $gameId = self::int($row['id'] ?? null);
         $this->db->execute(
@@ -139,6 +139,13 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
         );
 
         return $gameId;
+    }
+
+    public function rematchOf(int $gameId): ?int
+    {
+        $row = $this->db->selectOne('SELECT id FROM games WHERE rematch_of = :game', ['game' => $gameId]);
+
+        return $row === null ? null : self::int($row['id'] ?? null);
     }
 
     public function lockById(int $gameId): ?array
@@ -223,15 +230,25 @@ final class DatabaseGameRoomRepository implements GameRoomRepositoryInterface
 
     /**
      * Une seule instruction : si un joueur agit au même moment, PostgreSQL attend son verrou
-     * puis reteste la condition sur la ligne à jour ; la salle active n'est pas annulée.
+     * puis reteste la condition sur la ligne à jour ; la salle active n'est pas annulée. Les
+     * invitations des salles annulées expirent dans la même instruction (CTE qui écrit).
      */
     public function cancelIdle(\DateTimeImmutable $idleSince, \DateTimeImmutable $now): int
     {
-        return $this->db->execute(
-            'UPDATE games SET status = \'cancelled\', version = version + 1, updated_at = :now, finished_at = :now
-              WHERE status IN (\'waiting\', \'ready\') AND updated_at < :since',
+        $row = $this->db->selectOne(
+            'WITH cancelled AS (
+                 UPDATE games SET status = \'cancelled\', version = version + 1, updated_at = :now, finished_at = :now
+                  WHERE status IN (\'waiting\', \'ready\') AND updated_at < :since
+              RETURNING id
+             ), expired AS (
+                 UPDATE invitations SET status = \'expired\'
+                  WHERE status = \'pending\' AND game_id IN (SELECT id FROM cancelled)
+             )
+             SELECT COUNT(*) AS total FROM cancelled',
             ['since' => $idleSince, 'now' => $now],
         );
+
+        return self::int($row['total'] ?? null);
     }
 
     public function versionFor(int $gameId, int $userId): ?array

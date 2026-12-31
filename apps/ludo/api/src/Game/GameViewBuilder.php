@@ -155,7 +155,10 @@ final class GameViewBuilder
         return $result === null ? null : [
             'endReason' => $result['endReason'],
             'ranking' => array_map(static fn (array $entry): array => $entry + ['user' => $players[$entry['seat']]['user']], $result['ranking']),
-            'rematchGameId' => null,
+            'rounds' => $result['rounds'],
+            'durationSeconds' => $result['durationSeconds'],
+            'statistics' => $this->games->statistics($gameId),
+            'rematchGameId' => $this->rooms->rematchOf($gameId),
         ];
     }
 }

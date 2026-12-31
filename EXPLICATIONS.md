@@ -62,6 +62,7 @@
 | 31/12/2026 | 36 — Cartes et pièges (S3-03) | Choix des capacités validés ; ajout de §4.39 « Les cartes et les pièges : des effets qui durent » ; §4.37 et §4.38 mis à jour ; §9 : questions 137 à 143 |
 | 31/12/2026 | 37 — Minuteur et abandon (S3-04) | Règles des cartes et limite de 40 tours validées ; ajout de §4.40 « Le minuteur : faire avancer une partie sans personne » ; §9 : questions 144 à 150 |
 | 31/12/2026 | 38 — Discussion et signalements (S3-05) | Choix du minuteur et de l'abandon validés ; ajout de §4.41 « La discussion : du texte écrit par des inconnus » ; §9 : questions 151 à 156 |
+| 31/12/2026 | 39 — Fin de partie et classement (S3-06) | Choix de la discussion validés ; ajout de §4.42 « La fin de partie, la revanche et le classement » ; §9 : questions 157 à 162 |
 
 ## Sommaire
 
@@ -2563,6 +2564,54 @@ CONC-06 le vérifie avec de vraies requêtes simultanées.
 
 **Limites.** « Signalé » est gardé en mémoire : après un rechargement, le bouton revient, et le serveur répond qu'il est déjà signalé. Un message ne compte pas comme une activité : une salle où l'on ne fait que discuter ferme quand même après 30 minutes.
 
+### 4.42 La fin de partie, la revanche et le classement (S3-06)
+
+**Le problème.** Une partie se termine : qui a gagné, comment, et peut-on rejouer ensemble ? Et entre tous les joueurs du site, qui est le meilleur ?
+
+**Des statistiques calculées, pas stockées.** L'écran de fin montre les captures, les cartes jouées et les capacités utilisées. Tout est déjà dans `moves`, l'historique des coups. Je compte donc à la lecture. Une colonne « captures » serait une copie : au premier oubli de mise à jour, elle serait fausse.
+
+**Une vue SQL.** Une vue est une requête enregistrée sous un nom. On la lit comme une table, mais elle ne contient aucune donnée : PostgreSQL refait le calcul à chaque lecture. Le cœur de `v_leaderboard` :
+
+```sql
+COUNT(*) FILTER (WHERE gp.final_rank = 1) AS wins          -- un seul passage compte parties et victoires
+RANK() OVER (ORDER BY wins DESC, wins::numeric / games_played DESC) AS rank
+```
+
+`GROUP BY` réduit plusieurs lignes à une seule. Une **fonction de fenêtrage** (`OVER`) garde toutes les lignes et ajoute à chacune un calcul fait sur l'ensemble : ici, sa place.
+
+| Joueur | Victoires | Parties | `RANK()` | `ROW_NUMBER()` |
+|---|---|---|---|---|
+| A | 5 | 8 | 1 | 1 |
+| B | 3 | 6 | 2 | 2 |
+| C | 3 | 6 | 2 | 3 |
+| D | 1 | 4 | 4 | 4 |
+
+B et C sont à égalité : leur donner 2 et 3 serait injuste. `RANK()` leur donne 2, puis passe à 4.
+
+**Trier sans injection.** On peut trier par victoires, parties ou taux. Un nom de colonne ne peut pas être un paramètre de requête préparée. Coller la valeur reçue dans le SQL serait une faille. Le serveur possède donc quatre tris écrits à l'avance ; la valeur reçue ne fait que **choisir** l'un d'eux, et toute autre reçoit un 422.
+
+**Des pages sans doublon.** Si deux joueurs sont à égalité et que rien ne les départage, PostgreSQL peut les rendre dans un ordre différent à chaque page : l'un apparaîtrait deux fois, l'autre jamais. Chaque tri se termine donc par le pseudonyme, qui est unique.
+
+**La revanche est une nouvelle salle.** La partie finie n'est pas remise à zéro : son historique doit rester. Le serveur ouvre une salle privée liée à l'ancienne (`rematch_of`) et invite les autres joueurs. La version de l'ancienne partie augmente : les écrans de fin, qui interrogent encore, voient arriver la proposition et affichent « Accepter ».
+
+**Trois joueurs cliquent « Revanche » ensemble.** Il ne faut qu'une salle. Chaque demande verrouille d'abord la ligne de la partie finie, puis regarde si une revanche existe :
+
+```php
+$game = $this->rooms->lockById($gameId);          // les autres attendent ici
+$existing = $this->rooms->rematchOf($gameId);     // relu après le verrou
+if ($existing !== null) { throw HttpException::conflict('REMATCH_ALREADY_PROPOSED', …, ['gameId' => $existing]); }
+```
+
+CONC-07 envoie les demandes au même instant et vérifie qu'il n'y a qu'une salle.
+
+**Une invitation peut être périmée.** Entre l'affichage et le clic, la salle a pu être lancée ou annulée. Le statut est donc relu sous le verrou de la salle. Si elle est fermée : 409, et l'écran l'explique. Si elle est seulement pleine, l'invitation reste ouverte, car une place peut se libérer.
+
+**L'adresse garde le réglage.** `/classement?page=2&tri=wins` : on peut recharger, partager le lien ou revenir en arrière. Changer de page place le focus sur le titre ; changer le tri le laisse sur l'en-tête, là où l'on vient de cliquer. Le tri est annoncé avec `aria-sort`.
+
+**Une page qui se croyait encore la bonne.** De la partie finie à la salle de revanche, l'adresse passe de `/salle/12` à `/salle/13`. C'est la même page pour le DOM virtuel, qui la gardait, avec l'interrogation de l'ancienne partie. Une **clé** égale au numéro de la salle lui dit que ce n'est plus la même : il démonte l'une et crée l'autre.
+
+**Limites.** « Revoir la partie » arrive avec S3-07. Le profil public d'un autre joueur (`GET /api/users/{id}`), prévu au contrat mais demandé par aucun critère, n'est pas fait. La vue recalcule tout à chaque lecture ; sa vitesse sera mesurée avec S3-15.
+
 ## 5. Les techniques expliquées
 
 > Chaque technique sera détaillée davantage (avec le vrai code du projet) au moment où on l'implémente.
@@ -3008,3 +3057,9 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 154. Comment garantir qu'un joueur ne signale un message qu'une fois ? (Une contrainte d'unicité en base, pas une vérification préalable.)
 155. Pourquoi verrouiller le message pendant un signalement ? (Sans verrou, deux signalements simultanés compteraient 1 tous les deux.)
 156. Pourquoi ne pas renvoyer automatiquement un message après une coupure ? (Il n'a pas de clé d'idempotence : il pourrait être écrit deux fois.)
+157. Qu'est-ce qu'une vue SQL, et pourquoi en utiliser une ici ? (Une requête enregistrée sous un nom. Le classement est toujours juste, car rien n'est copié.)
+158. Quelle différence entre `GROUP BY` et une fonction de fenêtrage ? (`GROUP BY` réduit les lignes. `OVER` les garde et ajoute à chacune un calcul fait sur l'ensemble.)
+159. Pourquoi `RANK()` et pas `ROW_NUMBER()` ? (Deux joueurs à égalité doivent avoir le même rang.)
+160. Comment laisser choisir le tri sans injection SQL ? (La valeur reçue choisit l'un des quatre tris écrits dans le code ; elle n'entre jamais dans la requête.)
+161. Que se passe-t-il si trois joueurs cliquent « Revanche » en même temps ? (Le verrou les fait passer un par un : le premier crée la salle, les autres reçoivent son numéro.)
+162. Pourquoi ne pas remettre la partie à zéro ? (Son historique sert au classement, aux statistiques et au rejeu.)

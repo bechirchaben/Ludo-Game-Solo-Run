@@ -2,10 +2,11 @@ import { Component, T, h } from '../nyx.js';
 import { avatarBadge } from './avatar.js';
 import { icon } from './icon.js';
 
-/** Pages de la navigation principale (gabarit des maquettes) ; le classement arrive avec S3-06. */
+/** Pages de la navigation principale (gabarit des maquettes). */
 const NAVIGATION = [
   { key: 'salon', href: '/salon', label: 'Salon' },
   { key: 'profil', href: '/profil', label: 'Profil' },
+  { key: 'classement', href: '/classement', label: 'Classement' },
 ];
 
 /**
@@ -21,7 +22,7 @@ const NAVIGATION = [
 export class AppHeader extends Component {
   static props = {
     user: T.shape({ nickname: T.string }).optional,
-    current: T.oneOf(['salon', 'profil']).optional,
+    current: T.oneOf(['salon', 'profil', 'classement']).optional,
     onLogout: T.func.optional,
     onAbandon: T.func.optional,
     busy: T.boolean.optional,

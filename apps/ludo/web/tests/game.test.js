@@ -11,6 +11,7 @@ import { CARD_CODES, cardInfo } from '../src/game/cards.js';
 import { choose, chooseTarget } from '../src/game/choice.js';
 import { createGameApi } from '../src/game/game-api.js';
 import { createIntents, isUnknownOutcome } from '../src/game/intents.js';
+import { DECISION_SECONDS, absence, decisionTimer, departure, exclusionWarning, isPlaying, leaveMode, timeAlert } from '../src/game/presence.js';
 import { moveLabel, previewMoves } from '../src/game/preview.js';
 import { eventSentence, gameChanges, gameError, journal, turnSentence } from '../src/game/story.js';
 import { abilityOptions, abilitySummary } from '../src/game/targeting.js';
@@ -249,6 +250,7 @@ describe('JS-GAME-05 : journal, annonces et consigne', () => {
     assert.equal(move(1, 'mage', 56), 'Le Mage rouge (R) est arrivé.');
     assert.equal(move(1, 'mage', 20, { seat: 2, character: 'thief' }), 'Le Mage rouge (R) va case 20 et capture votre Voleur.');
     assert.equal(move(2, 'mage', 20, { seat: 3, character: 'thief' }), 'Votre Mage va case 33 et capture le Voleur jaune (J).');
+    assert.equal(say('piece_moved', 1, { character: 'horse', to: 23, captured: null }, true), 'Le Cheval rouge (R) va case 23 (automatique).');
   });
 
   test('une fin de tour normale et un type inconnu ne disent rien', () => {
@@ -585,4 +587,62 @@ test('JS-GAME-08 : chaque carte du contrat a un nom et un effet', () => {
     assert.ok(name !== code && effect.endsWith('.'), code);
   }
   assert.equal(cardInfo('INCONNUE').name, 'INCONNUE');
+});
+
+/** Vue de game(), avec l'état de présence de chaque place : { place: { status, autoTurns } }. */
+const present = (options = {}, changes = {}) => {
+  const view = game(options);
+  return { ...view, players: view.players.map((player) => ({ ...player, status: 'active', autoTurns: 0, ...changes[player.seat] })) };
+};
+
+describe('JS-GAME-13 : minuteur de la décision (US-13)', () => {
+  test('l\'échéance du serveur, avec un nom qui dit à qui est le temps', () => {
+    const turnDeadline = '2027-01-15T18:00:30.500Z';
+    const deadline = Date.parse(turnDeadline);
+    assert.deepEqual(decisionTimer({ ...present(), turnDeadline }), { deadline, label: 'Temps restant pour jouer' });
+    assert.deepEqual(decisionTimer({ ...present({ turn: { seat: 3 } }), turnDeadline }), { deadline, label: 'Temps restant pour Noé (J)' });
+    assert.equal(decisionTimer({ ...present(), turnDeadline: null }), null);
+    assert.equal(decisionTimer({ ...present({ turn: null }), turnDeadline }), null);
+    assert.equal(DECISION_SECONDS, 30);
+  });
+
+  test('polie à 10 secondes, immédiate à 5', () => {
+    assert.deepEqual(timeAlert(10), { text: 'Il vous reste 10 secondes.', urgent: false });
+    assert.deepEqual(timeAlert(5), { text: 'Plus que 5 secondes.', urgent: true });
+  });
+});
+
+describe('JS-GAME-14 : joueurs absents, exclus ou partis (US-13, US-14)', () => {
+  test('absent : seulement un joueur actif dont le tour a été joué automatiquement', () => {
+    assert.equal(absence({ status: 'active', autoTurns: 0 }), null);
+    assert.equal(absence({ status: 'active', autoTurns: 1 }), 'Absent (1 tour automatique)');
+    assert.equal(absence({ status: 'active', autoTurns: 2 }), 'Absent (2 tours automatiques)');
+    assert.equal(absence({ status: 'excluded', autoTurns: 3 }), null);
+  });
+
+  test('avertissement avant l\'exclusion : à mon tour, après deux tours automatiques', () => {
+    const twice = { 2: { autoTurns: 2 } };
+    assert.match(exclusionWarning(present({}, twice)), /sinon vous serez exclu/);
+    assert.equal(exclusionWarning(present({}, { 2: { autoTurns: 1 } })), null);
+    assert.equal(exclusionWarning(present({ turn: { seat: 3 } }, twice)), null, 'pas mon tour');
+    assert.equal(exclusionWarning(present({}, { 3: { autoTurns: 2 } })), null, 'un autre joueur');
+  });
+
+  test('un joueur parti regarde la partie jusqu\'à la fin', () => {
+    assert.equal(departure(present()), null);
+    assert.match(departure(present({}, { 2: { status: 'abandoned' } })), /^Vous avez abandonné/);
+    assert.match(departure(present({}, { 2: { status: 'excluded' } })), /^Vous ne jouez plus/);
+    assert.equal(departure(present({}, { 3: { status: 'abandoned' } })), null);
+    assert.equal(departure({ ...present({}, { 2: { status: 'abandoned' } }), status: 'finished' }), null, 'le résultat le remplace');
+  });
+
+  test('partir : libérer sa place, abandonner, ou rien', () => {
+    assert.equal(leaveMode(null), null);
+    for (const status of ['waiting', 'ready']) assert.equal(leaveMode({ ...present(), status }), 'room');
+    assert.equal(leaveMode(present()), 'game');
+    assert.equal(leaveMode(present({}, { 2: { status: 'excluded' } })), null);
+    assert.equal(leaveMode({ ...present(), status: 'finished' }), null);
+    assert.equal(isPlaying(null), false);
+    assert.equal(isPlaying(present({}, { 3: { status: 'abandoned' } })), true);
+  });
 });

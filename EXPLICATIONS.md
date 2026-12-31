@@ -2519,7 +2519,7 @@ Le premier obtient le verrou, joue, et repousse l'échéance de 30 secondes. Les
 **Les boutons qui descendent.** Une capture à 5 secondes de la fin a montré que l'icône d'avertissement prenait de la place : le temps passait à la ligne et « Lancer le dé » descendait de 52 px, au moment où le joueur se dépêche. La place de l'icône est maintenant réservée.
 - J'avais ajouté un contrôle au parcours Chrome. Il réussissait, mais aussi **avant** la correction : à cet endroit du parcours, le texte du dé est plus court et rien ne débordait. Un test qu'on n'a jamais vu échouer ne prouve rien. Je l'ai retiré et j'ai mesuré la position avec l'ancien style, puis le nouveau.
 
-**Limites.** Un joueur qui revient après la fermeture de tous les onglets peut attendre jusqu'à 15 secondes l'action automatique en retard. Le décalage des boutons a été mesuré à la main ; la CI ne le surveille pas.
+**Limites.** Une partie que personne ne regarde peut avoir jusqu'à 15 secondes de retard ; dès qu'un joueur revient, sa première interrogation la remet à l'heure. Le décalage des boutons a été mesuré à la main ; la CI ne le surveille pas.
 
 ## 5. Les techniques expliquées
 

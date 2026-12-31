@@ -10,7 +10,7 @@ $cell: var(--ludo-cell-size);
 .nyx-banner + .ludo-game { margin-block-start: nyx.space(4); }
 
 // La page s'élargit pour les trois colonnes.
-.ludo-main:has(.ludo-game) { @include nyx.breakpoint(lg) { max-inline-size: 84rem; } }
+.ludo-main:has(.ludo-game:not(.ludo-game--over)) { @include nyx.breakpoint(lg) { max-inline-size: 84rem; } }
 
 .ludo-game {
   --ludo-cell-size: 1.5rem;
@@ -165,7 +165,6 @@ $cell: var(--ludo-cell-size);
 .ludo-die__pip { place-self: center; inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background-color: nyx.color(text); }
 .ludo-moves { display: flex; flex-direction: column; gap: nyx.space(2); padding: 0; list-style: none; }
 .ludo-moves__button { justify-content: flex-start; padding-block: nyx.space(2); text-align: start; white-space: normal; }
-.ludo-ranking { padding-inline-start: nyx.space(5); }
 
 .ludo-hand { display: grid; gap: nyx.space(3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); margin: nyx.space(3) 0 0; padding: 0; list-style: none; }
 .ludo-card {

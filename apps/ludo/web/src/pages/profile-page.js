@@ -1,10 +1,11 @@
-import { Component, h } from '../nyx.js';
+import { Component, Tabs, h } from '../nyx.js';
 import { formatRate, memberSince, profileChanges } from '../account/profile.js';
 import { clientErrors, serverErrors, summary } from '../account/form-errors.js';
 import { NICKNAME_HELP, validateProfile } from '../account/rules.js';
 import { avatarBadge } from '../ui/avatar.js';
 import { AvatarChoice } from '../ui/avatar-choice.js';
 import { FormField } from '../ui/form-field.js';
+import { History } from '../ui/history.js';
 import { icon } from '../ui/icon.js';
 
 const LABELS = { nickname: 'Pseudonyme', avatarId: 'Avatar' };
@@ -20,12 +21,12 @@ const LABELS = { nickname: 'Pseudonyme', avatarId: 'Avatar' };
  * - Jeton expiré (401) : la session est fermée et le joueur renvoyé à la connexion, avec
  *   /profil comme adresse de retour.
  *
- * L'historique des parties (onglet de la maquette) arrive avec S3-06, la page des données
- * personnelles avec S3-14.
+ * Onglets « Historique » et « Statistiques » (S3-06) ; la page des données personnelles arrive
+ * avec S3-14.
  *
- * @param {{ session: object, notices: object, accounts: object, layout: Function, fragment: Function, memberHeader: Function }} services
+ * @param {{ session: object, notices: object, accounts: object, results: object, layout: Function, fragment: Function, memberHeader: Function }} services
  */
-export function createProfilePage({ session, notices, accounts, layout, fragment, memberHeader }) {
+export function createProfilePage({ session, notices, accounts, results, layout, fragment, memberHeader }) {
   return class ProfilePage extends Component {
     constructor(props) {
       super(props);
@@ -42,6 +43,7 @@ export function createProfilePage({ session, notices, accounts, layout, fragment
       };
       this.inputs = {};
       this.focusNext = null;
+      this.onExpired = () => this.expire();
     }
 
     onMount() {
@@ -167,8 +169,7 @@ export function createProfilePage({ session, notices, accounts, layout, fragment
         ['Victoires', String(stats.wins)],
         ['Taux de victoire', formatRate(stats.winRate)],
       ];
-      return h('section', { class: 'nyx-tile ludo-profile__stats', 'aria-labelledby': 'titre-statistiques' },
-        h('h2', { id: 'titre-statistiques' }, 'Statistiques'),
+      return h('div', { class: 'ludo-profile__stats' },
         h('dl', { class: 'ludo-stats' },
           tiles.map(([label, value]) => h('div', { key: label, class: 'ludo-stat' },
             h('dt', { class: 'ludo-stat__label' }, label),
@@ -176,6 +177,20 @@ export function createProfilePage({ session, notices, accounts, layout, fragment
         h('p', { class: 'ludo-muted' }, stats.gamesPlayed === 0
           ? 'Aucune partie terminée pour l\'instant : vos statistiques se rempliront à la fin de votre première partie.'
           : 'Calculées sur vos parties terminées ; une partie quittée en cours compte comme perdue.'));
+    }
+
+    games() {
+      const { me } = this.state;
+      return h('section', { class: 'nyx-tile ludo-profile__games', 'aria-labelledby': 'titre-parties' },
+        h('h2', { id: 'titre-parties' }, 'Mes parties'),
+        h(Tabs, {
+          id: 'parties',
+          label: 'Mes parties',
+          tabs: [
+            { id: 'historique', label: 'Historique', content: h(History, { results, userId: me.id, onExpired: this.onExpired }) },
+            { id: 'statistiques', label: 'Statistiques', content: this.statistics() },
+          ],
+        }));
     }
 
     content() {
@@ -189,7 +204,7 @@ export function createProfilePage({ session, notices, accounts, layout, fragment
           h('p', { class: 'nyx-banner__text' }, 'Le profil n\'a pas pu être chargé. Vérifiez votre connexion, puis réessayez.'),
           h('button', { type: 'button', class: 'nyx-button', onClick: () => this.load() }, 'Réessayer'));
       }
-      return h('div', { class: 'ludo-profile' }, this.identity(), this.statistics());
+      return h('div', { class: 'ludo-profile' }, this.identity(), this.games());
     }
 
     render() {

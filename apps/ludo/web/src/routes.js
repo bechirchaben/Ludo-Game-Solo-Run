@@ -14,5 +14,6 @@ export function createRoutes(session, pages) {
     { path: '/salon', view: pages.LobbyPage, title: 'Salon', guard: member },
     { path: '/salle/:id', view: pages.RoomPage, title: 'Salle de jeu', guard: member },
     { path: '/profil', view: pages.ProfilePage, title: 'Profil', guard: member },
+    { path: '/classement', view: pages.LeaderboardPage, title: 'Classement général', guard: member },
   ];
 }

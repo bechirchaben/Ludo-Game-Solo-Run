@@ -1,0 +1,53 @@
+@use '../../../../frameworks/nyx-sass/src' as nyx;
+
+// Résultats (S3-06) : fin de partie (maquette E5), classement général (E6b), historique (E6)
+// et invitations à une revanche (E2). Les tableaux sont ceux de nyx-sass (G13).
+
+.ludo-ranking__player { display: inline-flex; align-items: center; gap: nyx.space(2); vertical-align: middle; }
+// L'en-tête de ligne (<th>) garde la graisse du texte : seule la ligne du joueur est en gras.
+.ludo-ranking tbody th { font-weight: inherit; }
+
+// ---------------------------------------------------------------- Fin de partie
+.ludo-game--over {
+  @include nyx.breakpoint(lg) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    > .ludo-end { grid-column: 1 / -1; }
+    > .ludo-game__side, > .ludo-game__players { grid-column: auto; grid-row: auto; }
+  }
+}
+.ludo-end {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: nyx.space(5);
+  // Le tableau a sept colonnes : la suite ne passe à côté que s'il garde sa place.
+  @include nyx.breakpoint(lg) {
+    grid-template-columns: minmax(0, 1fr) 18rem; align-items: start;
+    > .ludo-end__banner { grid-column: 1 / -1; }
+  }
+}
+.ludo-end__banner {
+  align-items: center;
+  h2 { margin: 0; font-size: nyx.font-size(xl); }
+  p { margin: 0; }
+}
+.ludo-end__next { display: flex; flex-direction: column; gap: nyx.space(3); > * { margin: 0; }
+  // « Accepter (pseudonyme) » : 20 caractères larges passent à la ligne au lieu d'élargir la page.
+  > .nyx-button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+}
+
+// ---------------------------------------------------------------- Classement et historique
+.ludo-leaderboard, .ludo-history { display: flex; flex-direction: column; gap: nyx.space(4); > p { margin: 0; } }
+.ludo-pagination {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: nyx.space(2);
+  // Sur mobile, le numéro de page passe au-dessus : les deux boutons restent côte à côte.
+  p { order: -1; flex-basis: 100%; margin: 0; text-align: center; font-variant-numeric: tabular-nums; }
+  @include nyx.breakpoint(md) { p { order: 0; flex-basis: auto; } }
+}
+.ludo-history__game { display: flex; flex: 1 1 12rem; flex-direction: column; min-inline-size: 0; }
+.ludo-history__outcome { font-weight: var(--nyx-font-weight-bold); overflow-wrap: anywhere; }
+
+// ---------------------------------------------------------------- Invitations (salon)
+.ludo-invitations {
+  display: flex; flex-direction: column; gap: nyx.space(3);
+  &:has(.nyx-tile, .nyx-banner) { margin-block-end: nyx.space(5); }
+  h2 { margin: 0 0 nyx.space(2); font-size: nyx.font-size(lg); }
+}
+.ludo-invitations__text { flex: 1 1 12rem; min-inline-size: 0; overflow-wrap: anywhere; }

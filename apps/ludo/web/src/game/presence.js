@@ -67,3 +67,6 @@ export function decisionTimer(view) {
 export const timeAlert = (seconds) => (seconds > 5
   ? { text: `Il vous reste ${seconds} secondes.`, urgent: false }
   : { text: `Plus que ${seconds} secondes.`, urgent: true });
+
+/** Pastille d'un joueur parti avant la fin. */
+export const DEPARTED = { abandoned: 'A abandonné', excluded: 'Exclu' };

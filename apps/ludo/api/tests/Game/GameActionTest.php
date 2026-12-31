@@ -162,13 +162,18 @@ final class GameActionTest extends RoomTestCase
         $name = self::NAMES[$this->turnSeat($game) - 1];
         $before = $this->footprint($game);
         $cases = [
-            'type' => [['type' => 'play_card', 'expectedVersion' => 1], Uuid::v4()],
+            'type' => [['type' => 'cheat', 'expectedVersion' => 1], Uuid::v4()],
             'expectedVersion' => [['type' => 'roll'], Uuid::v4()],
             'character' => [['type' => 'move', 'expectedVersion' => 1, 'character' => 'dragon'], Uuid::v4()],
             'idempotencyKey' => [['type' => 'roll', 'expectedVersion' => 1], 'pas-un-uuid'],
             // Une capacité dit qui la joue, et sa cible si elle en a une.
             'targetSeat' => [['type' => 'use_ability', 'expectedVersion' => 1, 'character' => 'thief'], Uuid::v4()],
             'targetCharacter' => [['type' => 'use_ability', 'expectedVersion' => 1, 'character' => 'knight', 'targetSeat' => 2, 'targetCharacter' => 'dragon'], Uuid::v4()],
+            // Une carte dit laquelle, et ce qu'elle demande.
+            'card' => [['type' => 'play_card', 'expectedVersion' => 1, 'card' => 'JOKER'], Uuid::v4()],
+            'value' => [['type' => 'play_card', 'expectedVersion' => 1, 'card' => 'LOADED_DIE', 'value' => 7], Uuid::v4()],
+            'square' => [['type' => 'play_card', 'expectedVersion' => 1, 'card' => 'PIT_TRAP', 'square' => 52], Uuid::v4()],
+            'ownCharacter' => [['type' => 'play_card', 'expectedVersion' => 1, 'card' => 'REINFORCEMENT'], Uuid::v4()],
         ];
         foreach ($cases as $field => [$body, $key]) {
             $response = $this->send($game, $name, $body, $key);
@@ -176,11 +181,11 @@ final class GameActionTest extends RoomTestCase
             $this->assertSame([$field], array_keys((array) $this->path($response['json'], 'error.details.fields')));
         }
         $this->assertSame(422, $this->call('POST', "/api/games/$game/actions", ['type' => 'roll', 'expectedVersion' => 1], $this->as($name))['status'], 'clé absente');
-        $this->assertSame(7, $this->scalar('SELECT COUNT(*) FROM action_logs'));
+        $this->assertSame(11, $this->scalar('SELECT COUNT(*) FROM action_logs'));
 
         $this->assertRefused(404, 'GAME_NOT_FOUND', $this->send($game + 1000, $name, ['type' => 'roll', 'expectedVersion' => 1]), 'partie inconnue');
         $this->assertSame(401, $this->call('POST', "/api/games/$game/actions", ['type' => 'roll', 'expectedVersion' => 1])['status']);
-        $this->assertSame(7, $this->scalar('SELECT COUNT(*) FROM action_logs'));
+        $this->assertSame(11, $this->scalar('SELECT COUNT(*) FROM action_logs'));
         $this->assertSame($before, $this->footprint($game));
     }
 
@@ -347,6 +352,91 @@ final class GameActionTest extends RoomTestCase
         $this->assertStringNotContainsString('"index"', $seen['raw'] . $robbed['raw'] . $stolen['raw']);
     }
 
+    /** INT-ACTION-10 : jouer des cartes par l'API : vue de tous, refus X7, X9 et X10, clé d'idempotence (US-09). @case INT-ACTION-10 */
+    public function testCards(): void
+    {
+        $game = $this->startedGame();
+        $first = $this->turnSeat($game);
+        $next = $first % 3 + 1;
+        $this->place($game, [[$first, 'mage', 10]]);
+        $square = ([1 => 0, 13, 26, 39][$first] + 14) % 52;
+        $this->edit($game, static function (GameState $state) use ($first): void {
+            $state->players[$first]['hand'] = ['SPIKE_TRAP', 'LOADED_DIE', 'CURSED_ROLL'];
+        });
+        $version = $this->version($game);
+        $key = Uuid::v4();
+        $trap = ['type' => 'play_card', 'card' => 'SPIKE_TRAP', 'square' => $square, 'targetSeat' => 9, 'expectedVersion' => $version];
+
+        $posed = $this->send($game, self::NAMES[$first - 1], $trap, $key);
+        $this->assertSame([200, $version + 1, 'action', true, false, ['LOADED_DIE', 'CURSED_ROLL']], [
+            $posed['status'], $this->path($posed['json'], 'version'), $this->path($posed['json'], 'turn.state'),
+            $this->path($posed['json'], 'turn.cardPlayed'), $this->path($posed['json'], 'turn.isBonusTurn'), $this->path($posed['json'], 'me.hand'),
+        ], 'Un champ en trop est ignoré.');
+        // Le piège est public, avec son propriétaire.
+        $seen = $this->state(self::NAMES[$next - 1], $game)['json'];
+        $this->assertSame([['square' => $square, 'ownerSeat' => $first, 'card' => 'SPIKE_TRAP']], $this->path($seen, 'board.traps'));
+
+        $before = $this->footprint($game);
+        $this->assertSame(200, $this->send($game, self::NAMES[$first - 1], $trap, $key)['status'], 'X17');
+        $this->assertRefused(422, 'IDEMPOTENCY_KEY_REUSED', $this->send($game, self::NAMES[$first - 1], ['square' => ($square + 1) % 52] + $trap, $key), 'autre case');
+        $this->assertRefused(422, 'CARD_ALREADY_PLAYED', $this->act($game, $first, ['type' => 'play_card', 'card' => 'LOADED_DIE', 'value' => 3]), 'X7');
+        $this->assertSame($before, $this->footprint($game));
+        $this->resetTurn($game);
+        $absent = $this->act($game, $first, ['type' => 'play_card', 'card' => 'ECLIPSE']);
+        $this->assertRefused(422, 'CARD_NOT_IN_HAND', $absent, 'X9');
+        $this->assertSame(['card' => 'ECLIPSE'], $this->path($absent['json'], 'error.details'));
+        $invalid = $this->act($game, $first, ['type' => 'play_card', 'card' => 'CURSED_ROLL', 'targetSeat' => $first]);
+        $this->assertRefused(422, 'INVALID_TARGET', $invalid, 'X10');
+        $this->assertSame(['card' => 'CURSED_ROLL', 'square' => null, 'targetSeat' => $first, 'targetCharacter' => null], $this->path($invalid['json'], 'error.details'));
+
+        $cursed = $this->act($game, $first, ['type' => 'play_card', 'card' => 'CURSED_ROLL', 'targetSeat' => $next]);
+        $this->assertSame([true], array_column(array_filter((array) $this->path($cursed['json'], 'players'), static fn (mixed $player): bool => is_array($player) && $player['seat'] === $next), 'isCursed'));
+        $this->resetTurn($game);
+        $this->assertSame(200, $this->act($game, $first, ['type' => 'play_card', 'card' => 'LOADED_DIE', 'value' => 4])['status']);
+        // Dé choisi : la valeur est publique ; son propre piège, case 14, ne se déclenche pas.
+        $rolled = $this->act($game, $first, ['type' => 'roll']);
+        $this->assertSame(['raw' => 4, 'value' => 4, 'forced' => true], $this->path($rolled['json'], 'turn.dice'));
+
+        // Fosse Piégée : tous voient que le joueur passera son tour.
+        $this->edit($game, static function (GameState $state) use ($next): void {
+            $state->traps[0] = ['ownerSeat' => $next, 'card' => 'PIT_TRAP'] + $state->traps[0];
+        });
+        $fallen = $this->act($game, $first, ['type' => 'move', 'character' => 'mage']);
+        $this->assertSame([[], [true]], [$this->path($fallen['json'], 'board.traps'), array_column(array_filter((array) $this->path($fallen['json'], 'players'), static fn (mixed $player): bool => is_array($player) && $player['seat'] === $first), 'skipNextTurn')]);
+    }
+
+    /** INT-ACTION-11 : la main d'un joueur et l'ordre des paquets n'apparaissent dans aucune réponse faite aux autres (R08). @case INT-ACTION-11 */
+    public function testHandsStaySecret(): void
+    {
+        $game = $this->startedGame();
+        $first = $this->turnSeat($game);
+        [$second, $third] = [$first % 3 + 1, ($first + 1) % 3 + 1];
+        // Chaque main a ses cartes à elle : en trouver une ailleurs prouve une fuite.
+        $hands = [$first => ['LOADED_DIE', 'DOUBLE_SPRINT'], $second => ['STRIKE', 'REINFORCEMENT'], $third => ['ECLIPSE', 'FORCE_PUSH']];
+        $this->edit($game, static function (GameState $state) use ($hands): void {
+            foreach ($hands as $seat => $hand) {
+                $state->players[$seat]['hand'] = $hand;
+            }
+            $state->decks['day'] = ['draw' => ['SPIKE_TRAP', 'SPIKE_TRAP'], 'discard' => ['PIT_TRAP']];
+        });
+        $this->dice->willRoll(1);
+        $responses = [
+            $first => [$this->act($game, $first, ['type' => 'roll'])['raw']],
+            $second => [$this->act($game, $second, ['type' => 'move', 'character' => 'mage'])['raw']],
+            $third => [$this->act($game, $third, ['type' => 'play_card', 'card' => 'ECLIPSE'])['raw']],
+        ];
+        foreach ($responses as $seat => $received) {
+            $received[] = $this->state(self::NAMES[$seat - 1], $game)['raw'];
+            $received[] = $this->call('GET', "/api/games/$game", null, $this->as(self::NAMES[$seat - 1]))['raw'];
+            $this->assertStringContainsString($hands[$seat][1], $received[1], 'Sa propre main est visible.');
+            foreach ($received as $raw) {
+                foreach ([...array_merge(...array_values(array_diff_key($hands, [$seat => null]))), 'PIT_TRAP', ...($seat === $second ? [] : ['SPIKE_TRAP'])] as $secret) {
+                    $this->assertStringNotContainsString($secret, $raw, "place $seat");
+                }
+            }
+        }
+    }
+
     /** INT-ACTION-05 : partie verrouillée plus de 2 s → 503 à réessayer, rien d'écrit (C8). @case INT-ACTION-05 */
     public function testLockedGameAnswersBusy(): void
     {
@@ -473,7 +563,7 @@ final class GameActionTest extends RoomTestCase
     private function resetTurn(int $game): void
     {
         $this->edit($game, static function (GameState $state): void {
-            $state->turn = ['state' => 'action', 'abilityUsed' => false, 'jump' => false, 'dice' => null] + $state->turn;
+            $state->turn = ['state' => 'action', 'cardPlayed' => false, 'abilityUsed' => false, 'jump' => false, 'dice' => null] + $state->turn;
         });
     }
 

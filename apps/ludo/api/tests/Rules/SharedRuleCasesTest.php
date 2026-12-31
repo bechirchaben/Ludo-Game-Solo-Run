@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ludo\Tests\Rules;
 
 use Ludo\Rules\AbilityRules;
+use Ludo\Rules\CardRules;
 use Ludo\Rules\MoveRules;
 use Ludo\Rules\TargetRules;
 use Ludo\Rules\Track;
@@ -40,6 +41,12 @@ final class SharedRuleCasesTest extends TestCase
         $this->assertSame(49, $this->check('RULE-ABIL'), 'Nombre de cas des capacités.');
     }
 
+    /** Les cartes du Paquet Jour et les pièges, US-09 (S3-03). @case RULE-CARD-01 RULE-CARD-02 RULE-CARD-03 RULE-CARD-04 */
+    public function testCards(): void
+    {
+        $this->assertSame(52, $this->check('RULE-CARD'), 'Nombre de cas des cartes.');
+    }
+
     /** RULE-MOVE-21 : départs, boucle du circuit et hors circuit (règles § 2.3). @case RULE-MOVE-21 */
     public function testSquares(): void
     {
@@ -52,7 +59,7 @@ final class SharedRuleCasesTest extends TestCase
     /** RULE-MOVE-22 : sur les 52 cases, on capture partout sauf sur les 8 cases sécurisées (§ 2.2). @case RULE-MOVE-22 */
     public function testCapturesEverywhereExceptOnSafeSquares(): void
     {
-        $rules = new MoveRules(new Track());
+        $rules = new MoveRules(new Track(), new TargetRules(new Track()));
         $safe = [];
         for ($square = 0; $square < 52; ++$square) {
             // Attaquant de la place 1 ou 3, posé une case avant : l'une des deux y passe toujours.
@@ -71,21 +78,26 @@ final class SharedRuleCasesTest extends TestCase
 
     private function check(string $family): int
     {
-        $rules = new MoveRules(new Track());
         $targets = new TargetRules(new Track());
+        $rules = new MoveRules(new Track(), $targets);
+        $cards = new CardRules(new Track(), $targets, $rules);
         $abilities = new AbilityRules(new Track(), $targets);
         $json = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/shared/rule-cases.json'), true, 16, JSON_THROW_ON_ERROR);
         $cases = array_filter($json['cases'], static fn (array $case): bool => str_starts_with($case['id'], $family));
         foreach ($cases as ['id' => $id, 'title' => $title, 'kind' => $kind, 'given' => $given, 'expected' => $expected]) {
             $actual = match ($kind) {
-                'roll' => $rules->afterRoll($given['pieces'], $given['seat'], $given['raw'], $given['cursed'], $given['consecutiveSixes'], $given['night'] ?? false, $given['jump'] ?? false),
+                'roll' => $rules->afterRoll($given['pieces'], $given['seat'], $given['raw'], $given['cursed'], $given['consecutiveSixes'], $given['night'] ?? false, $given['jump'] ?? false, $given['traps'] ?? []),
                 'draw' => ['draws' => $rules->drawsCard($given['handCount'])],
-                'extra' => ['extraRoll' => $rules->grantsExtraRoll($given['value'], $given['captured'])],
+                'extra' => ['extraRoll' => $rules->grantsExtraRoll($given['value'], $given['captured'], $given['forced'] ?? false)],
                 'target' => [
                     'protected' => $targets->isProtected($given['pieces'], $given['target']),
                     'targetable' => $targets->isTargetable($given['pieces'], $given['target'], $given['night']),
                 ],
                 'ability' => ['targets' => $abilities->targets($given['pieces'], $given['seat'], $given['character'], $given['hands'], $given['night'])],
+                'card' => ['plays' => array_map(
+                    static fn (array $play): array => array_filter($play, static fn (mixed $value): bool => $value !== null),
+                    $cards->plays($given['card'], $given['seat'], $given['pieces'], $given['traps'], $given['cursed'], $given['bonusTurn'], $given['night']),
+                )],
                 'trap' => ['springs' => $targets->springsTraps($given['character'])],
             };
             $this->assertSame($expected, $actual, $id . ' ' . $title);

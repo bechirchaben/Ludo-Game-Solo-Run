@@ -13,8 +13,9 @@ namespace Ludo\Rules;
  * indépendante. Seul `GameReducer` les modifie, toujours sur une copie.
  *
  * @phpstan-import-type Piece from MoveRules
- * @phpstan-type Player array{status: string, hand: list<string>, cursed: bool, autoTurns: int, stolenCard: string|null}
- * @phpstan-type Turn array{seat: int, state: string, decided: bool, abilityUsed: bool, jump: bool, consecutiveSixes: int, dice: array{raw: int, value: int}|null}
+ * @phpstan-import-type Trap from MoveRules
+ * @phpstan-type Player array{status: string, hand: list<string>, cursed: bool, autoTurns: int, stolenCard: string|null, skip: bool}
+ * @phpstan-type Turn array{seat: int, state: string, decided: bool, bonus: bool, cardPlayed: bool, forced: int|null, sprint: bool, abilityUsed: bool, jump: bool, consecutiveSixes: int, dice: array{raw: int, value: int, forced: bool}|null}
  * @phpstan-type Deck array{draw: list<string>, discard: list<string>}
  * @phpstan-type RankingEntry array{rank: int, seat: int, piecesArrived: int, finalProgress: int}
  * @phpstan-type Result array{endReason: string, ranking: list<RankingEntry>}
@@ -23,12 +24,13 @@ final class GameState
 {
     /**
      * @param int                          $firstSeat  place tirée au sort, début de chaque tour de table
-     * @param Turn                         $turn
+     * @param Turn                         $turn       bonus : tour rejoué ; forced : valeur choisie avec Dé Pipé, pas encore lancée ; sprint : tour bonus à venir
      * @param array<int, Player>           $players    par place, dans l'ordre de jeu
      * @param list<Piece>                  $pieces     sans ceux des joueurs partis
      * @param array{day: Deck, dark: Deck} $decks
      * @param list<int>                    $departures places parties, de la première à la dernière
      * @param Result|null                  $result     null tant que la partie n'est pas finie
+     * @param list<Trap>                   $traps      pièges posés, visibles par tous
      */
     public function __construct(
         public int $round,
@@ -39,6 +41,7 @@ final class GameState
         public array $decks,
         public array $departures = [],
         public ?array $result = null,
+        public array $traps = [],
     ) {
     }
 
@@ -46,6 +49,12 @@ final class GameState
     public function activeSeats(): array
     {
         return array_keys(array_filter($this->players, static fn (array $player): bool => $player['status'] === 'active'));
+    }
+
+    /** @return array<int, bool> joueurs encore en jeu : maudit ou non */
+    public function curses(): array
+    {
+        return array_map(static fn (array $player): bool => $player['cursed'], array_filter($this->players, static fn (array $player): bool => $player['status'] === 'active'));
     }
 
     /** @return array<string, mixed> document prêt pour json_encode */
@@ -58,6 +67,7 @@ final class GameState
             // Objet : sans cela, les places 1, 2, 3… pourraient devenir une liste JSON.
             'players' => (object) $this->players,
             'pieces' => $this->pieces,
+            'traps' => $this->traps,
             'decks' => $this->decks,
             'departures' => $this->departures,
             'result' => $this->result,
@@ -84,6 +94,7 @@ final class GameState
                 'cursed' => $player->bool('cursed'),
                 'autoTurns' => $player->int('autoTurns'),
                 'stolenCard' => $player->optionalString('stolenCard'),
+                'skip' => $player->flag('skip'),
             ];
         }
         ksort($players);
@@ -97,10 +108,14 @@ final class GameState
                 'seat' => $turn->int('seat'),
                 'state' => $turn->string('state'),
                 'decided' => $turn->bool('decided'),
+                'bonus' => $turn->flag('bonus'),
+                'cardPlayed' => $turn->flag('cardPlayed'),
+                'forced' => $turn->optionalInt('forced'),
+                'sprint' => $turn->flag('sprint'),
                 'abilityUsed' => $turn->flag('abilityUsed'),
                 'jump' => $turn->flag('jump'),
                 'consecutiveSixes' => $turn->int('consecutiveSixes'),
-                'dice' => $dice === null ? null : ['raw' => $dice->int('raw'), 'value' => $dice->int('value')],
+                'dice' => $dice === null ? null : ['raw' => $dice->int('raw'), 'value' => $dice->int('value'), 'forced' => $dice->flag('forced')],
             ],
             $players,
             array_map(static fn (StateReader $piece): array => [
@@ -119,6 +134,12 @@ final class GameState
                     'finalProgress' => $entry->int('finalProgress'),
                 ], array_values($result->children('ranking'))),
             ],
+            // Champ ajouté avec les cartes (S3-03) : absent, aucun piège n'est posé.
+            array_key_exists('traps', $data) ? array_map(static fn (StateReader $trap): array => [
+                'square' => $trap->int('square'),
+                'ownerSeat' => $trap->int('ownerSeat'),
+                'card' => $trap->string('card'),
+            ], array_values($read->children('traps'))) : [],
         );
     }
 }

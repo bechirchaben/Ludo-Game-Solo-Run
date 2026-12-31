@@ -16,6 +16,7 @@ use Random\Randomizer;
  *
  * @phpstan-import-type InitialDeal from InitialDealer
  * @phpstan-import-type LegalMove from MoveRules
+ * @phpstan-import-type CardChoice from CardRules
  */
 final class GameEngine
 {
@@ -25,6 +26,7 @@ final class GameEngine
     public function __construct(
         private readonly MoveRules $rules,
         private readonly AbilityRules $abilities,
+        private readonly CardRules $cards,
         private readonly GameReducer $reducer,
         private readonly Randomizer $random,
         private readonly int $maxRounds = 40,
@@ -85,6 +87,35 @@ final class GameEngine
     }
 
     /**
+     * Jouer une carte de sa main, avant le lancer (§ 6, transition T5). Comme une capacité, elle
+     * ne termine rien : le tour reste en phase Action. Aucune carte ne tire de hasard.
+     *
+     * @param CardChoice $choice ce que le joueur a choisi ; null pour ce que la carte ne demande pas
+     * @throws IllegalActionException
+     */
+    public function playCard(GameState $state, int $seat, string $card, array $choice): Transition
+    {
+        $this->assertTurn($state, $seat, ['action']);
+        if ($state->turn['cardPlayed']) {
+            throw new IllegalActionException('CARD_ALREADY_PLAYED', 'Une seule carte par tour.');
+        }
+        if (!in_array($card, $state->players[$seat]['hand'], true)) {
+            throw new IllegalActionException('CARD_NOT_IN_HAND', 'Cette carte n\'est pas dans votre main.');
+        }
+        foreach ($this->cards->plays($card, $seat, $state->pieces, $state->traps, $state->curses(), $state->turn['bonus']) as $play) {
+            ['moves' => $moves] = $play;
+            unset($play['moves']);
+            if ($play === $choice) {
+                $chosen = array_filter($choice, static fn (int|string|null $value): bool => $value !== null);
+
+                return $this->emit($state, [], 'card_played', $seat, ['card' => $card] + $chosen + ['moves' => $moves]);
+            }
+        }
+
+        throw new IllegalActionException('INVALID_TARGET', 'Cette carte ne peut pas être jouée ainsi : cible ou case non permise.');
+    }
+
+    /**
      * Quitter la partie, à tout moment (§ 9.2).
      *
      * @throws IllegalActionException
@@ -117,9 +148,11 @@ final class GameEngine
     private function rollDie(GameState $state, bool $isAutomatic): Transition
     {
         $seat = $state->turn['seat'];
-        $raw = $this->random->getInt(1, 6);
+        // Dé Pipé : la valeur choisie remplace le tirage ; elle est publique, rien n'est tiré.
+        $forced = $state->turn['forced'];
+        $raw = $forced ?? $this->random->getInt(1, 6);
         $after = $this->rules->afterRoll($state->pieces, $seat, $raw, $state->players[$seat]['cursed'], $state->turn['consecutiveSixes'], jump: $state->turn['jump']);
-        $rolled = $this->emit($state, [], 'dice_rolled', $seat, ['raw' => $raw, 'value' => $after['value']], ['raw' => $raw], $isAutomatic);
+        $rolled = $this->emit($state, [], 'dice_rolled', $seat, ['raw' => $raw, 'value' => $after['value'], 'forced' => $forced !== null], $forced === null ? ['raw' => $raw] : null, $isAutomatic);
 
         return $after['outcome'] === 'move' ? $rolled : $this->endTurn($rolled, $after['outcome']);
     }
@@ -143,7 +176,7 @@ final class GameEngine
     /** @return list<LegalMove> */
     private function legalMoves(GameState $state): array
     {
-        return $this->rules->legalMoves($state->pieces, $state->turn['seat'], $state->turn['dice']['value'] ?? 0, jump: $state->turn['jump']);
+        return $this->rules->legalMoves($state->pieces, $state->turn['seat'], $state->turn['dice']['value'] ?? 0, jump: $state->turn['jump'], traps: $state->traps);
     }
 
     /** Fin de tour (transition T20) : exclusion, fin de partie ou joueur suivant. */
@@ -157,12 +190,28 @@ final class GameEngine
         if ($this->isLastStanding($current->state)) {
             return $this->finish($current, 'last_player_standing');
         }
+
+        return $this->nextTurn($current, 'turn_ended', ['reason' => $reason]);
+    }
+
+    /**
+     * Tour suivant : passé tout de suite si le joueur est tombé dans une Fosse Piégée (T1), sans
+     * pioche si c'est le tour bonus de Sprint Double (T3).
+     *
+     * @param array<string, mixed> $params
+     */
+    private function nextTurn(Transition $current, string $type, array $params): Transition
+    {
         [$next, $isNewRound] = $this->reducer->nextSeat($current->state);
         if ($isNewRound && $current->state->round === $this->maxRounds) {
             return $this->finish($current, 'round_limit');
         }
+        $started = $this->emit($current->state, $current->events, $type, $current->state->turn['seat'], $params);
+        if ($started->state->players[$next]['skip']) {
+            return $this->nextTurn($started, 'turn_skipped', []);
+        }
 
-        return $this->drawCard($this->emit($current->state, $current->events, 'turn_ended', $seat, ['reason' => $reason]), $next);
+        return $started->state->turn['bonus'] ? $started : $this->drawCard($started, $next);
     }
 
     private function finish(Transition $current, string $endReason): Transition

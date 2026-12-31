@@ -11,6 +11,7 @@ export const BASE = -1;
 export const LAST_ON_TRACK = 50;
 export const FINISH = 56;
 const EXIT_VALUE = 6;
+const SPIKE_SETBACK = 5;
 export const HAND_LIMIT = 4;
 
 /** Case de départ de chaque place : Rouge, Vert, Jaune, Bleu (§ 2.2). */
@@ -45,9 +46,14 @@ function distance(character, value, night) {
   return character === 'thief' && night ? value + 1 : value;
 }
 
-/** Un 6 ou une capture donnent un seul lancer supplémentaire (§ 4.3). */
-export function grantsExtraRoll(value, captured) {
-  return value === EXIT_VALUE || captured;
+/** Un 6 ou une capture donnent un seul lancer supplémentaire (§ 4.3) ; un 6 choisi avec Dé Pipé, non (§ 6.2). */
+export function grantsExtraRoll(value, captured, forced = false) {
+  return (value === EXIT_VALUE && !forced) || captured;
+}
+
+/** Marche Ombragée : le Voleur ne déclenche aucun piège, posé ou nocturne (§ 3.1). */
+export function springsTraps(character) {
+  return character !== 'thief';
 }
 
 /** Une main pleine ne pioche pas (§ 4.3). */
@@ -59,14 +65,16 @@ export function drawsCard(handCount) {
  * Coups légaux d'un joueur (§ 5.1), au plus un par personnage.
  *
  * @param {{ seat: number, character: string, progress: number }[]} pieces
- * @param {{ night?: boolean, jump?: boolean }} situation Tour Nocturne ; Saut d'Obstacle joué à ce tour
- * @returns {{ character: string, to: number, captured: { seat: number, character: string } | null }[]}
+ * @param {{ night?: boolean, jump?: boolean, traps?: { square: number, ownerSeat: number, card: string }[] }} situation
+ *   Tour Nocturne ; Saut d'Obstacle joué à ce tour ; pièges posés
+ * @returns {{ character: string, to: number, captured: { seat: number, character: string } | null, trap: { card: string, to: number } | null }[]}
+ *   trap : piège déclenché à l'arrivée, `to` étant la progression après son effet
  */
-export function legalMoves(pieces, seat, value, { night = false, jump = false } = {}) {
+export function legalMoves(pieces, seat, value, { night = false, jump = false, traps = [] } = {}) {
   const own = pieces.filter((piece) => piece.seat === seat);
   return CHARACTERS.flatMap((character) => {
     const piece = own.find((candidate) => candidate.character === character);
-    const move = piece === undefined ? null : moveOf(pieces, piece, value, { night, jump });
+    const move = piece === undefined ? null : moveOf(pieces, piece, value, { night, jump, traps });
     return move === null ? [] : [move];
   });
 }
@@ -76,15 +84,15 @@ export function legalMoves(pieces, seat, value, { night = false, jump = false } 
  *
  * @returns {{ value: number, outcome: 'three_sixes' | 'no_move' | 'move', moves: object[] }}
  */
-export function afterRoll({ pieces, seat, raw, cursed, consecutiveSixes, night, jump }) {
+export function afterRoll({ pieces, seat, raw, cursed, consecutiveSixes, night, jump, traps }) {
   const value = dieValue(raw, cursed);
   if (value === EXIT_VALUE && consecutiveSixes === 2) return { value, outcome: 'three_sixes', moves: [] };
-  const moves = legalMoves(pieces, seat, value, { night, jump });
+  const moves = legalMoves(pieces, seat, value, { night, jump, traps });
   return { value, outcome: moves.length > 0 ? 'move' : 'no_move', moves };
 }
 
 /** Coup d'un personnage, ou null s'il est illégal. */
-function moveOf(pieces, piece, value, { night, jump }) {
+function moveOf(pieces, piece, value, { night, jump, traps }) {
   if (piece.progress === BASE && value !== EXIT_VALUE) return null;
   // Le 6 est consommé par la sortie : le personnage est posé sur sa case de départ.
   const to = piece.progress === BASE ? 0 : piece.progress + distance(piece.character, value, night);
@@ -103,12 +111,30 @@ function moveOf(pieces, piece, value, { night, jump }) {
   const present = occupants(pieces, square);
   if (present.filter((other) => other.seat === piece.seat).length === 2) return null;
 
+  // Saut d'Obstacle : un seul obstacle ignoré, le blocage franchi ou le piège de l'arrivée.
+  const trap = jumps > 0 ? null : sprungTrap(pieces, piece, to, traps);
   const target = SAFE_SQUARES.has(square) ? undefined : present.find((other) => other.seat !== piece.seat);
-  if (target === undefined) return { character: piece.character, to, captured: null };
+  if (target === undefined) return { character: piece.character, to, captured: null, trap };
   // Armure Lourde : un Chevalier ne se capture par déplacement qu'avec un 6 (§ 3.1).
   if (target.character === 'knight' && value !== EXIT_VALUE) return null;
-  return { character: piece.character, to, captured: { seat: target.seat, character: target.character } };
+  return { character: piece.character, to, captured: { seat: target.seat, character: target.character }, trap };
 }
+
+/**
+ * Piège déclenché à l'arrivée (§ 6.1), ou null. Case à Pics : 5 cases en arrière, sauf si la case
+ * est occupée par un autre personnage, quel qu'il soit : le piégé reste alors sur place.
+ */
+function sprungTrap(pieces, piece, to, traps) {
+  const square = squareOf(piece.seat, to);
+  const trap = traps.find((candidate) => candidate.square === square && candidate.ownerSeat !== piece.seat);
+  if (trap === undefined || !springsTraps(piece.character)) return null;
+  const back = Math.max(0, to - SPIKE_SETBACK);
+  const recoils = trap.card === 'SPIKE_TRAP' && !isOccupied(pieces.filter((other) => other !== piece), squareOf(piece.seat, back));
+  return { card: trap.card, to: recoils ? back : to };
+}
+
+/** Vrai si un personnage, à qui que ce soit, est sur cette case du circuit. */
+export const isOccupied = (pieces, square) => occupants(pieces, square).length > 0;
 
 /** Personnages présents sur une case du circuit ; aucun hors du circuit (square null). */
 function occupants(pieces, square) {

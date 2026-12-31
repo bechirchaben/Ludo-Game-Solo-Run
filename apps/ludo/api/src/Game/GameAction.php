@@ -18,29 +18,44 @@ use Ludo\Rules\Transition;
 final class GameAction
 {
     /** Événement produit par chaque intention : c'est lui qui porte la clé d'idempotence. */
-    private const EVENT_OF = ['roll' => 'dice_rolled', 'move' => 'piece_moved', 'use_ability' => 'ability_used'];
+    private const EVENT_OF = ['roll' => 'dice_rolled', 'move' => 'piece_moved', 'use_ability' => 'ability_used', 'play_card' => 'card_played'];
+
+    /** Ce que le joueur a choisi, comparé à l'événement quand la même clé revient. */
+    private const CHOICES_OF = [
+        'roll' => [],
+        'move' => ['character'],
+        'use_ability' => ['character', 'targetSeat', 'targetCharacter'],
+        'play_card' => ['card', 'value', 'square', 'ownCharacter', 'targetSeat', 'targetCharacter'],
+    ];
 
     /**
-     * @param 'roll'|'move'|'use_ability' $type
-     * @param string|null                 $character       personnage à déplacer, ou qui joue sa capacité
-     * @param int|null                    $targetSeat      cible d'une capacité
-     * @param string|null                 $targetCharacter cible du Chevalier ou du Mage
+     * @param 'roll'|'move'|'use_ability'|'play_card' $type
+     * @param string|null                             $character       personnage à déplacer, ou qui joue sa capacité
+     * @param int|null                                $targetSeat      joueur visé par une capacité ou une carte
+     * @param string|null                             $targetCharacter personnage visé, avec sa place
+     * @param string|null                             $card            carte jouée (CardCode)
+     * @param int|null                                $value           valeur choisie avec Dé Pipé
+     * @param int|null                                $square          case d'un piège
+     * @param string|null                             $ownCharacter    personnage que Renfort fait sortir
      */
     public function __construct(
         public readonly string $type,
         public readonly ?string $character = null,
         public readonly ?int $targetSeat = null,
         public readonly ?string $targetCharacter = null,
+        public readonly ?string $card = null,
+        public readonly ?int $value = null,
+        public readonly ?int $square = null,
+        public readonly ?string $ownCharacter = null,
     ) {
     }
 
     /** Vrai si cet événement est celui que la même intention, déjà reçue, a produit. */
     public function produced(GameEvent $event): bool
     {
-        return $event->type === self::EVENT_OF[$this->type]
-            && ($event->params['character'] ?? null) === $this->character
-            && ($event->params['targetSeat'] ?? null) === $this->targetSeat
-            && ($event->params['targetCharacter'] ?? null) === $this->targetCharacter;
+        $same = array_filter(self::CHOICES_OF[$this->type], fn (string $choice): bool => ($event->params[$choice] ?? null) === $this->{$choice});
+
+        return $event->type === self::EVENT_OF[$this->type] && $same === self::CHOICES_OF[$this->type];
     }
 
     /** @throws IllegalActionException */
@@ -50,6 +65,13 @@ final class GameAction
             'roll' => $engine->roll($state, $seat),
             'move' => $engine->move($state, $seat, $this->character ?? ''),
             'use_ability' => $engine->useAbility($state, $seat, $this->character ?? '', $this->targetSeat, $this->targetCharacter),
+            'play_card' => $engine->playCard($state, $seat, $this->card ?? '', [
+                'value' => $this->value,
+                'square' => $this->square,
+                'ownCharacter' => $this->ownCharacter,
+                'targetSeat' => $this->targetSeat,
+                'targetCharacter' => $this->targetCharacter,
+            ]),
         };
     }
 }

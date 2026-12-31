@@ -203,6 +203,17 @@ FIN → joueur suivant (ou tour bonus de Sprint Double)
 | *Case à Pics* | 4 | Piège | Une case (§ 6.1) | Le personnage piégé **recule de 5 cases** (progression minimum 0), sans capture ni nouveau piège |
 | *Éclipse* | 2 | Spéciale | — | Le Tour Nocturne commence au **prochain tour de table**. Injouable la nuit ou si une Éclipse est déjà en attente |
 
+**Précisions de S3-03** (déduites des règles ci-dessus, [decisions.md](../pilotage/decisions.md)) :
+- *Dé Pipé* : la valeur choisie remplace le tirage. Elle est divisée si le joueur est maudit et compte dans la règle des trois 6. Une capture donne quand même un lancer supplémentaire, tiré au hasard.
+- *Sprint Double* : le tour bonus suit immédiatement, dans le même tour de table. Il est perdu si le joueur quitte la partie.
+- *Renfort* : possible dans les mêmes conditions qu'une sortie avec un 6. Un blocage adverse sur la case de départ l'empêche donc aussi.
+- *Poussée de Force* : impossible si la case d'arrivée est occupée par qui que ce soit, même si elle est sécurisée.
+- *Fosse Piégée* : le prochain tour du joueur est passé en entier, sans pioche, tour bonus compris. Il ne compte pas comme un tour automatique (§ 9.1). Un lancer supplémentaire du tour en cours reste joué.
+- *Case à Pics* : si la case située 5 cases derrière est occupée par un autre personnage, le piégé reste sur place. Le piège est retiré dans tous les cas.
+- *Saut d'Obstacle* (§ 3.2) : si le Cheval n'a franchi aucun blocage, le piège de sa case d'arrivée est ignoré et **reste en place**. S'il en a franchi un, le piège agit.
+- Un joueur qui quitte la partie emporte ses pièges.
+- *Éclipse* est injouable tant que le Tour Nocturne n'est pas livré (S3-08) : elle n'aurait aucun effet.
+
 ### 6.3 Paquet Sombre (12 cartes, pioché uniquement la nuit)
 
 | Carte | Qté | Cible | Effet |
@@ -325,3 +336,4 @@ Autres décisions de l'entretien : **minuteur de 30 s** ; **pièges visibles** (
 | v1 | 18/12/2026 | Ambiguïtés tranchées par entretien, plateau numéroté, paquets complets, cas particuliers |
 | v1.1 | 29/12/2026 | Victoire à **2 personnages** arrivés au lieu de 4 (§ 5, § 9.3), après simulation de 6 000 parties ([decisions.md](../pilotage/decisions.md)) |
 | v1.1, précisée | 31/12/2026 | § 3.2 : cas limites des 4 capacités (S3-02), sans changement des effets |
+| v1.1, précisée | 31/12/2026 | § 6.2 : cas limites des cartes du Paquet Jour et des pièges (S3-03), sans changement des effets |

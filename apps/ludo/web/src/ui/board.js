@@ -1,11 +1,13 @@
 import { BASE_CORNERS, CELLS, ROWS, START_SEATS, centerOf, piecesByCell } from '../game/board.js';
+import { cardInfo } from '../game/cards.js';
 import { choose, chooseTarget, sameMove } from '../game/choice.js';
 import { SAFE_SQUARES } from '../game/rules.js';
 import { isProtected } from '../game/targets.js';
-import { CHARACTERS, cellName, pieceName, seatInfo, squareNumber } from '../game/words.js';
+import { CHARACTERS, cellName, pieceName, seatInfo, squareNumber, trapName } from '../game/words.js';
 import { Component, T, gridTarget, h } from '../nyx.js';
 import { icon } from './icon.js';
 import { pieceMarker } from './piece.js';
+import { trapMarker } from './trap.js';
 
 const SEAT_NUMBERS = [1, 2, 3, 4];
 /** Case sous la cible d'un événement, ou null. */
@@ -32,6 +34,7 @@ export class Board extends Component {
   static props = {
     label: T.string,
     pieces: T.array,
+    traps: T.array.optional,
     moves: T.array,
     hinted: T.string.optional,
     busy: T.boolean,
@@ -127,7 +130,7 @@ export class Board extends Component {
 
   /** @param {object | null} focused seul coup montré (choisi ici, ou pointé dans la liste) */
   cell(cell, content, focused) {
-    const { occupants = [], arrivals = [], departures = [], targets = [], targeted } = content;
+    const { occupants = [], arrivals = [], departures = [], targets = [], targeted, trap = null } = content;
     const isTargeted = targets.some(({ key }) => key === targeted);
     const shownArrivals = focused === null ? arrivals : arrivals.filter((move) => sameMove(move, focused));
     const start = cell.kind === 'track' ? START_SEATS.get(cell.square) : undefined;
@@ -156,9 +159,10 @@ export class Board extends Component {
       'aria-label': cellName(cell, { ...content, arrivals: shownArrivals }),
       style: { '--row': cell.row + 1, '--col': cell.col + 1, '--rows': cell.rowSpan ?? 1, '--cols': cell.colSpan ?? 1 },
     },
-    cell.kind === 'track' && !isStar && occupants.length === 0 ? h('span', { class: 'ludo-board__num', 'aria-hidden': 'true' }, squareNumber(cell.square)) : null,
+    cell.kind === 'track' && !isStar && occupants.length === 0 && trap === null ? h('span', { class: 'ludo-board__num', 'aria-hidden': 'true' }, squareNumber(cell.square)) : null,
     isStar && occupants.length === 0 ? icon('case-sure') : null,
     shownArrivals.some((move) => move.captured) ? icon('sword', 'ludo-board__sword') : null,
+    trap === null ? null : trapMarker(trap),
     occupants.map((piece) => pieceMarker(piece, departures.some((move) => move.character === piece.character))));
   }
 
@@ -174,10 +178,11 @@ export class Board extends Component {
         h('span', { key: 'label', class: 'ludo-board__goal' }, 'Arrivée')));
   }
 
-  /** Nom et passif des personnages d'une case ; sans personnage, le mode d'emploi. */
-  details(occupants, shielded) {
+  /** Nom et passif des personnages d'une case, piège compris ; case vide : le mode d'emploi. */
+  details(occupants, shielded, trap) {
     return h('div', { class: 'ludo-passives' },
-      occupants.length === 0
+      trap === null ? null : h('p', { key: 'piege' }, h('strong', null, trapName(trap)), `. ${cardInfo(trap.card).effect}`),
+      occupants.length === 0 && trap === null
         ? h('p', { key: 'aide', class: 'ludo-muted' }, 'Survolez un personnage, ou donnez-lui le focus, pour lire son passif.')
         : occupants.map((piece) => h('p', { key: `${piece.seat}-${piece.character}` },
           h('strong', null, `${pieceName(piece)}${shielded.includes(piece) ? ', protégé' : ''}`), `. ${CHARACTERS[piece.character].passive}`)),
@@ -198,12 +203,14 @@ export class Board extends Component {
   }
 
   render() {
-    const { label, pieces, moves, hinted, busy, targets, targeted } = this.props;
+    const { label, pieces, traps = [], moves, hinted, busy, targets, targeted } = this.props;
     const { selected } = this;
     const occupants = piecesByCell(pieces);
     const shielded = pieces.filter((piece) => isProtected(pieces, piece));
     const { pointed, active, current } = this.state;
     const focused = selected ?? moves.find((move) => move.character === hinted) ?? null;
+    const trapAt = (id) => traps.find(({ square }) => id === `track-${square}`) ?? null;
+    const looked = pointed ?? (active ? current : null);
     // Cible choisie : ses déplacements sont montrés avant l'envoi, comme un coup.
     const paths = targets?.find(({ key }) => key === targeted)?.paths ?? [];
     const shown = [...(focused === null ? moves : [focused]), ...paths];
@@ -224,8 +231,9 @@ export class Board extends Component {
             departures: moves.filter((move) => move.fromCell === cell.id),
             targets: targets?.filter(({ cells: aimed }) => aimed.includes(cell.id)),
             targeted,
+            trap: trapAt(cell.id),
           }, focused))))),
         this.arrows(shown))),
-      this.details(occupants.get(pointed ?? (active ? current : null)) ?? [], shielded));
+      this.details(occupants.get(looked) ?? [], shielded, trapAt(looked)));
   }
 }

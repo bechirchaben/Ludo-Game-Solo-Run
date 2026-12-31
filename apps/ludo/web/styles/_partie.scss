@@ -129,6 +129,12 @@ $cell: var(--ludo-cell-size);
 // Jouable : anneau en pointillé autour du personnage (le nom de la case et la liste le disent aussi).
 .ludo-piece--movable { outline: var(--nyx-border-width-thick) dashed nyx.color(primary); outline-offset: 0.0625rem; border-radius: 50%; }
 
+// Piège posé : sous les personnages, réduit dans un coin quand la case est occupée.
+.ludo-trap { flex: none; inline-size: calc(#{$cell} * 0.92); block-size: calc(#{$cell} * 0.92); overflow: visible; }
+.ludo-trap:not(:last-child) { position: absolute; inset-block-end: 0; inset-inline-start: 0; inline-size: 45%; block-size: 45%; }
+.ludo-trap__tile { fill: nyx.color(surface); stroke: nyx.color(text); stroke-width: 1.5; }
+.ludo-trap__icon { color: nyx.color(danger); }
+
 .ludo-legend {
   display: flex; flex-wrap: wrap; gap: nyx.space(1) nyx.space(4); margin: 0; padding: 0; list-style: none;
   font-size: nyx.font-size(sm); color: nyx.color(text-muted);
@@ -166,6 +172,10 @@ $cell: var(--ludo-cell-size);
 .ludo-card__name { font-size: nyx.font-size(base); }
 .ludo-card__meta { display: flex; align-items: center; gap: nyx.space(1); color: nyx.color(text-muted); font-size: nyx.font-size(sm); > .ludo-icon { color: var(--ludo-gold); } }
 .ludo-card__effect { font-size: nyx.font-size(sm); }
+
+// Choix ouvert : la carte prend toute la largeur de la main.
+.ludo-card--open { grid-column: 1 / -1; border-color: nyx.color(primary); }
+.ludo-card > .ludo-ability { margin-block-start: auto; padding-block-start: nyx.space(2); }
 
 // ---------------------------------------------------------------- Joueurs et journal
 .ludo-seats { display: flex; flex-direction: column; gap: nyx.space(2); margin: 0; padding: 0; list-style: none; }

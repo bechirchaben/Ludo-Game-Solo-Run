@@ -1,7 +1,7 @@
 import { abilitySummary } from '../game/targeting.js';
 import { CHARACTERS } from '../game/words.js';
 import { Component, T, h } from '../nyx.js';
-import { icon } from './icon.js';
+import { choiceList } from './choice-list.js';
 
 /**
  * Choix d'une capacité et de sa cible (composants.md, L9), équivalent complet du plateau.
@@ -44,33 +44,22 @@ export class AbilityPicker extends Component {
     this.first?.focus();
   }
 
-  option({ name, value, label, help, checked, onChange }) {
-    return h('label', { key: value, class: 'nyx-choice__option' },
-      h('input', { class: 'nyx-choice__input', type: 'radio', name, value, checked, onChange, ref: name === 'capacite' && checked ? this.setFirst : null }),
-      icon('check', 'nyx-choice__check'),
-      h('span', { class: 'nyx-choice__label' }, label, h('span', { class: 'nyx-choice__help' }, help)));
-  }
-
   render() {
     const { options, character, target, busy, onCharacter, onTarget, onCancel } = this.props;
     const current = options.find((option) => option.character === character);
     const ready = target !== undefined && !busy;
     return h('form', { id: 'choix-capacite', class: 'ludo-targets', 'aria-label': 'Choix de la capacité', novalidate: '', onSubmit: this.onSubmit, onKeyDown: this.onKeyDown },
-      h('fieldset', { class: 'nyx-choice nyx-choice--list' },
-        h('legend', { class: 'nyx-choice__legend' }, 'Capacité'),
-        h('div', { class: 'nyx-choice__options' }, options.map((option) => {
+      choiceList({
+        name: 'capacite', legend: 'Capacité', value: character, onChange: onCharacter, setFirst: this.setFirst,
+        items: options.map((option) => {
           const { label, ability } = CHARACTERS[option.character];
-          return this.option({
-            name: 'capacite', value: option.character, label: `${label} : ${ability.name}`,
-            help: option.reason === null ? ability.effect : `Impossible. ${option.reason}`,
-            checked: option.character === character, onChange: () => onCharacter(option.character),
-          });
-        }))),
-      current.targets.some(({ key }) => key !== '') ? h('fieldset', { key: `cibles-${character}`, class: 'nyx-choice nyx-choice--list' },
-        h('legend', { class: 'nyx-choice__legend' }, 'Cible'),
-        h('div', { class: 'nyx-choice__options' }, current.targets.map(({ key, label, effect }) => this.option({
-          name: 'cible', value: key, label, help: effect, checked: key === target?.key, onChange: () => onTarget(key),
-        })))) : null,
+          return { value: option.character, label: `${label} : ${ability.name}`, help: option.reason === null ? ability.effect : `Impossible. ${option.reason}` };
+        }),
+      }),
+      current.targets.some(({ key }) => key !== '') ? choiceList({
+        key: `cibles-${character}`, name: 'cible', legend: 'Cible', value: target?.key ?? null, onChange: onTarget,
+        items: current.targets.map(({ key, label, effect }) => ({ value: key, label, help: effect })),
+      }) : null,
       h('div', { class: 'ludo-targets__buttons' },
         h('button', { type: 'submit', class: 'nyx-button nyx-button--primary ludo-targets__submit', 'aria-disabled': ready ? null : 'true' }, abilitySummary(current, target ?? null)),
         h('button', { type: 'button', class: 'nyx-button', onClick: onCancel }, 'Annuler')));

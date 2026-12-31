@@ -31,6 +31,13 @@ export const CHARACTERS = {
   },
 };
 
+/** Piège posé → nom et icône du sprite (règles § 6.1). */
+export const TRAPS = {
+  PIT_TRAP: { label: 'Fosse Piégée', icon: 'fosse' },
+  SPIKE_TRAP: { label: 'Case à Pics', icon: 'pics' },
+};
+
+export const upperFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 export const seatInfo = (seat) => SEATS[COLORS[seat]];
 export const seatColor = (seat) => COLORS[seat];
 
@@ -56,16 +63,26 @@ export function placeName(seat, character, progress) {
   return cell.kind === 'goal' ? 'arrivée' : 'base';
 }
 
+/** « Fosse Piégée posée par Rouge (R) ». */
+export const trapName = ({ ownerSeat, card }) => `${TRAPS[card].label} posée par ${seatInfo(ownerSeat).label} (${seatInfo(ownerSeat).letter})`;
+
+/** Effet d'un piège déclenché en arrivant à `to` : « Case à Pics : recul case 09 ». */
+export function trapOutcome(seat, character, to, trap) {
+  const { label } = TRAPS[trap.card];
+  if (trap.card === 'PIT_TRAP') return `${label} : prochain tour passé`;
+  return trap.to === to ? `${label} : pas de recul, la case est occupée` : `${label} : recul ${placeName(seat, character, trap.to)}`;
+}
+
 /**
  * Nom accessible d'une case, du général au détail (composants.md, L2) :
  * « Case 23. Mage vert (V). Arrivée possible pour votre Chevalier, capture du Mage vert (V). »
  *
  * @param {object} cell une case de board.js
- * @param {{ occupants?: object[], shielded?: object[], arrivals?: object[], departures?: object[], targets?: object[], targeted?: string | null }} content
+ * @param {{ occupants?: object[], shielded?: object[], arrivals?: object[], departures?: object[], targets?: object[], targeted?: string | null, trap?: object | null }} content
  *   shielded : occupants couverts par la Protection Arcanique ; arrivals : coups qui finissent ici ; departures : coups qui partent d'ici ;
- *   targets : cibles possibles d'une capacité ici (targeting.js) ; targeted : clé de la cible choisie
+ *   targets : cibles possibles ici (capacité : targeting.js, carte : card-options.js) ; trap : piège posé ici ; targeted : clé de la cible choisie
  */
-export function cellName(cell, { occupants = [], shielded = [], arrivals = [], departures = [], targets = [], targeted = null } = {}) {
+export function cellName(cell, { occupants = [], shielded = [], arrivals = [], departures = [], targets = [], targeted = null, trap = null } = {}) {
   const parts = [];
   if (cell.kind === 'track') {
     const start = START_SEATS.get(cell.square);
@@ -80,9 +97,10 @@ export function cellName(cell, { occupants = [], shielded = [], arrivals = [], d
     parts.push('Arrivée');
   }
   parts.push(...occupants.map((piece) => `${pieceName(piece)}${shielded.includes(piece) ? ', protégé' : ''}`));
+  if (trap !== null) parts.push(trapName(trap));
   for (const { character } of departures) parts.push(`Votre ${CHARACTERS[character].label} peut jouer`);
-  for (const { character, captured } of arrivals) {
-    parts.push(`Arrivée possible pour votre ${CHARACTERS[character].label}${captured ? `, capture du ${pieceName(captured)}` : ''}`);
+  for (const { character, captured, trap: sprung } of arrivals) {
+    parts.push(`Arrivée possible pour votre ${CHARACTERS[character].label}${captured ? `, capture du ${pieceName(captured)}` : ''}${sprung ? ', piège déclenché' : ''}`);
   }
   parts.push(...targets.map(({ key, name }) => `Cible ${key === targeted ? 'choisie' : 'possible'} : ${name}`));
   return `${parts.join('. ')}.`;

@@ -751,3 +751,14 @@
 - **Analyse critique** :
   - Le règlement ne couvre pas tous les cas limites : l'IA en a déduit plusieurs, à valider par le titulaire.
   - L'état de la CI de `main` doit être relu juste après chaque fusion, pas à la fin du ticket suivant.
+
+**Session 36 — Cartes du Paquet Jour et pièges (S3-03)** :
+- **Prompt** : « oui, fusionne la PR #139 et passe au ticket S3-03 ».
+- **Résultat** : règles de 8 cartes sur 9 en PHP et en JavaScript, action `play_card`, main jouable, pièges sur le plateau, simulation de la durée des parties.
+- **Vérification** : 52 cas partagés ; parties entières jouées au hasard puis rejouées depuis leur historique ; 89 mutants ; parcours Chrome sur un clone neuf ; captures relues à 1280 et 360, en clair et en sombre.
+- **Corrections** :
+  - la maquette faisait de chaque carte un bouton : ses titres auraient disparu pour un lecteur d'écran. Un bouton « Jouer » est placé dans la carte ;
+  - le parcours Chrome a échoué deux fois par sa propre faute : un sélecteur devenu ambigu, puis une attente satisfaite par la main tirée au sort. Il attend maintenant les cartes exactes.
+- **Analyse critique** :
+  - Le règlement ne couvre pas tous les cas limites : l'IA en a déduit neuf, à valider par le titulaire.
+  - Les cartes allongent nettement les parties. La simulation joue une carte dès que possible et la vise au hasard : elle donne un ordre de grandeur, pas la durée d'une vraie partie.

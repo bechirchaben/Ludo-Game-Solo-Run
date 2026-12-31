@@ -1,5 +1,5 @@
 import { cardInfo } from './cards.js';
-import { CHARACTERS, pieceInSentence, pieceName, placeName, seatInfo } from './words.js';
+import { CHARACTERS, pieceInSentence, pieceName, placeName, seatInfo, squareNumber, trapOutcome } from './words.js';
 
 /**
  * Le récit de la partie, sans DOM : phrase de chaque événement (journal), annonces entre deux
@@ -17,7 +17,7 @@ const END_REASONS = {
 };
 export const endReason = (reason) => END_REASONS[reason] ?? 'la partie est terminée';
 
-function moved(view, seat, { character, to, captured }) {
+function moved(view, seat, { character, to, captured, trap }) {
   const mine = seat === view.me.seat;
   const who = mine ? `Votre ${CHARACTERS[character].label}` : `Le ${pieceName({ seat, character })}`;
   const place = placeName(seat, character, to);
@@ -25,7 +25,7 @@ function moved(view, seat, { character, to, captured }) {
   if (to === 0) action = `sort de la base, ${place}`;
   else if (place === 'arrivée') action = 'est arrivé';
   else if (place.startsWith('couloir')) action = `avance dans son ${place}`;
-  return `${who} ${action}${captured ? ` et capture ${captured.seat === view.me.seat ? 'votre' : 'le'} ${captured.seat === view.me.seat ? CHARACTERS[captured.character].label : pieceName(captured)}` : ''}.`;
+  return `${who} ${action}${captured ? ` et capture ${captured.seat === view.me.seat ? 'votre' : 'le'} ${captured.seat === view.me.seat ? CHARACTERS[captured.character].label : pieceName(captured)}` : ''}.${trap ? ` ${trapOutcome(seat, character, to, trap)}.` : ''}`;
 }
 
 const withArticle = (view, piece) => pieceInSentence(view.me.seat, piece);
@@ -57,6 +57,27 @@ function abilityUsed(view, event) {
 }
 const isMyTheft = (view, { type, seat, params }) => type === 'ability_used' && params.character === 'thief' && [seat, params.targetSeat].includes(view.me.seat);
 
+/** Carte jouée : publique, avec ce qu'elle vise. */
+function cardPlayed(view, { seat, params }) {
+  const { card, value, square, targetSeat, moves = [] } = params;
+  const mine = seat === view.me.seat;
+  const who = `${playerName(view, seat)} ${mine ? 'jouez' : 'joue'} ${cardInfo(card).name}`;
+  const [move] = moves;
+  let effect = '';
+  if (value !== undefined) effect = ` : ${value} au prochain lancer`;
+  else if (square !== undefined) effect = `, case ${squareNumber(square)}`;
+  else if (card === 'DOUBLE_SPRINT') effect = ' : un tour bonus suivra celui-ci';
+  else if (card === 'CURSED_ROLL') effect = ` : ${targetSeat === view.me.seat ? 'votre prochain lancer' : `le prochain lancer de ${playerName(view, targetSeat)}`} sera divisé par 2`;
+  else if (move !== undefined) {
+    const place = placeName(move.seat, move.character, move.to);
+    let action = `recule ${place}`;
+    if (move.to < 0) action = 'retourne à la base';
+    else if (card === 'REINFORCEMENT') action = `sort de la base, ${place}`;
+    effect = ` : ${withArticle(view, move)} ${action}`;
+  }
+  return `${who}${effect}.`;
+}
+
 /** Phrase d'un événement public, ou null s'il n'apprend rien (fin de tour normale). */
 export function eventSentence(view, event) {
   const { type, seat, params = {}, isAutomatic } = event;
@@ -72,8 +93,12 @@ export function eventSentence(view, event) {
       return mine ? 'Vous piochez une carte.' : `${name} pioche une carte.`;
     case 'dice_rolled': {
       const cursed = params.raw === params.value ? '' : `, réduit à ${params.value}`;
-      return `${name} ${mine ? 'lancez' : 'lance'} ${params.raw}${cursed}${automatic}.`;
+      return `${name} ${diceVerb(mine, params.forced)} ${params.raw}${cursed}${automatic}.`;
     }
+    case 'card_played':
+      return cardPlayed(view, event);
+    case 'turn_skipped':
+      return `Fosse Piégée : ${mine ? 'votre tour' : `le tour de ${name}`} est passé.`;
     case 'ability_used':
       return abilityUsed(view, event);
     case 'piece_moved':
@@ -93,6 +118,11 @@ export function eventSentence(view, event) {
   }
 }
 
+const diceVerb = (mine, forced) => {
+  if (forced) return mine ? 'choisissez' : 'choisit';
+  return mine ? 'lancez' : 'lance';
+};
+
 /** Journal : les événements qui ont une phrase, du plus ancien au plus récent. */
 export function journal(view) {
   return view.recentEvents
@@ -110,7 +140,7 @@ export function turnSentence(view) {
   }
   if (turn.state === 'move') return `Vous avez fait ${turn.dice.value} : choisissez un coup.`;
   if (turn.state === 'bonus_roll') return 'Lancer supplémentaire : relancez le dé.';
-  return 'À vous de jouer : lancez le dé.';
+  return `${turn.isBonusTurn ? 'Tour bonus' : 'À vous de jouer'} : lancez le dé.`;
 }
 
 /**
@@ -140,6 +170,10 @@ export function gameError(error) {
       return 'Ce coup n\'est pas permis. Le plateau montre l\'état du serveur.';
     case 'ABILITY_ALREADY_USED':
       return 'Une seule capacité par tour : la vôtre est déjà jouée. Lancez le dé.';
+    case 'CARD_ALREADY_PLAYED':
+      return 'Une seule carte par tour : la vôtre est déjà jouée. Lancez le dé.';
+    case 'CARD_NOT_IN_HAND':
+      return 'Cette carte n\'est plus dans votre main.';
     case 'INVALID_TARGET':
       return 'Cette cible ne peut pas être visée. Le plateau montre l\'état du serveur.';
     case 'GAME_NOT_IN_PROGRESS':

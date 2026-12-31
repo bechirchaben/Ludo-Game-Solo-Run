@@ -6,17 +6,17 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 31/12/2026 (session 35) |
-| **Sprint en cours** | Sprint 3 — S3-02 en revue, S3-01 terminé ; Sprint 2 clos à 13 tickets sur 13 ([revue](revues/sprint-2.md)) ; Sprint 1 clos à 16 sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 31/12/2026 (session 36) |
+| **Sprint en cours** | Sprint 3 — S3-03 en revue, S3-01 et S3-02 terminés ; Sprint 2 clos à 13 tickets sur 13 ([revue](revues/sprint-2.md)) ; Sprint 1 clos à 16 sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | Démonstration intégrée J4 et v0.3.0 le 12/01 (tags v0.2.0 posés le 29/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S3-02** (#52) : valider les règles déduites, voir [decisions.md](decisions.md), et fusionner la PR. Elle répare aussi la CI de `main`, en échec depuis la fusion de S3-01.
+1. **S3-03** (#53) : valider les règles déduites, choisir si la limite de 40 tours reste, voir [decisions.md](decisions.md), et fusionner la PR.
 2. **S0-01** (#1, action C1 de la rétrospective du Sprint 2) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md. **Échéance : aujourd'hui, 31/12.**
-3. **S3-03** (#53) : cartes et pièges ; ils s'appuient sur `TargetRules`, `GameAction` et le choix de cible de S3-02 ; compléter *Saut d'Obstacle* (piège ignoré, `turn.jump`). Avant S3-09 : écoute avec NVDA et Firefox (action C2).
+3. **S3-04** (#54) : minuteur, action automatique et abandon. Avant S3-09 : écoute avec NVDA et Firefox (action C2).
 4. **Points laissés par les Sprints 1 et 2** :
    - étape 3 de `/state` (échéance dépassée : action automatique) avec S3-04 ; le réveil du client à l'échéance est prêt et testé, mais sans effet d'ici là ;
    - commandes `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune (`rooms:expire` livrée par S2-05) ;
@@ -27,12 +27,26 @@
    - S3-10 : un message rétabli puis signalé de nouveau ne doit pas être masqué automatiquement une seconde fois ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
    - `Toaster` : passer par la file d'annonces (prop `announce`) et retirer `role="status"` avec S3-09 ;
-   - Tour Nocturne (S3-08) : transmettre la nuit à `MoveRules` et à `AbilityRules` dans `GameEngine`, `GameReducer` et `GameViewBuilder` ; l'aperçu client la lit déjà dans la vue ;
-   - lenteur sur Windows : par le dossier partagé, l'API répond en 460 ms au lieu de 25 ms. Pour la vidéo et la soutenance, placer le dépôt dans le système de fichiers de WSL (à essayer avec S4) ;
-   - durée des parties : à mesurer de nouveau avec les cartes (Sprint 3).
+   - Tour Nocturne (S3-08) : transmettre la nuit à `MoveRules`, `AbilityRules` et `CardRules` dans `GameEngine`, `GameReducer` et `GameViewBuilder` ; l'aperçu client la lit déjà dans la vue ; rendre *Éclipse* et le Paquet Sombre jouables, et défausser les cartes sombres dans leur paquet ;
+   - lenteur sur Windows : par le dossier partagé, l'API répond en 460 ms au lieu de 25 ms. Pour la vidéo et la soutenance, placer le dépôt dans le système de fichiers de WSL (à essayer avec S4).
 5. **Actions reconduites du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 36 — 31/12/2026 — Cartes du Paquet Jour et pièges (S3-03)
+**Fait** :
+- **Ouverture.** PR #139 fusionnée (#52 terminé), choix des capacités validés, CI de `main` verte ; #53 passé en cours, branche `feat/53-cartes`.
+- **Règles** : [CardRules.php](../../apps/ludo/api/src/Rules/CardRules.php) et [card-plays.js](../../apps/ludo/web/src/game/card-plays.js) ; malédiction, dé choisi, tour bonus, tour passé et pièges dans le moteur.
+- **API** : action `play_card` ; pièges, tour bonus et tour passé dans la vue de tous.
+- **Écran** : bouton « Jouer » sur chaque carte, choix dans la carte ou sur le plateau, raison écrite quand c'est impossible ; pièges dessinés et nommés.
+- **Tests** : 52 cas partagés RULE-CARD-01 à 52, 10 cas de moteur, INT-ACTION-10 et 11 ; 244 tests PHP, 523 tests JS ; 89 mutants, 89 détectés ; parcours Chrome sur un clone neuf.
+- **Durée des parties** : avec cartes et capacités, 48 % (3 joueurs) et 33 % (4 joueurs) des parties simulées sont gagnées avant la limite, contre 91 % et 96 % sans.
+
+**En cours** : PR de S3-03 en revue.
+
+**Prochaine étape** : valider les règles déduites, fusionner, puis S3-04.
+
+**Blocages** : aucun. Message de validation de S0-01 à envoyer aujourd'hui.
 
 ### Session 35 — 31/12/2026 — Capacités actives des 4 personnages (S3-02)
 **Fait** :

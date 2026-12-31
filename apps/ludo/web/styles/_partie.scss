@@ -135,7 +135,7 @@ $cell: var(--ludo-cell-size);
   > li { display: inline-flex; align-items: center; gap: nyx.space(1); }
   .ludo-icon { color: var(--ludo-gold); }
 }
-.ludo-legend__target { inline-size: 0.875rem; block-size: 0.875rem; outline: var(--nyx-border-width-thick) dashed nyx.color(primary); }
+.ludo-legend__target { margin: 0.125rem; inline-size: 0.875rem; block-size: 0.875rem; outline: var(--nyx-border-width-thick) dashed nyx.color(primary); }
 
 // ---------------------------------------------------------------- Actions du tour
 .ludo-actions { display: flex; flex-direction: column; gap: nyx.space(3); > * { margin: 0; } }

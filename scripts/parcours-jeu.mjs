@@ -190,7 +190,7 @@ try {
   const turns = await Promise.all(tabs.map((tab) => tab.evaluate('/lancez le dé/.test(document.querySelector(".ludo-actions__text").textContent)')));
   const player = tabs[turns.indexOf(true)];
   const picker = () => player.evaluate(`({
-    focus: document.activeElement.value ?? document.activeElement.textContent,
+    focus: document.activeElement.value || document.activeElement.textContent,
     checked: [...document.querySelectorAll('.ludo-targets input:checked')].map((input) => input.value),
     submit: document.querySelector('.ludo-targets__submit')?.textContent ?? null,
     blocked: document.querySelector('.ludo-targets__submit')?.getAttribute('aria-disabled') ?? null,

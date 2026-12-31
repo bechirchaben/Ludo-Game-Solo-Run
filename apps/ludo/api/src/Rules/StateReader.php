@@ -41,12 +41,6 @@ final class StateReader
         return isset($this->data[$key]) ? $this->string($key) : null;
     }
 
-    /** Nombre ou null : cible facultative d'un événement. */
-    public function optionalInt(string $key): ?int
-    {
-        return isset($this->data[$key]) ? $this->int($key) : null;
-    }
-
     public function string(string $key): string
     {
         $value = $this->data[$key] ?? null;

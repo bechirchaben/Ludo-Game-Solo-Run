@@ -99,6 +99,12 @@ Une capacité se joue **pendant la phase Action, avant le lancer**, au plus **un
 | **Mage** | *Échange Téléporté* | N'importe quel autre personnage (allié ou adverse) sur le circuit à **distance ≤ 6** | Le Mage et la cible **échangent leurs positions**. Aucune capture ni aucun piège ne se déclenche |
 | **Voleur** | *Vol à la Tire* | Un adversaire qui a **au moins un personnage ciblable à distance ≤ 4** du Voleur et **au moins une carte** | Le serveur tire **au hasard** une carte de la main de l'adversaire et la donne au voleur. Impossible si la main du voleur est pleine |
 
+**Précisions de S3-02** (déduites des règles ci-dessus, [decisions.md](../pilotage/decisions.md)) :
+- *Saut d'Obstacle* : le saut reste prêt jusqu'au prochain déplacement du Cheval dans le tour, lancer supplémentaire compris, et ne sert qu'une fois. Il est jouable même sans obstacle sur le trajet.
+- *Coup de Bouclier* : « occupée » compte tous les personnages présents, alliés du Chevalier et de la cible compris. En reculant, la cible franchit les blocages. Le coup est impossible si la case sécurisée d'arrivée contient déjà 2 personnages du joueur ciblé (§ 5).
+- *Échange Téléporté* : chacun avance ou recule **sur son propre trajet**. Il est impossible si l'un des deux passait avant sa case de départ ou au-delà de la progression 50, s'il réunissait deux joueurs sur une case non sécurisée, s'il mettait 3 personnages d'un joueur sur une case, ou si les deux sont sur la même case. Un allié peut être échangé même sur une case sécurisée : le § 3.3 ne concerne que les adversaires.
+- *Vol à la Tire* : seuls le voleur et le volé savent quelle carte a changé de main.
+
 ### 3.3 Personnage ciblable
 
 Un personnage adverse est **ciblable** (par une carte ou une capacité) seulement s'il remplit les 4 conditions suivantes :
@@ -318,3 +324,4 @@ Autres décisions de l'entretien : **minuteur de 30 s** ; **pièges visibles** (
 | v0 | 18/12/2026 | Résumé des règles d'origine + 18 ambiguïtés |
 | v1 | 18/12/2026 | Ambiguïtés tranchées par entretien, plateau numéroté, paquets complets, cas particuliers |
 | v1.1 | 29/12/2026 | Victoire à **2 personnages** arrivés au lieu de 4 (§ 5, § 9.3), après simulation de 6 000 parties ([decisions.md](../pilotage/decisions.md)) |
+| v1.1, précisée | 31/12/2026 | § 3.2 : cas limites des 4 capacités (S3-02), sans changement des effets |

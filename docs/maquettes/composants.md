@@ -226,6 +226,7 @@ Cinq composants génériques ont un comportement qui serait réécrit à chaque 
 - **Rendu** : un groupe de choix (G3 `--list`) qui énumère les cibles en toutes lettres (« Mage bleu (B), case 30, à 4 cases ») **synchronisé** avec le plateau en mode `--targeting` : choisir une case met à jour la liste, et l'inverse.
 - **Validation** : bouton qui résume l'action (« Jouer Poussée de Force sur le Mage bleu (B) ») et bouton « Annuler ». Si aucune cible n'est possible, la carte n'est pas jouable (L7) et ce panneau ne s'ouvre pas.
 - **Clavier** : à l'ouverture, le focus va au groupe de choix ; Échap annule et rend le focus à la carte ou au bouton d'origine.
+- **Livré en S3-02** pour les capacités : [ability-picker.js](../../apps/ludo/web/src/ui/ability-picker.js) (`AbilityPicker`). Deux groupes, le personnage puis la cible. Un personnage sans cible reste atteignable et affiche la raison. Une cible unique est choisie d'office, jamais s'il y en a plusieurs.
 
 ### L10 — Liste des coups `.ludo-moves` · `MoveList`
 - **Usage** : phase Déplacement. Équivalent complet du plateau, prioritaire sur mobile et pour les lecteurs d'écran.

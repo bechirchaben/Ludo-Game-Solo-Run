@@ -58,6 +58,7 @@
 | 29/12/2026 | 32 — Webhooks signés et routes d'administration (S2-12) | Choix de la mini-application validés ; ajout de §4.35 « Les webhooks : prévenir n8n sans faire attendre le joueur » ; §5.5 mis à jour ; §9 : questions 118 à 122 |
 | 29/12/2026 | 33 — Version 0.2.0 et revue du Sprint 2 (S2-13) | Choix des webhooks validés ; ajout de §4.36 « La fin du Sprint 2 : version 0.2.0, campagne, anomalie mal corrigée » ; §6 mis à jour ; §9 : questions 123 à 126 |
 | 29/12/2026 | 34 — Passifs et parcours Chrome (S3-01) | §4 : ajout de §4.37 « Les passifs des quatre personnages » ; §9 : questions 127 à 130 |
+| 31/12/2026 | 35 — Capacités actives (S3-02) | Choix des passifs validés ; ajout de §4.38 « Les capacités actives : proposer et vérifier avec la même liste » ; §4.37 mis à jour ; §9 : questions 131 à 136 |
 
 ## Sommaire
 
@@ -2345,7 +2346,7 @@ La différence compte dans une boîte *flex* : elle refuse de devenir plus étro
 |---|---|---|---|
 | Trot (Cheval) | La distance | `MoveRules`, `rules.js` | Oui |
 | Armure Lourde (Chevalier) | Les captures permises | `MoveRules`, `rules.js` | Oui |
-| Protection Arcanique (Mage) | Qui peut être visé | `TargetRules`, `targets.js` | Avec S3-02 et S3-03 |
+| Protection Arcanique (Mage) | Qui peut être visé | `TargetRules`, `targets.js` | Oui, depuis S3-02 (capacités) ; cartes avec S3-03 |
 | Marche Ombragée (Voleur) | Les pièges, le ciblage et la distance la nuit | Les deux | Avec S3-03 et S3-08 |
 
 **Pourquoi une classe `TargetRules` séparée ?** `MoveRules` répond à « où ce personnage peut-il aller ? ». `TargetRules` répond à « qu'est-ce qui peut l'atteindre ? ». Les cartes et les capacités poseront toutes la seconde question : la réponse est écrite une fois.
@@ -2364,6 +2365,55 @@ return min($gap, self::LENGTH - $gap);
 **Le parcours Chrome dans la CI (action C3).** [parcours-jeu.mjs](scripts/parcours-jeu.mjs) ouvre trois navigateurs et joue au clavier, de l'inscription au gagnant, avec des pseudonymes de 20 lettres larges. Une partie entière durerait trop longtemps à chaque PR : après les premiers tours, le script avance les personnages dans la base de test, puis joue la fin à l'écran. Pour savoir s'il sert à quelque chose, j'ai remis trois défauts dans l'application : le débordement de #135, un plateau sourd à la touche Entrée, un passif qui ne s'affiche pas. Le parcours a échoué les trois fois, à l'étape attendue.
 
 **Limite.** Le serveur ne connaît pas encore la nuit : c'est S3-08 qui la transmettra aux règles.
+
+### 4.38 Les capacités actives : proposer et vérifier avec la même liste (S3-02)
+
+**Une capacité** est une action choisie par le joueur, avant de lancer le dé, au plus une fois par tour.
+
+| Personnage | Capacité | Effet | Ce qu'on choisit |
+|---|---|---|---|
+| Cheval | Saut d'Obstacle | Franchit un blocage au prochain déplacement du Cheval | Rien |
+| Chevalier | Coup de Bouclier | Un adversaire voisin recule de 3 cases | Un personnage |
+| Mage | Échange Téléporté | Échange sa place avec un personnage à 6 cases au plus | Un personnage |
+| Voleur | Vol à la Tire | Prend une carte au hasard à un adversaire à 4 cases au plus | Un joueur |
+
+**Énumérer au lieu de vérifier.** On aurait pu écrire une fonction « cette cible est-elle permise ? » pour le serveur, et une autre « quelles cibles proposer ? » pour l'écran. Elles auraient fini par se contredire. `AbilityRules::targets()` donne la **liste** des cibles possibles, avec les déplacements que chacune produirait. L'écran l'affiche ; le serveur cherche la cible demandée dedans :
+
+```php
+foreach ($this->abilities->targets($state->pieces, $seat, $character, $hands) as $target) {
+    if ($target['seat'] === $targetSeat && $target['character'] === $targetCharacter) {
+        // … l'action est permise : on produit l'événement ability_used
+    }
+}
+throw new IllegalActionException('INVALID_TARGET', …);
+```
+
+Une cible trop loin, sur une case sécurisée ou protégée par un Mage n'est pas dans la liste : elle est refusée (422 `INVALID_TARGET`) sans écrire un contrôle par cas. La Protection Arcanique, livrée sans effet en S3-01, sert donc maintenant.
+
+**Deux langages, un seul fichier de cas.** Le client a la même fonction en JavaScript ([abilities.js](apps/ludo/web/src/game/abilities.js)) pour l'aperçu. Les 49 cas RULE-ABIL-01 à 49 sont écrits une fois dans [rule-cases.json](apps/ludo/shared/rule-cases.json) et lus par les tests des deux côtés.
+
+**L'Échange Téléporté : la règle la plus délicate.** Chaque joueur part d'une case différente, donc la même case n'est pas au même endroit du trajet de chacun. Le Mage gagne l'écart (`+5`, par exemple), la cible perd le même (`-5`). Si la cible était à 2 cases de son départ, elle se retrouverait à `-3` : derrière son départ, comme si elle avait presque fini son tour. L'échange est alors impossible. Le règlement ne le disait pas : c'est une **règle déduite**, notée dans [regles-du-jeu.md § 3.2](docs/conception/regles-du-jeu.md#32-capacités-actives).
+
+**Le Saut d'Obstacle dure plus longtemps que l'action.** On l'active avant le dé, il sert au déplacement. L'état garde `turn.jump` jusqu'à ce que le Cheval bouge. La vue envoie `jumpReady` à tous : sans lui, l'aperçu calculé par le navigateur serait faux.
+
+**Le Vol à la Tire et le secret.** Le hasard est tiré par le serveur. L'événement public dit qui a volé qui, jamais quelle carte. L'index tiré est enregistré à part (`randomness`), pour que le rejeu redonne la même carte. Seuls le voleur et le volé reçoivent son nom, dans leur propre vue (`me.lastStolenCard`). Un test lit la réponse envoyée au troisième joueur et vérifie que la carte n'y est pas.
+
+**Le patron Command.** Lancer, déplacer et jouer une capacité passent par la même porte : même verrou, même contrôle de version, même clé d'idempotence. [GameAction.php](apps/ludo/api/src/Game/GameAction.php) est un objet qui représente l'intention et sait la jouer. `GameCommandHandler` n'a pas de cas particulier par action ; les cartes (S3-03) s'ajouteront de la même façon.
+
+**Des parties déjà commencées.** Leur état enregistré n'a pas les nouveaux champs. `StateReader::flag()` lit un champ absent comme « faux ». Aucune migration n'est nécessaire.
+
+**L'écran.** « Capacité… » ouvre deux groupes de boutons radio : le personnage, puis la cible.
+- Un personnage sans cible reste atteignable et dit pourquoi : une option grisée sans raison laisse le joueur deviner.
+- S'il y a plusieurs cibles, aucune n'est choisie d'avance : une action qui ne s'annule pas ne se devine pas.
+- Le plateau et la liste montrent le même choix ; Échap annule et rend le focus au bouton.
+
+**Un test qui passait pour une mauvaise raison.** Le cas RULE-ABIL-09 vérifie qu'on ne s'arrête pas sur un blocage, même avec le saut. Deux mutants ont supprimé cette règle, en PHP et en JavaScript, et le test passait encore. Le blocage du cas contenait un **Chevalier** : c'est son Armure Lourde qui refusait le coup, pas la règle testée. Le Chevalier est remplacé par un Voleur, et les deux mutants sont détectés.
+
+**Deux pannes qui ne venaient pas du jeu.**
+- *L'image Docker ne se construisait plus.* L'image officielle de PHP date de quelques jours ; elle contient la bibliothèque `musl` en version r7. Le dépôt de paquets d'Alpine, lui, avance : il ne propose plus que `musl-dev` en r9, qui exige `musl` r9. Rien n'avait changé dans mon code, et la CI de `main` est tombée en panne. La correction met les paquets à jour (`apk upgrade`) avant d'installer.
+- *Un coup adverse s'affichait en 2,7 s au lieu de 2.* J'ai comparé la même API avec ses fichiers à deux endroits : 460 ms par le dossier Windows partagé avec Docker, 25 ms sur le disque du conteneur. PHP relit la date de chaque fichier à chaque requête, et ce partage est lent. Avec le code sur un volume Docker, l'affichage repasse sous 2 s.
+
+**Limites.** La partie « piège » du Saut d'Obstacle attend les pièges (S3-03). Le serveur ne connaît pas encore la nuit (S3-08), donc le Voleur n'y est pas encore intouchable.
 
 ## 5. Les techniques expliquées
 
@@ -2784,3 +2834,9 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 128. Pourquoi le passif s'affiche-t-il sous le plateau et pas dans une bulle ? (Une bulle cacherait des cases et devrait pouvoir se fermer au clavier. Un texte à place fixe fonctionne de la même façon à la souris, au clavier et au doigt.)
 129. À quoi t'ont servi les mutants ici ? (À trouver un cas oublié : un Mage sur la case 00 et un allié en base. En JavaScript, une case absente compte comme 0, donc retirer un contrôle aurait créé une fausse protection sans qu'aucun test échoue.)
 130. Ton parcours dans la CI triche-t-il en modifiant la base ? (Il abrège : les premiers coups et les derniers sont joués à l'écran, le milieu est sauté. La partie entière reste jouée à chaque fin de sprint, avec REC-01.)
+131. Comment empêches-tu un joueur de viser n'importe qui ? (Le serveur recalcule la liste des cibles possibles et cherche dedans celle qui est demandée. Si elle n'y est pas, il répond 422 `INVALID_TARGET`. Ce que l'écran a proposé ne compte pas.)
+132. Comment sais-tu que le navigateur et le serveur appliquent les mêmes règles ? (Les deux lisent le même fichier de cas : 49 pour les capacités. Un écart fait échouer les tests d'un des deux côtés. Et en cas de doute, c'est le serveur qui décide.)
+133. Un joueur peut-il voir la carte volée en ouvrant les outils du navigateur ? (Le troisième joueur, non : le nom de la carte n'est jamais dans sa réponse, et un test le vérifie. Le voleur et le volé la reçoivent, car ils sont concernés.)
+134. Où est le patron Command ? (Dans `GameAction` : un objet représente l'intention du joueur. Le gestionnaire l'exécute sous verrou sans savoir laquelle c'est, donc ajouter une action ne change pas ce code.)
+135. Un test vert prouve-t-il que la règle est testée ? (Non. Mon cas « s'arrêter sur un blocage » passait grâce à l'armure du Chevalier présent sur la case. Un mutant l'a montré ; j'ai changé le personnage du cas.)
+136. Ta CI peut-elle échouer sans que tu aies rien changé ? (Oui, c'est arrivé le 31/12 : une image de base et un dépôt de paquets extérieurs avaient évolué séparément. D'où l'intérêt de la relancer sur `main` après chaque fusion et de lire le résultat.)

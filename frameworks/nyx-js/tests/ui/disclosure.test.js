@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Disclosure } from '../../src/index.js';
+import { Disclosure, h } from '../../src/index.js';
 import { mountUi, settle } from '../support/ui.js';
 
 describe('JS-UI-05 : Disclosure', () => {
@@ -31,6 +31,13 @@ describe('JS-UI-05 : Disclosure', () => {
     await settle();
     assert.equal(button.getAttribute('aria-expanded'), 'false');
     assert.deepEqual(states, [true, false]);
+  });
+
+  test('extra : un nœud entre le titre et le chevron, donc dans le nom du bouton', async () => {
+    const ui = await mountUi(Disclosure, { id: 'r', title: 'Notes', extra: h('span', { class: 'pastille' }, '2 nouvelles') }, ['Contenu']);
+    const button = ui.find('nyx-panel__toggle');
+    assert.equal(button.textContent, 'Notes2 nouvelles');
+    assert.equal(ui.find('pastille').parentNode, button);
   });
 
   test('ouvert au départ, en colonne latérale ; titre de niveau 2 par défaut', async () => {

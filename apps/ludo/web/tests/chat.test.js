@@ -34,7 +34,9 @@ describe('JS-CHAT-01 : messages non lus', () => {
   test('ouvrir le panneau lit tout, et rien ne s\'accumule tant qu\'il est ouvert', () => {
     const state = play([received(message(1)), received(message(1), message(2)), { type: 'toggled', open: true }]);
     assert.equal(unreadLabel(state, ME), null);
-    const closed = play([received(message(1), message(2), message(3)), { type: 'toggled', open: false }], state);
+    const reading = play([received(message(1), message(2), message(3))], state);
+    assert.equal(unreadLabel(reading, ME), null);
+    const closed = play([{ type: 'toggled', open: false }], reading);
     assert.equal(unreadLabel(closed, ME), null);
     assert.equal(unreadLabel(play([received(message(3), message(4))], closed), ME), '1 message non lu');
   });
@@ -129,8 +131,12 @@ describe('JS-CHAT-03 : interrogation, envoi et annonces', () => {
     assert.equal(server.lists, 1);
     await advance(6000);
     assert.equal(server.lists, 3);
-    feed.finish();
     await advance(310_000);
+    const quiet = server.lists;
+    await advance(6000);
+    assert.equal(server.lists, quiet + 2, 'partie en cours : une discussion calme reste suivie');
+    feed.finish();
+    await advance(3000);
     const stopped = server.lists;
     await advance(30_000);
     assert.equal(server.lists, stopped, 'plus aucune requête');
@@ -158,15 +164,22 @@ describe('JS-CHAT-03 : interrogation, envoi et annonces', () => {
     assert.equal(said.length, 1, 'les 30 s ne sont pas passées');
     await advance(1500);
     assert.deepEqual(said.slice(1), ['2 nouveaux messages dans la discussion.']);
+
+    server.list = { data: [message(7)] };
+    await advance(3000);
+    server.list = { data: [message(8)] };
+    await advance(3000);
     feed.stop();
+    await advance(30_000);
+    assert.equal(said.length, 2, 'page quittée : plus aucune annonce');
   });
 
   test('envoi : une demande à la fois, brouillon effacé, sauf ce qui a été tapé entre-temps', async () => {
     const { feed, server, state } = setup();
     feed.type('Salut');
     const first = feed.send();
-    assert.equal(await feed.send(), false, 'envoi en cours');
     feed.type('Salut encore');
+    assert.equal(await feed.send(), false, 'envoi en cours');
     assert.equal(await first, true);
     assert.deepEqual([server.sent, state().draft, state().sending], [[[12, 'Salut']], 'Salut encore', false]);
     await feed.send();

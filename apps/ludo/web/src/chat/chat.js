@@ -16,19 +16,16 @@ export const START = { status: 'loading', messages: [], open: false, seenId: 0, 
 
 const lastId = (messages) => messages.at(-1)?.id ?? 0;
 
-/** Reducer du store de la discussion. `seenId` : dernier message vu, panneau ouvert. */
+/** Reducer du store de la discussion. `seenId` : dernier message présent quand le panneau s'est ouvert ou fermé. */
 export function chatReducer(state, action) {
   switch (action.type) {
-    case 'received': {
-      const { messages } = action;
+    case 'received':
       // Les messages déjà là à l'arrivée ne sont pas « non lus » : on ne sait pas ce qui a été vu avant.
-      const seen = state.open || state.status !== 'ready';
-      return { ...state, status: 'ready', messages, seenId: seen ? Math.max(state.seenId, lastId(messages)) : state.seenId };
-    }
+      return { ...state, status: 'ready', messages: action.messages, seenId: state.status === 'ready' ? state.seenId : lastId(action.messages) };
     case 'failed':
       return state.status === 'loading' ? { ...state, status: 'error' } : state;
     case 'toggled':
-      return { ...state, open: action.open, seenId: Math.max(state.seenId, lastId(state.messages)) };
+      return { ...state, open: action.open, seenId: lastId(state.messages) };
     case 'typed':
       return { ...state, draft: action.draft };
     case 'sending':
@@ -52,7 +49,7 @@ export function countAfter(messages, id, userId) {
 
 const plural = (count, one, many) => `${count} ${count > 1 ? many : one}`;
 
-/** Pastille du panneau replié, ou null. */
+/** Pastille du panneau replié, ou null : ouvert, tout est lu. */
 export function unreadLabel({ open, messages, seenId }, userId) {
   const count = open ? 0 : countAfter(messages, seenId, userId);
   return count === 0 ? null : plural(count, 'message non lu', 'messages non lus');

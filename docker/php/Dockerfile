@@ -4,7 +4,10 @@ FROM php:8.3-fpm-alpine
 
 # pdo_pgsql : seule extension à ajouter (OPcache est déjà dans l'image officielle).
 # Les en-têtes de compilation sont retirés après coup pour garder l'image légère.
-RUN apk add --no-cache libpq \
+# `apk upgrade` d'abord : l'image PHP peut être plus ancienne que le dépôt Alpine, et `musl-dev`
+# exige exactement la version de `musl` installée (construction impossible sinon, le 31/12/2026).
+RUN apk upgrade --no-cache \
+ && apk add --no-cache libpq \
  && apk add --no-cache --virtual .build-deps postgresql-dev \
  && docker-php-ext-install -j"$(nproc)" pdo_pgsql \
  && apk del .build-deps

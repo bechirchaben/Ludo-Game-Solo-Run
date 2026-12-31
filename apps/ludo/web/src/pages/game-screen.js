@@ -1,3 +1,4 @@
+import { cardOptions, handReason } from '../game/card-options.js';
 import { cardInfo } from '../game/cards.js';
 import { moveLabel, previewMoves } from '../game/preview.js';
 import { LAST_ON_TRACK } from '../game/rules.js';
@@ -8,6 +9,7 @@ import { Component, T, h } from '../nyx.js';
 import { AbilityPicker } from '../ui/ability-picker.js';
 import { avatarBadge } from '../ui/avatar.js';
 import { Board } from '../ui/board.js';
+import { CardPicker } from '../ui/card-picker.js';
 import { die } from '../ui/die.js';
 import { icon } from '../ui/icon.js';
 import { seatMarker } from '../ui/seat-marker.js';
@@ -25,8 +27,9 @@ const LEFT = { abandoned: 'A abandonné', excluded: 'Exclu' };
  * Focus : un bouton utilisé puis retiré (le dé, un coup) rend le focus à la consigne du
  * tour, juste avant les choix suivants ; jamais à un bouton, qu'une touche tenue activerait.
  *
- * Capacité (S3-02) : le choix en cours (`picking`) est tenu ici, car la liste et le plateau le
- * montrent tous les deux. Annuler rend le focus au bouton « Capacité… ».
+ * Capacité (S3-02) et carte (S3-03) : le choix en cours (`picking`) est tenu ici, car la liste et
+ * le plateau le montrent tous les deux ; en ouvrir un ferme l'autre. Annuler rend le focus au
+ * bouton qui l'avait ouvert.
  */
 export class GameScreen extends Component {
   static props = {
@@ -40,23 +43,33 @@ export class GameScreen extends Component {
     super(props);
     this.state = { hinted: null, picking: null };
     this.abilityButton = null;
+    this.hand = null;
     this.sentence = null;
     this.result = null;
     this.log = null;
     this.lastFocused = null;
     this.logAtEnd = true;
-    this.previewed = { view: null, moves: [], options: [] };
+    this.previewed = { view: null, moves: [], abilities: [], cards: [] };
     this.setAbilityButton = (element) => {
       this.abilityButton = element;
     };
-    this.togglePicker = () => (this.picker === null ? this.openPicker() : this.closePicker());
-    this.closePicker = () => {
-      this.setState({ picking: null });
-      this.abilityButton?.focus({ preventScroll: true });
+    this.setHand = (element) => {
+      this.hand = element;
     };
-    this.pickCharacter = (character) => this.setState({ picking: { character, target: this.onlyTarget(character) } });
+    this.toggleAbility = () => (this.picker?.kind === 'ability' ? this.closePicker() : this.openAbility());
+    this.closePicker = () => {
+      const { picking } = this.state;
+      this.setState({ picking: null });
+      if (picking?.kind === 'card') this.cardButton(picking.id)?.focus();
+      else this.abilityButton?.focus({ preventScroll: true });
+    };
+    this.pickCharacter = (character) => this.pick('ability', character);
+    this.goToHand = () => {
+      const playable = this.preview.cards.find(({ targets }) => targets.length > 0);
+      if (playable !== undefined) this.cardButton(playable.index)?.focus();
+    };
     this.pickTarget = (target) => this.setState({ picking: { ...this.state.picking, target } });
-    this.playAbility = () => {
+    this.playPicked = () => {
       const target = this.picker?.target;
       if (target) this.act(target.action);
     };
@@ -112,10 +125,15 @@ export class GameScreen extends Component {
     this.props.onAct(action);
   }
 
-  /** Coups et capacités possibles de la vue affichée, calculés une seule fois par vue. */
+  /** Bouton « Jouer » d'une carte de la main. */
+  cardButton(index) {
+    return this.hand?.querySelector(`[data-card="${index}"]`);
+  }
+
+  /** Coups, capacités et cartes possibles de la vue affichée, calculés une seule fois par vue. */
   get preview() {
     const { view } = this.props;
-    if (this.previewed.view !== view) this.previewed = { view, moves: previewMoves(view), options: abilityOptions(view) };
+    if (this.previewed.view !== view) this.previewed = { view, moves: previewMoves(view), abilities: abilityOptions(view), cards: cardOptions(view) };
     return this.previewed;
   }
 
@@ -123,42 +141,54 @@ export class GameScreen extends Component {
     return this.preview.moves;
   }
 
-  /** Choix de capacité en cours, ou null ; il s'efface de lui-même quand le tour avance. */
+  /** Choix en cours (capacité ou carte), ou null ; il s'efface de lui-même quand le tour avance. */
   get picker() {
-    const { options } = this.preview;
     const { picking } = this.state;
-    if (picking === null || options.length === 0) return null;
-    const option = options.find(({ character }) => character === picking.character);
-    return { option, target: option.targets.find(({ key }) => key === picking.target) };
+    const option = picking === null ? undefined : this.optionOf(picking.kind, picking.id);
+    // Un personnage sans cible reste choisi, pour en lire la raison ; une carte, non.
+    if (option === undefined || (picking.kind === 'card' && option.targets.length === 0)) return null;
+    return { kind: picking.kind, option, target: option.targets.find(({ key }) => key === picking.target) };
   }
 
-  /** Une seule cible : elle est déjà choisie. */
-  onlyTarget(character) {
-    const { targets } = this.preview.options.find((option) => option.character === character);
-    return targets.length === 1 ? targets[0].key : null;
+  /** Capacité d'un personnage, ou carte d'après son rang dans la main. */
+  optionOf(kind, id) {
+    return kind === 'card' ? this.preview.cards[id] : this.preview.abilities.find(({ character }) => character === id);
   }
 
-  openPicker() {
-    const possible = this.preview.options.find(({ targets }) => targets.length > 0);
+  /** Ouvre un choix. Une seule cible : elle est déjà choisie. */
+  pick(kind, id) {
+    const { targets } = this.optionOf(kind, id);
+    this.setState({ picking: { kind, id, target: targets.length === 1 ? targets[0].key : null } });
+  }
+
+  toggleCard(index) {
+    if (this.picker?.kind === 'card' && this.state.picking.id === index) this.closePicker();
+    else if (!this.props.pending && this.preview.cards[index]?.targets.length > 0) this.pick('card', index);
+  }
+
+  openAbility() {
+    const possible = this.preview.abilities.find(({ targets }) => targets.length > 0);
     if (possible === undefined || this.props.pending) return;
     this.pickCharacter(possible.character);
   }
 
   boardPanel(view) {
-    const { round, cycle, pieces } = view.board;
+    const { round, cycle, pieces, traps = [] } = view.board;
     const night = cycle.phase === 'night';
     const time = `${night ? 'Nuit' : 'Jour'} : tour de table ${Math.max(1, round)} sur ${MAX_ROUNDS}`;
     const { picker } = this;
     return h('div', { class: 'ludo-game__center' },
       h('p', { class: 'ludo-cycle' }, icon(night ? 'lune' : 'soleil'), time),
       h(Board, {
-        label: `Plateau. ${time}`, pieces, moves: this.moves, hinted: this.state.hinted, busy: Boolean(this.props.pending), onPlay: this.playMove,
+        label: `Plateau. ${time}`, pieces, traps, moves: this.moves, hinted: this.state.hinted, busy: Boolean(this.props.pending), onPlay: this.playMove,
         targets: picker?.option.targets, targeted: picker?.target?.key, onTarget: this.pickTarget, onCancelTarget: this.closePicker,
       }),
       h('ul', { class: 'ludo-legend', 'aria-label': 'Légende' },
         h('li', { key: 'sure' }, icon('case-sure', 'ludo-icon--sm'), 'Case sécurisée : pas de capture'),
         h('li', { key: 'coup' }, icon('chevron-right', 'ludo-icon--sm'), 'Contour bleu et flèche : coup possible'),
         h('li', { key: 'capture' }, icon('sword', 'ludo-icon--sm'), 'Contour rouge et épée : capture'),
+        traps.length > 0 ? h('li', { key: 'fosse' }, icon('fosse', 'ludo-icon--sm'), 'Fosse Piégée : prochain tour passé') : null,
+        traps.length > 0 ? h('li', { key: 'pics' }, icon('pics', 'ludo-icon--sm'), 'Case à Pics : recul de 5 cases') : null,
         picker ? h('li', { key: 'cible' }, h('span', { class: 'ludo-legend__target', 'aria-hidden': 'true' }), 'Contour en pointillé : cible possible') : null),
       h('p', { id: 'aide-plateau', class: 'ludo-muted ludo-game__help' },
         picker ? 'Au clavier : flèches pour se déplacer, Entrée pour choisir une cible, Échap pour annuler. Rien n\'est joué avant le bouton « Jouer ».'
@@ -170,27 +200,38 @@ export class GameScreen extends Component {
     if (turn.abilityUsed) {
       return turn.jumpReady ? 'Saut d\'Obstacle prêt : à ce tour, votre Cheval peut franchir un blocage.' : 'Capacité déjà jouée à ce tour : une seule par tour.';
     }
-    if (this.preview.options.some(({ targets }) => targets.length > 0)) return null;
+    if (this.preview.abilities.some(({ targets }) => targets.length > 0)) return null;
     const out = board.pieces.some((piece) => piece.seat === me.seat && piece.progress >= 0 && piece.progress <= LAST_ON_TRACK);
     return out ? 'Aucune capacité possible : personne n\'est à portée.' : 'Aucune capacité possible : aucun de vos personnages n\'est sur le circuit.';
   }
 
   /** Capacité d'un personnage (US-09), seulement pendant ma phase Action. */
   abilityPanel(view, busy) {
-    const { picker } = this;
+    const picker = this.picker?.kind === 'ability' ? this.picker : null;
     const reason = this.abilityReason(view);
     return h('div', { key: 'capacite', class: 'ludo-ability' },
       h('button', {
         type: 'button', class: 'nyx-button nyx-button--block', ref: this.setAbilityButton,
         'aria-expanded': picker ? 'true' : 'false', 'aria-controls': picker ? 'choix-capacite' : null,
         'aria-disabled': busy || reason !== null ? 'true' : null, 'aria-describedby': reason === null ? null : 'raison-capacite',
-        onClick: this.togglePicker,
+        onClick: this.toggleAbility,
       }, 'Capacité…'),
       reason === null ? null : h('p', { key: 'raison', id: 'raison-capacite', class: 'ludo-muted' }, reason),
       picker ? h(AbilityPicker, {
-        key: 'choix', options: this.preview.options, character: picker.option.character, target: picker.target, busy,
-        onCharacter: this.pickCharacter, onTarget: this.pickTarget, onSubmit: this.playAbility, onCancel: this.closePicker,
+        key: 'choix', options: this.preview.abilities, character: picker.option.character, target: picker.target, busy,
+        onCharacter: this.pickCharacter, onTarget: this.pickTarget, onSubmit: this.playPicked, onCancel: this.closePicker,
       }) : null);
+  }
+
+  /** Mène à la première carte jouable de la main, plus bas dans la page, ou dit pourquoi il n'y en a pas. */
+  cardShortcut(view, busy) {
+    const reason = handReason(view, this.preview.cards);
+    return h('div', { key: 'carte', class: 'ludo-ability' },
+      h('button', {
+        type: 'button', class: 'nyx-button nyx-button--block', 'aria-disabled': busy || reason !== null ? 'true' : null,
+        'aria-describedby': reason === null ? null : 'raison-carte', onClick: this.goToHand,
+      }, 'Jouer une carte'),
+      reason === null ? null : h('p', { key: 'raison', id: 'raison-carte', class: 'ludo-muted' }, reason));
   }
 
   actionsPanel(view) {
@@ -201,6 +242,7 @@ export class GameScreen extends Component {
     return h('section', { id: 'actions-du-tour', class: 'nyx-tile ludo-actions', role: 'group', 'aria-label': 'Actions du tour', 'aria-busy': busy ? 'true' : null, tabindex: '-1' },
       h('p', { class: 'ludo-actions__text', tabindex: '-1', ref: this.setSentence }, turnSentence(view)),
       die(turn?.dice ?? null),
+      canRoll && turn.state === 'action' ? this.cardShortcut(view, busy) : null,
       canRoll && turn.state === 'action' ? this.abilityPanel(view, busy) : null,
       canRoll ? h('button', {
         key: 'lancer', type: 'button', class: 'nyx-button nyx-button--primary nyx-button--lg nyx-button--block',
@@ -221,16 +263,36 @@ export class GameScreen extends Component {
 
   handPanel(view) {
     const { hand } = view.me;
-    return h('section', { class: 'nyx-tile', 'aria-labelledby': 'titre-main' },
+    return h('section', { class: 'nyx-tile', 'aria-labelledby': 'titre-main', ref: this.setHand },
       h('h2', { id: 'titre-main' }, `Votre main (${hand.length} carte${hand.length > 1 ? 's' : ''})`),
-      h('p', { class: 'ludo-muted' }, 'Vous seul voyez vos cartes. Elles ne peuvent pas encore être jouées dans cette version.'),
+      h('p', { class: 'ludo-muted' }, 'Vous seul voyez vos cartes. Une carte par tour, avant de lancer le dé.'),
       h('ul', { class: 'ludo-hand' }, hand.map((code, i) => {
         const { name, deck, category, effect } = cardInfo(code);
-        return h('li', { key: `${code}-${i}`, class: 'ludo-card' },
+        const option = this.preview.cards[i];
+        const picker = option && this.picker?.option === option ? this.picker : null;
+        return h('li', { key: `${code}-${i}`, class: `ludo-card${picker ? ' ludo-card--open' : ''}` },
           h('h3', { class: 'ludo-card__name' }, name),
           h('p', { class: 'ludo-card__meta' }, icon(deck === 'dark' ? 'lune' : 'soleil', 'ludo-icon--sm'), [deck === 'dark' ? 'Sombre' : 'Jour', category].filter(Boolean).join(', ')),
-          h('p', { class: 'ludo-card__effect' }, effect));
+          h('p', { class: 'ludo-card__effect' }, effect),
+          option ? this.cardButtons(option, name, picker) : null);
       })));
+  }
+
+  /** Pendant ma phase Action : bouton « Jouer », raison s'il est inactif, et choix à faire. */
+  cardButtons({ index, reason }, name, picker) {
+    const busy = Boolean(this.props.pending);
+    return h('div', { key: 'jouer', class: 'ludo-ability' },
+      reason === null ? null : h('p', { key: 'raison', id: `raison-carte-${index}`, class: 'ludo-muted ludo-card__effect' }, reason),
+      h('button', {
+        key: 'bouton', type: 'button', class: 'nyx-button nyx-button--block', 'data-card': index, 'aria-label': `Jouer : ${name}`,
+        'aria-expanded': picker ? 'true' : 'false', 'aria-controls': picker ? 'choix-carte' : null,
+        'aria-disabled': busy || reason !== null ? 'true' : null, 'aria-describedby': reason === null ? null : `raison-carte-${index}`,
+        onClick: () => this.toggleCard(index),
+      }, 'Jouer'),
+      picker ? h(CardPicker, {
+        key: 'choix', option: picker.option, target: picker.target, busy,
+        onTarget: this.pickTarget, onSubmit: this.playPicked, onCancel: this.closePicker,
+      }) : null);
   }
 
   playersPanel(view) {
@@ -248,7 +310,8 @@ export class GameScreen extends Component {
             left ? h('span', { class: 'nyx-badge nyx-badge--neutral' }, left)
               : view.turn && h('span', { class: 'nyx-badge nyx-badge--neutral' }, `${player.cardCount} carte${player.cardCount > 1 ? 's' : ''}`),
             playing ? h('span', { class: 'nyx-badge' }, 'À son tour') : null,
-            player.isCursed ? h('span', { class: 'nyx-badge' }, 'Maudit') : null));
+            player.isCursed ? h('span', { class: 'nyx-badge' }, 'Maudit') : null,
+            player.skipNextTurn ? h('span', { class: 'nyx-badge' }, 'Passera son tour') : null));
       })));
   }
 

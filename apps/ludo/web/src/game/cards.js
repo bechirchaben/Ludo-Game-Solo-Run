@@ -1,6 +1,6 @@
 /**
  * Cartes (règles § 6.2 et 6.3) : nom, paquet, catégorie (paquet Jour seulement) et effet affichés dans la main du joueur.
- * Les jouer arrive avec S3-03.
+ * Ce qu'on peut en faire est dans card-plays.js (règles) et card-options.js (textes).
  */
 const CARDS = {
   LOADED_DIE: ['Dé Pipé', 'day', 'Commandement', 'Vous choisissez la valeur de votre prochain lancer.'],

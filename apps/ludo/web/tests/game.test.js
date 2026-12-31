@@ -6,6 +6,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CELLS, ROWS, cellById, cellIdOf, centerOf, piecesByCell } from '../src/game/board.js';
+import { cardOptions, handReason } from '../src/game/card-options.js';
 import { CARD_CODES, cardInfo } from '../src/game/cards.js';
 import { choose, chooseTarget } from '../src/game/choice.js';
 import { createGameApi } from '../src/game/game-api.js';
@@ -130,7 +131,7 @@ describe('JS-GAME-02 : aperçu des coups, calculé sans serveur', () => {
 
   test('cases de départ et d\'arrivée, capture', () => {
     const [, knight] = previewMoves(game({ pieces, turn: rolled(2) }));
-    assert.deepEqual(knight, { character: 'knight', from: 5, to: 7, captured: { seat: 1, character: 'horse' }, fromCell: 'track-18', toCell: 'track-20' });
+    assert.deepEqual(knight, { character: 'knight', from: 5, to: 7, captured: { seat: 1, character: 'horse' }, trap: null, fromCell: 'track-18', toCell: 'track-20' });
   });
 
   test('le Tour Nocturne de la vue donne une case de plus au Voleur (Marche Ombragée)', () => {
@@ -432,6 +433,138 @@ describe('JS-GAME-10 : récit des capacités', () => {
     const pieces = [piece(2, 'horse', 10), piece(1, 'knight', 25), piece(1, 'mage', 25)];
     assert.deepEqual(previewMoves(game({ pieces, turn: rolled(4) })), []);
     assert.deepEqual(previewMoves(game({ pieces, turn: { ...rolled(4), jumpReady: true } })).map(({ to: progress }) => progress), [14]);
+  });
+});
+
+describe('JS-GAME-11 : jouer une carte de sa main (US-09)', () => {
+  // Sami est Vert (départ case 13) : son Mage est case 23, le Cheval rouge case 25.
+  const pieces = [piece(1, 'horse', 25), piece(1, 'mage', -1), piece(2, 'mage', 10), piece(2, 'thief', -1), piece(3, 'thief', -1)];
+  const view = (hand, { turn = {}, traps = [], cursed = [], left = null, on = pieces } = {}) => {
+    const now = game({ pieces: on, turn });
+    now.me.hand = hand;
+    now.board.traps = traps;
+    for (const player of now.players) {
+      player.isCursed = cursed.includes(player.seat);
+      player.status = player.seat === left ? 'abandoned' : 'active';
+    }
+    return now;
+  };
+  const option = (card, given) => cardOptions(view([card], given))[0];
+  const targets = (card, given) => option(card, given).targets;
+
+  test('rien hors de ma phase Action', () => {
+    for (const turn of [null, { seat: 1 }, rolled(4), { state: 'bonus_roll' }]) {
+      assert.deepEqual(cardOptions(view(['STRIKE'], { turn })), [], JSON.stringify(turn));
+    }
+    assert.deepEqual(cardOptions(view(['STRIKE', 'STRIKE'])).map(({ index }) => index), [0, 1], 'deux fois la même carte');
+  });
+
+  test('carte déjà jouée : les autres sont inactives, avec la raison', () => {
+    const now = view(['LOADED_DIE', 'STRIKE'], { turn: { cardPlayed: true } });
+    const options = cardOptions(now);
+    assert.deepEqual(options.map(({ targets: found, reason }) => [found.length, reason]), Array(2).fill([0, 'Une seule carte par tour : la vôtre est déjà jouée.']));
+    assert.equal(handReason(now, options), 'Carte déjà jouée à ce tour : une seule par tour.');
+  });
+
+  test('chaque carte injouable dit pourquoi', () => {
+    const none = { on: [piece(2, 'mage', -1), piece(2, 'horse', 53)], cursed: [1, 3], turn: { isBonusTurn: true } };
+    const reasons = {
+      DOUBLE_SPRINT: /déjà un tour bonus/, CURSED_ROLL: /déjà maudits/, FORCE_PUSH: /repousser/, STRIKE: /3 cases au plus/,
+      PIT_TRAP: /Aucune case libre/, SPIKE_TRAP: /Aucune case libre/, ECLIPSE: /Tour Nocturne/, SHADOW_STRIKE: /Tour Nocturne/, SOUL_PACT: /Tour Nocturne/, MASS_TELEPORT: /Tour Nocturne/,
+    };
+    for (const [card, reason] of Object.entries(reasons)) {
+      assert.match(option(card, none).reason, reason, card);
+      assert.equal(targets(card, none).length, 0, card);
+    }
+    assert.match(option('REINFORCEMENT', { on: [piece(2, 'mage', 4)] }).reason, /sortir de la base/);
+    assert.equal(option('STRIKE').reason, null);
+  });
+
+  test('la main dit s\'il n\'y a rien à jouer', () => {
+    const say = (hand) => handReason(view(hand), cardOptions(view(hand)));
+    assert.equal(say([]), 'Votre main est vide.');
+    assert.equal(say(['ECLIPSE']), 'Aucune de vos cartes ne peut être jouée pour l\'instant.');
+    assert.equal(say(['ECLIPSE', 'LOADED_DIE']), null);
+  });
+
+  test('chaque choix : texte, effet, cases, bouton et champs du contrat', () => {
+    const [strike] = targets('STRIKE');
+    assert.deepEqual(strike, {
+      key: '1-horse', name: 'Cheval rouge (R)', label: 'Cheval rouge (R), case 25', effect: 'Retourne à sa base.', cells: ['track-25'],
+      paths: [{ fromCell: 'track-25', toCell: 'base-1-horse' }], summary: 'Jouer Frappe sur le Cheval rouge (R)',
+      action: { type: 'play_card', card: 'STRIKE', targetSeat: 1, targetCharacter: 'horse' },
+    });
+    assert.equal(option('FORCE_PUSH').reason, 'Aucun adversaire à repousser.', 'la case d\'arrivée est occupée par mon Mage');
+    assert.equal(targets('FORCE_PUSH', { on: [piece(1, 'horse', 27), piece(2, 'mage', 10)] })[0].effect, 'Recule case 25.');
+    const thief = targets('REINFORCEMENT')[0];
+    assert.deepEqual([thief.label, thief.effect, thief.summary, thief.cells], ['Voleur', 'Sort de la base, case 13.', 'Jouer Renfort pour votre Voleur', ['base-2-thief']]);
+    assert.deepEqual(thief.action, { type: 'play_card', card: 'REINFORCEMENT', ownCharacter: 'thief' });
+    const four = targets('LOADED_DIE')[3];
+    assert.deepEqual([four.key, four.label, four.summary, four.action], ['4', '4', 'Jouer Dé Pipé : 4', { type: 'play_card', card: 'LOADED_DIE', value: 4 }]);
+    assert.deepEqual(targets('DOUBLE_SPRINT').map(({ label, summary, action }) => [label, summary, action]), [['', 'Jouer Sprint Double', { type: 'play_card', card: 'DOUBLE_SPRINT' }]]);
+    assert.deepEqual(targets('CURSED_ROLL').map(({ summary }) => summary), ['Jouer Lancer Maudit contre Lina (R)', 'Jouer Lancer Maudit contre Noé (J)']);
+  });
+
+  test('Dé Pipé : la note parle de la malédiction s\'il y en a une', () => {
+    assert.match(option('LOADED_DIE').note, /pas de lancer supplémentaire/);
+    assert.match(option('LOADED_DIE', { cursed: [2] }).note, /divisée par 2/);
+    assert.equal(option('STRIKE').note, '');
+  });
+
+  test('un joueur parti ou déjà maudit n\'est pas proposé', () => {
+    assert.deepEqual(targets('CURSED_ROLL', { left: 1 }).map(({ key }) => key), ['3']);
+    assert.deepEqual(targets('CURSED_ROLL', { cursed: [3] }).map(({ key }) => key), ['1']);
+  });
+
+  test('pièges : une case libre du plateau, jamais une case déjà piégée', () => {
+    const [first] = targets('PIT_TRAP');
+    assert.deepEqual([first.label, first.cells, first.summary, first.action.square], ['Case 17', ['track-17'], 'Jouer Fosse Piégée, case 17', 17]);
+    const free = targets('PIT_TRAP', { traps: [{ square: 17, ownerSeat: 1, card: 'SPIKE_TRAP' }] });
+    assert.equal(free[0].label, 'Case 18');
+    assert.ok(!free.some(({ label }) => ['Case 21', 'Case 23', 'Case 25', 'Case 26'].includes(label)), 'ni sécurisée, ni occupée');
+  });
+});
+
+describe('JS-GAME-12 : récit des cartes et des pièges', () => {
+  const say = (type, seat, params, isAutomatic) => eventSentence(game(), event(1, type, seat, params, isAutomatic));
+  const play = (seat, card, params = {}) => say('card_played', seat, { card, moves: [], ...params });
+  const to = (seat, character, progress) => ({ moves: [{ seat, character, to: progress }] });
+
+  test('une phrase par carte', () => {
+    assert.equal(play(1, 'LOADED_DIE', { value: 4 }), 'Lina (R) joue Dé Pipé : 4 au prochain lancer.');
+    assert.equal(play(2, 'DOUBLE_SPRINT'), 'Vous jouez Sprint Double : un tour bonus suivra celui-ci.');
+    assert.equal(play(1, 'REINFORCEMENT', to(1, 'mage', 0)), 'Lina (R) joue Renfort : le Mage rouge (R) sort de la base, case 00.');
+    assert.equal(play(1, 'CURSED_ROLL', { targetSeat: 2 }), 'Lina (R) joue Lancer Maudit : votre prochain lancer sera divisé par 2.');
+    assert.equal(play(2, 'CURSED_ROLL', { targetSeat: 3 }), 'Vous jouez Lancer Maudit : le prochain lancer de Noé (J) sera divisé par 2.');
+    assert.equal(play(1, 'FORCE_PUSH', to(2, 'mage', 0)), 'Lina (R) joue Poussée de Force : votre Mage recule case 13.');
+    assert.equal(play(1, 'STRIKE', to(2, 'mage', -1)), 'Lina (R) joue Frappe : votre Mage retourne à la base.');
+    assert.equal(play(1, 'SPIKE_TRAP', { square: 7 }), 'Lina (R) joue Case à Pics, case 07.');
+  });
+
+  test('pièges déclenchés et tour passé', () => {
+    const move = (trap, seat = 1) => say('piece_moved', seat, { character: 'mage', to: 14, captured: null, trap });
+    assert.equal(move({ card: 'SPIKE_TRAP', to: 9 }), 'Le Mage rouge (R) va case 14. Case à Pics : recul case 09.');
+    assert.equal(move({ card: 'SPIKE_TRAP', to: 14 }), 'Le Mage rouge (R) va case 14. Case à Pics : pas de recul, la case est occupée.');
+    assert.equal(move({ card: 'PIT_TRAP', to: 14 }, 2), 'Votre Mage va case 27. Fosse Piégée : prochain tour passé.');
+    assert.equal(say('turn_skipped', 1), 'Fosse Piégée : le tour de Lina (R) est passé.');
+    assert.equal(say('turn_skipped', 2), 'Fosse Piégée : votre tour est passé.');
+  });
+
+  test('dé choisi, tour bonus, refus', () => {
+    assert.equal(say('dice_rolled', 1, { raw: 6, value: 3, forced: true }), 'Lina (R) choisit 6, réduit à 3.');
+    assert.equal(say('dice_rolled', 2, { raw: 4, value: 4, forced: true }), 'Vous choisissez 4.');
+    assert.equal(turnSentence(game({ turn: { isBonusTurn: true } })), 'Tour bonus : lancez le dé.');
+    assert.match(gameError({ code: 'CARD_ALREADY_PLAYED' }), /Une seule carte par tour/);
+    assert.match(gameError({ code: 'CARD_NOT_IN_HAND' }), /plus dans votre main/);
+  });
+
+  test('l\'aperçu annonce le piège, sur la case et dans la liste des coups', () => {
+    const view = game({ pieces: [piece(2, 'mage', 10), piece(2, 'thief', 9)], turn: rolled(4) });
+    view.board.traps = [{ square: 27, ownerSeat: 1, card: 'SPIKE_TRAP' }, { square: 26, ownerSeat: 1, card: 'PIT_TRAP' }];
+    const [mage, thief] = previewMoves(view);
+    assert.deepEqual([mage.trap, thief.trap], [{ card: 'SPIKE_TRAP', to: 14 }, null], 'case 22 occupée par mon Voleur ; le Voleur ignore les pièges');
+    assert.equal(moveLabel(2, { ...mage, trap: { card: 'SPIKE_TRAP', to: 9 } }), 'Mage : case 23 → case 27. Case à Pics : recul case 22');
+    assert.equal(cellName(cellById('track-27'), { trap: view.board.traps[0], arrivals: [mage] }), 'Case 27. Case à Pics posée par Rouge (R). Arrivée possible pour votre Mage, piège déclenché.');
   });
 });
 

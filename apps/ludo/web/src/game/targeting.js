@@ -2,7 +2,7 @@ import { abilityTargets, piecesInReach } from './abilities.js';
 import { cellIdOf } from './board.js';
 import { HAND_LIMIT, squareDistance, squareOf } from './rules.js';
 import { playerName } from './story.js';
-import { CHARACTERS, ownPieceName, pieceInSentence, placeName } from './words.js';
+import { CHARACTERS, ownPieceName, pieceInSentence, placeName, upperFirst } from './words.js';
 
 /**
  * Choix d'une capacité et de sa cible (composants.md, L9), sans DOM ni appel au serveur : ce que
@@ -93,5 +93,3 @@ export function abilitySummary({ character, targets }, target) {
   const link = { horse: '', knight: ' sur ', mage: ' avec ', thief: ' contre ' }[character];
   return `Jouer ${CHARACTERS[character].ability.name}${link}${target.inSentence}`;
 }
-
-const upperFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);

@@ -20,7 +20,7 @@ final class GameReducer
     /** Personnages à amener à l'arrivée pour gagner (règles § 9.3, changé de 4 à 2 le 29/12/2026). */
     public const PIECES_TO_WIN = 2;
 
-    public function __construct(private readonly MoveRules $rules)
+    public function __construct(private readonly MoveRules $rules, private readonly Track $track)
     {
     }
 
@@ -45,12 +45,14 @@ final class GameReducer
         $params = new StateReader($event->params);
         match ($event->type) {
             'card_drawn' => $this->cardDrawn($next, self::seat($event), new StateReader($event->randomness ?? [])),
+            'card_played' => $this->cardPlayed($next, $params, self::seat($event)),
             'ability_used' => $this->abilityUsed($next, $params, $event),
             'dice_rolled' => $this->diceRolled($next, $params, $event->isAutomatic),
             'piece_moved' => $this->pieceMoved($next, $params, $event->isAutomatic),
             'player_abandoned' => $this->left($next, self::seat($event), 'abandoned'),
             'player_excluded' => $this->left($next, self::seat($event), 'excluded'),
             'turn_ended' => $this->turnEnded($next),
+            'turn_skipped' => $this->turnSkipped($next),
             'game_finished' => $this->finished($next, $params->string('endReason')),
             default => throw new \LogicException('Événement inconnu : ' . $event->type),
         };
@@ -65,7 +67,7 @@ final class GameReducer
         $pieces = [];
         $hands = $deal->child('hands');
         foreach ($hands->intKeys() as $seat) {
-            $players[$seat] = ['status' => 'active', 'hand' => $hands->strings((string) $seat), 'cursed' => false, 'autoTurns' => 0, 'stolenCard' => null];
+            $players[$seat] = ['status' => 'active', 'hand' => $hands->strings((string) $seat), 'cursed' => false, 'autoTurns' => 0, 'stolenCard' => null, 'skip' => false];
             foreach (MoveRules::CHARACTERS as $character) {
                 $pieces[] = ['seat' => $seat, 'character' => $character, 'progress' => Track::BASE];
             }
@@ -101,7 +103,39 @@ final class GameReducer
         $state->turn['state'] = $after['outcome'] === 'move' ? 'move' : 'end';
         $state->turn['decided'] = $state->turn['decided'] || !$isAutomatic;
         $state->turn['consecutiveSixes'] = $after['value'] === 6 ? $state->turn['consecutiveSixes'] + 1 : 0;
-        $state->turn['dice'] = ['raw' => $params->int('raw'), 'value' => $after['value']];
+        $state->turn['dice'] = ['raw' => $params->int('raw'), 'value' => $after['value'], 'forced' => $params->flag('forced')];
+        $state->turn['forced'] = null;
+    }
+
+    /** Carte jouée (T5, § 6) : elle quitte la main pour la défausse, puis fait son effet. */
+    private function cardPlayed(GameState $state, StateReader $params, int $seat): void
+    {
+        $card = $params->string('card');
+        $index = array_search($card, $state->players[$seat]['hand'], true);
+        if ($index === false) {
+            throw new \LogicException('Carte absente de la main : historique incohérent.');
+        }
+        $hand = $state->players[$seat]['hand'];
+        unset($hand[$index]);
+        $state->players[$seat]['hand'] = array_values($hand);
+        $state->decks['day']['discard'][] = $card;
+        $state->turn['decided'] = true;
+        $state->turn['cardPlayed'] = true;
+        match ($card) {
+            'LOADED_DIE' => $state->turn['forced'] = $params->int('value'),
+            'DOUBLE_SPRINT' => $state->turn['sprint'] = true,
+            'CURSED_ROLL' => $this->curse($state, $params->int('targetSeat')),
+            'PIT_TRAP', 'SPIKE_TRAP' => $state->traps[] = ['square' => $params->int('square'), 'ownerSeat' => $seat, 'card' => $card],
+            default => null,
+        };
+        foreach ($params->children('moves') as $move) {
+            $this->place($state, $move->int('seat'), $move->string('character'), $move->int('to'));
+        }
+    }
+
+    private function curse(GameState $state, int $seat): void
+    {
+        $state->players[$seat] = array_merge($state->players[$seat], ['cursed' => true]);
     }
 
     /** Capacité (T6) : les déplacements sont dans l'événement ; le tour reste en phase Action. */
@@ -139,19 +173,35 @@ final class GameReducer
         if ($captured !== null) {
             $this->place($state, $captured->int('seat'), $captured->string('character'), Track::BASE);
         }
+        if ($params->has('trap')) {
+            $this->springTrap($state, $character, $params->int('to'), $params->child('trap'));
+        }
         // Si ce coup donne la victoire, `game_finished` suit et ferme le tour.
-        $state->turn['state'] = $this->rules->grantsExtraRoll($state->turn['dice']['value'] ?? 0, $captured !== null) ? 'bonus_roll' : 'end';
+        $state->turn['state'] = $this->rules->grantsExtraRoll($state->turn['dice']['value'] ?? 0, $captured !== null, $state->turn['dice']['forced'] ?? false) ? 'bonus_roll' : 'end';
         $state->turn['decided'] = $state->turn['decided'] || !$isAutomatic;
     }
 
-    /** Abandon ou exclusion (§ 9.2) : personnages retirés, cartes défaussées. */
+    /** Piège déclenché (§ 6.1) : il est retiré, puis fait reculer le personnage ou passer un tour. */
+    private function springTrap(GameState $state, string $character, int $progress, StateReader $trap): void
+    {
+        $seat = $state->turn['seat'];
+        $square = $this->track->squareOf($seat, $progress);
+        $state->traps = array_values(array_filter($state->traps, static fn (array $posed): bool => $posed['square'] !== $square));
+        $this->place($state, $seat, $character, $trap->int('to'));
+        if ($trap->string('card') === 'PIT_TRAP') {
+            $state->players[$seat]['skip'] = true;
+        }
+    }
+
+    /** Abandon ou exclusion (§ 9.2) : personnages et pièges retirés, cartes défaussées. */
     private function left(GameState $state, int $seat, string $status): void
     {
         $state->pieces = array_values(array_filter($state->pieces, static fn (array $piece): bool => $piece['seat'] !== $seat));
+        $state->traps = array_values(array_filter($state->traps, static fn (array $trap): bool => $trap['ownerSeat'] !== $seat));
         // Seules des cartes Jour existent en main avant le Tour Nocturne (S3-08).
         $player = $state->players[$seat];
         array_push($state->decks['day']['discard'], ...$player['hand']);
-        $state->players[$seat] = ['status' => $status, 'hand' => [], 'cursed' => false, 'autoTurns' => $player['autoTurns'], 'stolenCard' => null];
+        $state->players[$seat] = ['status' => $status, 'hand' => [], 'cursed' => false, 'autoTurns' => $player['autoTurns'], 'stolenCard' => null, 'skip' => false];
         $state->departures[] = $seat;
         if ($state->turn['seat'] === $seat) {
             $state->turn['state'] = 'end';
@@ -163,9 +213,27 @@ final class GameReducer
     {
         $seat = $state->turn['seat'];
         $state->players[$seat]['autoTurns'] = $state->turn['decided'] ? 0 : $state->players[$seat]['autoTurns'] + 1;
+        $this->startNextTurn($state);
+    }
+
+    /** Fosse Piégée : tour passé en entier, sans pioche ; il ne compte pas comme automatique (T1). */
+    private function turnSkipped(GameState $state): void
+    {
+        $state->players[$state->turn['seat']]['skip'] = false;
+        $this->startNextTurn($state);
+    }
+
+    private function startNextTurn(GameState $state): void
+    {
         [$next, $isNewRound] = $this->nextSeat($state);
         $state->round += $isNewRound ? 1 : 0;
-        $state->turn = self::newTurn($next);
+        $state->turn = self::newTurn($next, $this->isReplayed($state));
+    }
+
+    /** Sprint Double : le joueur rejoue, s'il est encore dans la partie. */
+    private function isReplayed(GameState $state): bool
+    {
+        return $state->turn['sprint'] && $state->players[$state->turn['seat']]['status'] === 'active';
     }
 
     private function finished(GameState $state, string $endReason): void
@@ -175,13 +243,17 @@ final class GameReducer
     }
 
     /**
-     * Place suivante encore en jeu, et si un nouveau tour de table commence. L'ordre part du
+     * Place suivante encore en jeu, et si un nouveau tour de table commence. Un tour bonus (Sprint
+     * Double) garde la même place et ne compte pas dans le tour de table (§ 7). L'ordre part du
      * premier joueur, même s'il a quitté la partie : le compte des tours reste stable.
      *
      * @return array{int, bool}
      */
     public function nextSeat(GameState $state): array
     {
+        if ($this->isReplayed($state)) {
+            return [$state->turn['seat'], false];
+        }
         $order = self::orderFrom($state->firstSeat, array_keys($state->players));
         $active = $state->activeSeats();
         $position = (int) array_search($state->turn['seat'], $order, true);
@@ -263,9 +335,9 @@ final class GameReducer
     }
 
     /** @return Turn */
-    private static function newTurn(int $seat): array
+    private static function newTurn(int $seat, bool $isBonus = false): array
     {
-        return ['seat' => $seat, 'state' => 'action', 'decided' => false, 'abilityUsed' => false, 'jump' => false, 'consecutiveSixes' => 0, 'dice' => null];
+        return ['seat' => $seat, 'state' => 'action', 'decided' => false, 'bonus' => $isBonus, 'cardPlayed' => false, 'forced' => null, 'sprint' => false, 'abilityUsed' => false, 'jump' => false, 'consecutiveSixes' => 0, 'dice' => null];
     }
 
     private static function seat(GameEvent $event): int

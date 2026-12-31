@@ -14,7 +14,9 @@ namespace Ludo\Rules;
  *
  * @phpstan-type Piece array{seat: int, character: string, progress: int}
  * @phpstan-type Captured array{seat: int, character: string}
- * @phpstan-type LegalMove array{character: string, to: int, captured: Captured|null}
+ * @phpstan-type Trap array{square: int, ownerSeat: int, card: string}
+ * @phpstan-type SprungTrap array{card: string, to: int}
+ * @phpstan-type LegalMove array{character: string, to: int, captured: Captured|null, trap: SprungTrap|null}
  */
 final class MoveRules
 {
@@ -23,8 +25,9 @@ final class MoveRules
 
     private const EXIT_VALUE = 6;
     public const HAND_LIMIT = 4;
+    private const SPIKE_SETBACK = 5;
 
-    public function __construct(private readonly Track $track)
+    public function __construct(private readonly Track $track, private readonly TargetRules $targets)
     {
     }
 
@@ -34,10 +37,10 @@ final class MoveRules
         return $cursed ? intdiv($raw + 1, 2) : $raw;
     }
 
-    /** Un 6 ou une capture donnent un seul lancer supplémentaire (§ 4.3). */
-    public function grantsExtraRoll(int $value, bool $captured): bool
+    /** Un 6 (non choisi avec Dé Pipé) ou une capture donnent un seul lancer supplémentaire (§ 4.3, § 6.2). */
+    public function grantsExtraRoll(int $value, bool $captured, bool $forced = false): bool
     {
-        return $value === self::EXIT_VALUE || $captured;
+        return $captured || ($value === self::EXIT_VALUE && !$forced);
     }
 
     /** Une main pleine ne pioche pas (§ 4.3). */
@@ -52,15 +55,16 @@ final class MoveRules
      * @param list<Piece> $pieces
      * @param bool        $night  pendant le Tour Nocturne (jamais avant S3-08)
      * @param bool        $jump   Saut d'Obstacle joué à ce tour (§ 3.2)
+     * @param list<Trap>  $traps  pièges posés (§ 6.1)
      * @return array{value: int, outcome: 'three_sixes'|'no_move'|'move', moves: list<LegalMove>}
      */
-    public function afterRoll(array $pieces, int $seat, int $raw, bool $cursed, int $consecutiveSixes, bool $night = false, bool $jump = false): array
+    public function afterRoll(array $pieces, int $seat, int $raw, bool $cursed, int $consecutiveSixes, bool $night = false, bool $jump = false, array $traps = []): array
     {
         $value = $this->dieValue($raw, $cursed);
         if ($value === self::EXIT_VALUE && $consecutiveSixes === 2) {
             return ['value' => $value, 'outcome' => 'three_sixes', 'moves' => []];
         }
-        $moves = $this->legalMoves($pieces, $seat, $value, $night, $jump);
+        $moves = $this->legalMoves($pieces, $seat, $value, $night, $jump, $traps);
 
         return ['value' => $value, 'outcome' => $moves === [] ? 'no_move' : 'move', 'moves' => $moves];
     }
@@ -69,15 +73,16 @@ final class MoveRules
      * Coups légaux d'un joueur (§ 5.1), au plus un par personnage.
      *
      * @param list<Piece> $pieces
+     * @param list<Trap>  $traps
      * @return list<LegalMove>
      */
-    public function legalMoves(array $pieces, int $seat, int $value, bool $night = false, bool $jump = false): array
+    public function legalMoves(array $pieces, int $seat, int $value, bool $night = false, bool $jump = false, array $traps = []): array
     {
         $moves = [];
         foreach (self::CHARACTERS as $character) {
             foreach ($pieces as $piece) {
                 if ($piece['seat'] === $seat && $piece['character'] === $character) {
-                    $moves[] = $this->moveOf($pieces, $piece, $value, $night, $jump);
+                    $moves[] = $this->moveOf($pieces, $piece, $value, $night, $jump, $traps);
                 }
             }
         }
@@ -116,9 +121,10 @@ final class MoveRules
      *
      * @param list<Piece> $pieces
      * @param Piece       $piece
+     * @param list<Trap>  $traps
      * @return LegalMove|null
      */
-    private function moveOf(array $pieces, array $piece, int $value, bool $night, bool $jump): ?array
+    private function moveOf(array $pieces, array $piece, int $value, bool $night, bool $jump, array $traps): ?array
     {
         ['seat' => $seat, 'character' => $character, 'progress' => $from] = $piece;
         if ($from === Track::BASE && $value !== self::EXIT_VALUE) {
@@ -156,7 +162,44 @@ final class MoveRules
             return null;
         }
 
-        return ['character' => $character, 'to' => $to, 'captured' => $target];
+        // Saut d'Obstacle : un seul obstacle ignoré, le blocage franchi ou le piège de l'arrivée.
+        return ['character' => $character, 'to' => $to, 'captured' => $target, 'trap' => $jumps > 0 ? null : $this->sprungTrap($pieces, $piece, $to, $traps)];
+    }
+
+    /**
+     * Piège adverse déclenché à l'arrivée (§ 6.1), et progression du personnage ensuite. La Case à
+     * Pics fait reculer de 5 cases ; si la case est occupée, le personnage reste sur place.
+     *
+     * @param list<Piece> $pieces
+     * @param Piece       $piece
+     * @param list<Trap>  $traps
+     * @return SprungTrap|null
+     */
+    private function sprungTrap(array $pieces, array $piece, int $to, array $traps): ?array
+    {
+        $square = $this->track->squareOf($piece['seat'], $to);
+        foreach ($traps as $trap) {
+            if ($trap['square'] !== $square || $trap['ownerSeat'] === $piece['seat'] || !$this->targets->springsTraps($piece['character'])) {
+                continue;
+            }
+            $back = max(0, $to - self::SPIKE_SETBACK);
+            $others = array_values(array_filter($pieces, static fn (array $other): bool => $other !== $piece));
+            $recoils = $trap['card'] === 'SPIKE_TRAP' && !$this->isOccupied($others, $this->track->squareOf($piece['seat'], $back));
+
+            return ['card' => $trap['card'], 'to' => $recoils ? $back : $to];
+        }
+
+        return null;
+    }
+
+    /**
+     * Vrai si un personnage, quel qu'il soit, est sur cette case du circuit.
+     *
+     * @param list<Piece> $pieces
+     */
+    public function isOccupied(array $pieces, ?int $square): bool
+    {
+        return $this->occupants($pieces, $square) !== [];
     }
 
     /**

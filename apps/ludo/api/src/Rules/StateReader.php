@@ -41,6 +41,12 @@ final class StateReader
         return isset($this->data[$key]) ? $this->string($key) : null;
     }
 
+    /** Nombre ou null ; un champ ajouté après les premières parties est absent, donc null. */
+    public function optionalInt(string $key): ?int
+    {
+        return isset($this->data[$key]) ? $this->int($key) : null;
+    }
+
     public function string(string $key): string
     {
         $value = $this->data[$key] ?? null;
@@ -58,6 +64,12 @@ final class StateReader
     public function ints(string $key): array
     {
         return array_map(static fn (mixed $value): int => is_int($value) ? $value : throw self::unexpected($key), $this->list($key));
+    }
+
+    /** Vrai si le champ est présent et n'est pas null. */
+    public function has(string $key): bool
+    {
+        return isset($this->data[$key]);
     }
 
     public function child(string $key): self

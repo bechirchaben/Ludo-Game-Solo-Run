@@ -2,8 +2,9 @@ import { SAFE_SQUARES, squareDistance, squareOf } from './rules.js';
 
 /**
  * Ce qui peut atteindre un personnage en dehors d'une capture par déplacement : cartes et
- * capacités adverses (règles § 3.3), pièges (§ 6.1). Porte la Protection Arcanique du Mage et
- * la Marche Ombragée du Voleur (§ 3.1) ; Trot et Armure Lourde sont dans rules.js.
+ * capacités adverses (règles § 3.3). Porte la Protection Arcanique du Mage et
+ * la Marche Ombragée du Voleur (§ 3.1) ; Trot, Armure Lourde et l'immunité
+ * du Voleur aux pièges sont dans rules.js.
  *
  * Même logique que `Ludo\Rules\TargetRules` (PHP), avec les mêmes cas partagés (risque R06).
  */
@@ -25,9 +26,4 @@ export function isTargetable(pieces, target, night) {
     && !SAFE_SQUARES.has(square)
     && !isProtected(pieces, target)
     && !(night && target.character === 'thief');
-}
-
-/** Marche Ombragée : le Voleur ne déclenche aucun piège, posé ou nocturne. */
-export function springsTraps(character) {
-  return character !== 'thief';
 }

@@ -67,7 +67,7 @@ final class GameViewBuilder
                 'status' => $member['status'],
                 'cardCount' => count($state->players[$member['seat']]['hand'] ?? []),
                 'isCursed' => $state->players[$member['seat']]['cursed'] ?? false,
-                'skipNextTurn' => false,
+                'skipNextTurn' => $state->players[$member['seat']]['skip'] ?? false,
                 'autoTurns' => $state->players[$member['seat']]['autoTurns'] ?? 0,
             ];
         }
@@ -100,8 +100,8 @@ final class GameViewBuilder
     }
 
     /**
-     * Plateau visible par tous. Le cycle jour et nuit et les pièges gardent leur valeur de
-     * départ jusqu'aux tickets qui les font vivre (S3-03, S3-08).
+     * Plateau visible par tous, pièges posés compris (§ 6.1). Le cycle jour et nuit et les pièges
+     * nocturnes gardent leur valeur de départ jusqu'au Tour Nocturne (S3-08).
      *
      * @return array<string, mixed>
      */
@@ -111,7 +111,7 @@ final class GameViewBuilder
             'round' => $state->round,
             'cycle' => ['phase' => 'day', 'dayRounds' => 0, 'nightRoundsLeft' => 0, 'eclipsePending' => false],
             'pieces' => $state->pieces,
-            'traps' => [],
+            'traps' => $state->traps,
             'nightTraps' => [],
             // Le nombre de cartes seulement : jamais leur ordre (règles § 10).
             'decks' => array_map(static fn (array $deck): array => ['drawCount' => count($deck['draw']), 'discardCount' => count($deck['discard'])], $state->decks),
@@ -122,18 +122,18 @@ final class GameViewBuilder
     private function turn(GameState $state): array
     {
         $turn = $state->turn;
-        $moves = $turn['state'] === 'move' ? $this->rules->legalMoves($state->pieces, $turn['seat'], $turn['dice']['value'] ?? 0, jump: $turn['jump']) : [];
+        $moves = $turn['state'] === 'move' ? $this->rules->legalMoves($state->pieces, $turn['seat'], $turn['dice']['value'] ?? 0, jump: $turn['jump'], traps: $state->traps) : [];
 
         return [
             'seat' => $turn['seat'],
             'state' => $turn['state'],
-            'isBonusTurn' => false,
-            'cardPlayed' => false,
+            'isBonusTurn' => $turn['bonus'],
+            'cardPlayed' => $turn['cardPlayed'],
             'abilityUsed' => $turn['abilityUsed'],
             // L'aperçu du client en a besoin : sans lui, il ne verrait pas le saut du Cheval.
             'jumpReady' => $turn['jump'],
             'consecutiveSixes' => $turn['consecutiveSixes'],
-            'dice' => $turn['dice'] === null ? null : $turn['dice'] + ['forced' => false],
+            'dice' => $turn['dice'],
             'legalMoves' => array_map(static fn (array $move): array => ['character' => $move['character'], 'to' => $move['to']], $moves),
         ];
     }

@@ -2,8 +2,9 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { abilityTargets } from '../src/game/abilities.js';
-import { afterRoll, drawsCard, grantsExtraRoll, legalMoves, squareOf } from '../src/game/rules.js';
-import { isProtected, isTargetable, springsTraps } from '../src/game/targets.js';
+import { cardPlays } from '../src/game/card-plays.js';
+import { afterRoll, drawsCard, grantsExtraRoll, legalMoves, springsTraps, squareOf } from '../src/game/rules.js';
+import { isProtected, isTargetable } from '../src/game/targets.js';
 
 /**
  * Règles du jeu côté client (S2-07) : les cas RULE- du fichier partagé avec PHP
@@ -14,9 +15,10 @@ const { cases } = JSON.parse(readFileSync(new URL('../../shared/rule-cases.json'
 const run = {
   roll: (given) => afterRoll(given),
   draw: ({ handCount }) => ({ draws: drawsCard(handCount) }),
-  extra: ({ value, captured }) => ({ extraRoll: grantsExtraRoll(value, captured) }),
+  extra: ({ value, captured, forced }) => ({ extraRoll: grantsExtraRoll(value, captured, forced) }),
   target: ({ pieces, target, night }) => ({ protected: isProtected(pieces, target), targetable: isTargetable(pieces, target, night) }),
   ability: (given) => ({ targets: abilityTargets(given) }),
+  card: (given) => ({ plays: cardPlays(given) }),
   trap: ({ character }) => ({ springs: springsTraps(character) }),
 };
 

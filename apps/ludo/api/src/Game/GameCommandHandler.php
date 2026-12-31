@@ -32,7 +32,7 @@ use Nyx\Support\ClockInterface;
 final class GameCommandHandler
 {
     /** Statut HTTP des refus du moteur (contrat-api.md § 5) ; 409 pour les autres. */
-    private const STATUS_OF = ['NOT_YOUR_TURN' => 403, 'PLAYER_NOT_ACTIVE' => 403, 'ILLEGAL_MOVE' => 422, 'ABILITY_ALREADY_USED' => 422, 'INVALID_TARGET' => 422];
+    private const STATUS_OF = ['NOT_YOUR_TURN' => 403, 'PLAYER_NOT_ACTIVE' => 403, 'ILLEGAL_MOVE' => 422, 'ABILITY_ALREADY_USED' => 422, 'CARD_ALREADY_PLAYED' => 422, 'CARD_NOT_IN_HAND' => 422, 'INVALID_TARGET' => 422];
 
     public function __construct(
         private readonly GameRoomRepositoryInterface $rooms,
@@ -83,7 +83,10 @@ final class GameCommandHandler
             throw new HttpException(self::STATUS_OF[$refusal->errorCode] ?? 409, $refusal->errorCode, $refusal->getMessage(), match ($refusal->errorCode) {
                 'NOT_YOUR_TURN' => ['currentSeat' => $state->turn['seat']],
                 'ILLEGAL_MOVE' => ['character' => $action->character],
-                'INVALID_TARGET' => ['character' => $action->character, 'targetSeat' => $action->targetSeat, 'targetCharacter' => $action->targetCharacter],
+                'CARD_NOT_IN_HAND' => ['card' => $action->card],
+                'INVALID_TARGET' => $action->card === null
+                    ? ['character' => $action->character, 'targetSeat' => $action->targetSeat, 'targetCharacter' => $action->targetCharacter]
+                    : ['card' => $action->card, 'square' => $action->square, 'targetSeat' => $action->targetSeat, 'targetCharacter' => $action->targetCharacter],
                 default => [],
             }, previous: $refusal);
         }

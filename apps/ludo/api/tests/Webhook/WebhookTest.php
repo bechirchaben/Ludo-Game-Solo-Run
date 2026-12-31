@@ -145,6 +145,23 @@ final class WebhookTest extends RoomTestCase
         $this->assertSame(0, $this->scalar("SELECT COUNT(*) FROM webhook_logs WHERE payload::text LIKE '%gênant%'"));
     }
 
+    /** INT-CHAT-03 : un signalement fait par l'API envoie un webhook signé ; un signalement refusé, aucun. @case INT-CHAT-03 */
+    public function testReportFromTheChatSendsASignedWebhook(): void
+    {
+        $game = $this->room('lina_3', 'sami_7');
+        $message = $this->path($this->call('POST', "/api/games/$game/messages", ['body' => 'gros mot'], $this->as('lina_3'))['json'], 'id');
+        $this->http->requests = [];
+        $uri = '/api/messages/' . (is_int($message) ? $message : 0) . '/reports';
+
+        $this->assertSame(201, $this->call('POST', $uri, ['reason' => 'insult'], $this->as('sami_7'))['status']);
+        $this->assertSame(409, $this->call('POST', $uri, ['reason' => 'insult'], $this->as('sami_7'))['status']);
+
+        $this->assertCount(1, $this->http->requests);
+        $envelope = $this->verified(0);
+        $this->assertSame(['message.reported', '2027-01-15T18:00:00+00:00'], [$envelope['event'], $envelope['occurredAt']]);
+        $this->assertSame(['messageId' => $message, 'gameId' => $game, 'reportCount' => 1, 'aiVerdict' => 'to_review', 'body' => 'gros mot'], $envelope['data']);
+    }
+
     /** INT-HMAC-02 : chaque tentative est journalisée ; la réponse du joueur ne change pas. @case INT-HMAC-02 */
     public function testEveryAttemptIsLogged(): void
     {

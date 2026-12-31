@@ -14,7 +14,8 @@ declare(strict_types=1);
  *   (RATE_LIMIT_AUTH_PER_MINUTE, contre la force brute) ; les autres routes partagent la
  *   limite générale (RATE_LIMIT_PER_MINUTE), comptée par compte, ou par IP sans jeton ;
  *   rejoindre une salle a aussi son compteur, par compte (RATE_LIMIT_JOIN_PER_MINUTE), contre
- *   les essais de codes d'invitation au hasard ;
+ *   les essais de codes d'invitation au hasard, et écrire dans la discussion le sien
+ *   (CHAT_RATE_LIMIT_PER_MINUTE), contre les messages en rafale ;
  * - ApiKeyMiddleware (🛡) remplace AuthMiddleware sur les routes d'administration ; le débit y
  *   est compté avant, par IP, pour que les essais de clés soient limités eux aussi ;
  * - ETagMiddleware en dernier, au plus près du contrôleur : 304 si la réponse n'a pas changé.
@@ -23,6 +24,7 @@ declare(strict_types=1);
 use Ludo\Account\AuthController;
 use Ludo\Account\ProfileController;
 use Ludo\Admin\AdminController;
+use Ludo\Chat\ChatController;
 use Ludo\Game\ActionController;
 use Ludo\Game\RefusalLogMiddleware;
 use Ludo\Health\HealthController;
@@ -38,8 +40,9 @@ use Nyx\Routing\Router;
 return static function (Router $router, Config $config): void {
     $authLimit = $config->int('RATE_LIMIT_AUTH_PER_MINUTE', 10);
     $joinLimit = $config->int('RATE_LIMIT_JOIN_PER_MINUTE', 10);
+    $chatLimit = $config->int('CHAT_RATE_LIMIT_PER_MINUTE', 10);
 
-    $router->group('/api', [], static function (Router $r) use ($authLimit, $joinLimit): void {
+    $router->group('/api', [], static function (Router $r) use ($authLimit, $joinLimit, $chatLimit): void {
         $r->get('/health', [HealthController::class, 'show']);
 
         // Comptes (S2-02) : opérations 1 à 3.
@@ -65,6 +68,11 @@ return static function (Router $router, Config $config): void {
 
         // Partie (S2-08) : opération 20, seul point d'entrée des actions ; chaque refus est journalisé.
         $r->post('/games/{gameId:int}/actions', [ActionController::class, 'submit'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class, RefusalLogMiddleware::class);
+
+        // Discussion (S3-05) : opérations 21 à 23 ; interrogée toutes les 3 s (ETag), à part de l'état.
+        $r->get('/games/{gameId:int}/messages', [ChatController::class, 'index'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class, ETagMiddleware::class);
+        $r->post('/games/{gameId:int}/messages', [ChatController::class, 'post'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class)->rateLimit($chatLimit);
+        $r->post('/messages/{messageId:int}/reports', [ChatController::class, 'report'])->middleware(AuthMiddleware::class, RateLimitMiddleware::class);
 
         // Administration (S2-12) : opérations 27 à 30, réservées à n8n (X-Admin-Key).
         $r->group('/admin', [RateLimitMiddleware::class, ApiKeyMiddleware::class], static function (Router $admin): void {

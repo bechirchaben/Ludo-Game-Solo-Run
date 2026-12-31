@@ -73,7 +73,7 @@
 | B4 ≥ 4 écrans auto-actualisés + ≥ 5 interactions locales | Écrans : salon, salle d'attente, partie (3 sur 4 ; discussion en S3-05). Interactions sans serveur : filtres du salon, aperçu des coups, choix d'un personnage sur le plateau, coup mis en évidence depuis la liste, déplacement au clavier dans la grille, copie du code d'invitation | S2-04 à S2-09 ☑, S3-05 | ☐ (4e écran : discussion) |
 | B4 Utilisable en 3G lente, aucune action en double | `game/intents.js` (une clé d'idempotence par intention), boutons inactifs pendant l'envoi ; sur 3G lente dans Chrome, 5 validations du même coup donnent 1 requête et 1 coup (session 29) ; cas JS-GAME-06, CONC-03 | S2-09 ☑, S3-16 | ☐ (poids des pages en S3-16) |
 | Angle A ≥ 3 types d'actions | `Ludo\Rules\GameEngine` | S2-07, S3-02, S3-03 | ☐ (lancer et déplacer livrés en S2-07 ; cartes et capacités au Sprint 3) |
-| Angle A aperçu client revérifié serveur | `apps/ludo/web/src/game/preview.js` et `rules.js` : calcul local sans requête ; serveur : `Ludo\Rules\` ; mêmes 42 cas en PHP et en JS (cas JS-GAME-02, RULE-MOVE) | S2-07 ☑, S2-09 ☑ | ☑ |
+| Angle A aperçu client revérifié serveur | `apps/ludo/web/src/game/preview.js` et `rules.js` : calcul local sans requête ; serveur : `Ludo\Rules\` ; mêmes 72 cas en PHP et en JS (cas JS-GAME-02, RULE-MOVE, RULE-PASSIVE) | S2-07 ☑, S2-09 ☑ | ☑ |
 | Angle A délai par tour + action auto | jeu | S3-04 | ☐ |
 | Angle A rejeu pas à pas depuis la BDD | jeu | S3-07 | ☐ |
 | B5 SASS maison, tokens en maps → CSS custom props | frameworks/nyx-sass ([nyx-sass.md § 11](../architecture/nyx-sass.md#11-écarts-entre-la-conception-et-le-code-s1-14-35), 32 contrôles de compilation) | S1-14 | ☑ |
@@ -112,7 +112,7 @@
 | Q2 Dépôt unique en dossiers distincts | arborescence | — | ☑ |
 | Q2 Workflow Git documenté, main protégée, PR, Conventional Commits | CONTRIBUTING.md | — | ☑ |
 | Q2 Tickets liés aux PR | « Closes #n » | tous | ☐ |
-| Q2 ≥ 3 tags par framework + CHANGELOG | tags, CHANGELOG des 3 frameworks ([procédure](../architecture/integration-continue.md#7-publier-une-version-des-frameworks)) | S1-16, S2-13, S3-16, S4-08 | ☐ (2 sur 3 : `*-v0.1.0` en S1-16, `*-v0.2.0` à poser après la fusion de S2-13) |
+| Q2 ≥ 3 tags par framework + CHANGELOG | tags, CHANGELOG des 3 frameworks ([procédure](../architecture/integration-continue.md#7-publier-une-version-des-frameworks)) | S1-16, S2-13, S3-16, S4-08 | ☐ (2 sur 3 : `*-v0.1.0` en S1-16, `*-v0.2.0` en S2-13) |
 | Q2 CI : lint PHP, PHPStan, tests PHP et JS, compilation SASS, règle d'or | [.github/workflows/ci.yml](../../.github/workflows/ci.yml), [integration-continue.md](../architecture/integration-continue.md) | S1-16 | ☑ |
 | Q3 Fichier d'instructions IA versionné | CLAUDE.md | — | ☑ |
 | Q3 Journal ≥ 5 sessions d'IA | docs/ia/journal-sessions-ia.md | R-02 | ☐ |

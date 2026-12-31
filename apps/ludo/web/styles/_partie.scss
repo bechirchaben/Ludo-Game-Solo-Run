@@ -101,6 +101,14 @@ $cell: var(--ludo-cell-size);
 .ludo-board__arrow { fill: none; stroke: nyx.color(primary); stroke-width: 0.12; stroke-linecap: round; }
 .ludo-board__tip { fill: nyx.color(primary); }
 
+// Nom et passif des personnages de la case survolée ou focalisée. La hauteur réservée évite que la
+// page bouge à chaque case.
+.ludo-passives {
+  min-block-size: 5.5rem; margin-block-start: nyx.space(2); font-size: nyx.font-size(sm);
+  @include nyx.breakpoint(md) { min-block-size: 4.5rem; }
+  > p { margin: 0 0 nyx.space(1); }
+}
+
 // Personnage : forme et couleur de la place, icône, lettre dans une pastille.
 .ludo-piece { flex: none; inline-size: calc(#{$cell} * 0.88); block-size: calc(#{$cell} * 0.88); overflow: visible; }
 .ludo-board__cell--base > .ludo-piece { inline-size: calc(#{$cell} * 1.15); block-size: calc(#{$cell} * 1.15); }

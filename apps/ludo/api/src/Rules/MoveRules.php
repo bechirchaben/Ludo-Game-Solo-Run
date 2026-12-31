@@ -50,15 +50,16 @@ final class MoveRules
      * Suite d'un lancer (§ 4.3) : troisième 6 (le tour finit), aucun coup, ou choix d'un coup.
      *
      * @param list<Piece> $pieces
+     * @param bool        $night  pendant le Tour Nocturne (jamais avant S3-08)
      * @return array{value: int, outcome: 'three_sixes'|'no_move'|'move', moves: list<LegalMove>}
      */
-    public function afterRoll(array $pieces, int $seat, int $raw, bool $cursed, int $consecutiveSixes): array
+    public function afterRoll(array $pieces, int $seat, int $raw, bool $cursed, int $consecutiveSixes, bool $night = false): array
     {
         $value = $this->dieValue($raw, $cursed);
         if ($value === self::EXIT_VALUE && $consecutiveSixes === 2) {
             return ['value' => $value, 'outcome' => 'three_sixes', 'moves' => []];
         }
-        $moves = $this->legalMoves($pieces, $seat, $value);
+        $moves = $this->legalMoves($pieces, $seat, $value, $night);
 
         return ['value' => $value, 'outcome' => $moves === [] ? 'no_move' : 'move', 'moves' => $moves];
     }
@@ -69,13 +70,13 @@ final class MoveRules
      * @param list<Piece> $pieces
      * @return list<LegalMove>
      */
-    public function legalMoves(array $pieces, int $seat, int $value): array
+    public function legalMoves(array $pieces, int $seat, int $value, bool $night = false): array
     {
         $moves = [];
         foreach (self::CHARACTERS as $character) {
             foreach ($pieces as $piece) {
                 if ($piece['seat'] === $seat && $piece['character'] === $character) {
-                    $moves[] = $this->moveOf($pieces, $piece, $value);
+                    $moves[] = $this->moveOf($pieces, $piece, $value, $night);
                 }
             }
         }
@@ -116,14 +117,14 @@ final class MoveRules
      * @param Piece       $piece
      * @return LegalMove|null
      */
-    private function moveOf(array $pieces, array $piece, int $value): ?array
+    private function moveOf(array $pieces, array $piece, int $value, bool $night): ?array
     {
         ['seat' => $seat, 'character' => $character, 'progress' => $from] = $piece;
         if ($from === Track::BASE && $value !== self::EXIT_VALUE) {
             return null;
         }
         // Le 6 est consommé par la sortie : le personnage est posé sur sa case de départ.
-        $to = $from === Track::BASE ? 0 : $from + $this->distance($character, $value);
+        $to = $from === Track::BASE ? 0 : $from + $this->distance($character, $value, $night);
         // Arrivée exacte seulement ; un personnage déjà arrivé dépasse toujours.
         if ($to > Track::FINISH) {
             return null;
@@ -152,10 +153,17 @@ final class MoveRules
         return ['character' => $character, 'to' => $to, 'captured' => $target];
     }
 
-    /** Cases parcourues : la valeur du dé, plus une pour le Cheval si elle est impaire (Trot). */
-    private function distance(string $character, int $value): int
+    /**
+     * Cases parcourues (§ 4.4) : la valeur du dé, plus une pour le Cheval si elle est impaire
+     * (Trot), plus une pour le Voleur la nuit (Marche Ombragée).
+     */
+    private function distance(string $character, int $value, bool $night): int
     {
-        return $character === 'horse' && $value % 2 === 1 ? $value + 1 : $value;
+        return match ($character) {
+            'horse' => $value + $value % 2,
+            'thief' => $night ? $value + 1 : $value,
+            default => $value,
+        };
     }
 
     /**

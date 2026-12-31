@@ -2,6 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterRoll, drawsCard, grantsExtraRoll, legalMoves, squareOf } from '../src/game/rules.js';
+import { isProtected, isTargetable, springsTraps } from '../src/game/targets.js';
 
 /**
  * Règles du jeu côté client (S2-07) : les cas RULE- du fichier partagé avec PHP
@@ -13,6 +14,8 @@ const run = {
   roll: (given) => afterRoll(given),
   draw: ({ handCount }) => ({ draws: drawsCard(handCount) }),
   extra: ({ value, captured }) => ({ extraRoll: grantsExtraRoll(value, captured) }),
+  target: ({ pieces, target, night }) => ({ protected: isProtected(pieces, target), targetable: isTargetable(pieces, target, night) }),
+  trap: ({ character }) => ({ springs: springsTraps(character) }),
 };
 
 describe('Règles partagées avec le serveur', () => {

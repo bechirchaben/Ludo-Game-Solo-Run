@@ -70,7 +70,7 @@ Chaque critère d'acceptation d'une user story (format « Étant donné… quand
 | US-21 | Export et suppression | INT, SEC | `INT-GDPR` (export sans données d'autrui, anonymisation), `SEC-AUTHZ` |
 | US-22 | Tour Nocturne | RULE, A11Y | `RULE-NIGHT` (déclenchement, pièges tirés et enregistrés), `A11Y-GAME` (thème nuit, contraste) |
 | US-23 | Classement général | INT, PERF, A11Y | `INT-RANKING` (pagination, vue SQL), `PERF-SQL`, `A11Y-RANKING` (vrai tableau) |
-| US-24 | Passifs des personnages | RULE | `RULE-PASSIVE` (Trot, Armure Lourde, Protection Arcanique, Marche Ombragée) |
+| US-24 | Passifs des personnages | RULE, JS, REC | `RULE-PASSIVE-01` à `-30`, partagés PHP et JS (01 Trot, 02 Armure Lourde, 03 Protection Arcanique, 04 Marche Ombragée, puis les limites ; S3-01) ; `JS-GAME-04` (texte du passif) ; affichage au survol et au focus : parcours Chrome, dans la CI |
 
 ## 4. Lien avec les risques
 
@@ -209,7 +209,7 @@ flowchart LR
   - les cas sont écrits **à partir des critères d'acceptation**, avant le code ;
   - un agent de relecture (`test-engineer`) relit les cahiers ;
   - les audits du Sprint 4 utilisent des outils indépendants (Strix, NVDA).
-- **Pas de navigateur piloté** : les parcours d'interface sont manuels, donc plus rares. Les modules purs portent l'essentiel de la logique côté client pour réduire ce qui n'est testable qu'à la main.
+- **Peu de navigateur piloté** : un seul parcours du jeu est dans la CI ([parcours-jeu.mjs](../../scripts/parcours-jeu.mjs), S3-01) ; les autres parcours d'interface sont manuels, donc plus rares. Les modules purs portent l'essentiel de la logique côté client pour réduire ce qui n'est testable qu'à la main.
 - **Pas de couverture de code** mesurée (ADR 008) : remplacée par la traçabilité des § 3 et § 4.
 
 ## 12. Décisions prises par cette stratégie (validées le 23/12/2026)

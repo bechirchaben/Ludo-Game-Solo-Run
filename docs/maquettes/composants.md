@@ -176,6 +176,7 @@ Cinq composants génériques ont un comportement qui serait réécrit à chaque 
 - **Variantes** : `--night` (palette nuit), `--replay` (lecture seule), `--targeting` (choix d'une cible en cours : les cases non ciblables sont atténuées **et** marquées « non ciblable »).
 - **Clavier** (motif « grid », *roving tabindex*, nyx-js § 8.2) : une seule case atteignable par Tab ; les flèches vont à la case jouable suivante dans la direction ; Début et Fin vont aux bords de la ligne ; Entrée ou Espace sélectionne un personnage, puis la case d'arrivée ; Échap annule la sélection. **Livré en S2-09** : le premier appui choisit et amène le focus sur la case d'arrivée, le second joue ; une touche maintenue ne valide rien.
 - **Nom accessible** : « Plateau. Jour : tour de table 7 sur 40 ». Chaque case a un nom complet (L2).
+- **Passifs** (S3-01) : la case survolée, sinon celle qui a le focus, affiche sous le plateau le nom et le passif de ses personnages (`.ludo-passives`) ; le même texte décrit la case (`aria-describedby`).
 - **Règle** : le plateau n'est pas le seul moyen de jouer. Tout coup est aussi disponible dans la liste des coups (L10), et toute cible dans le choix de la cible (L9).
 
 ### L2 — Case `.ludo-board__cell`

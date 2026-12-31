@@ -152,6 +152,9 @@ jobs:
           SQL
           )
           [ "$ok" = t ] || { echo "::error::jeu de démonstration incomplet (≥ 50 joueurs, ≥ 1 000 parties terminées)"; exit 1; }
+      # Avant les autres scripts : l'inscription est limitée à 10 essais par minute et par adresse.
+      - name: Parcours du jeu dans Chrome, de l'inscription à la fin de partie (REC-01 court, S3-01)
+        run: node scripts/parcours-jeu.mjs http://localhost:8080
       - name: Requêtes simultanées contre la vraie pile (CONC-01 à 03, S2-08)
         run: node scripts/cas-concurrence.mjs http://localhost:8080
       - name: Webhooks signés vérifiés par n8n, clé d'administration (INT-HMAC, INT-ADMIN, S2-12)

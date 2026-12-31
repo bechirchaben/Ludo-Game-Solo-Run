@@ -725,3 +725,16 @@
 - **Analyse critique** :
   - Les parcours Chrome restent hors du dépôt et de la CI : l'anomalie #135 pourrait revenir sans être vue.
   - Aucune écoute avec NVDA : le cas A11Y-GAME-01 est noté « Bloqué », pas « Réussi ».
+
+**Session 34 — Passifs des personnages et parcours Chrome dans la CI (S3-01)** :
+- **Prompt** : « oui, fusionne la PR #137 et passe au ticket S3-01 ».
+- **Résultat** : tags 0.2.0 des trois frameworks ; règles des 4 passifs en PHP et en JavaScript ; passif affiché sur le plateau ; parcours Chrome du jeu dans la CI.
+- **Vérification** : 30 cas partagés écrits avant le code ; 37 mutants ; suites complètes et parcours sur un clone neuf ; trois défauts injectés dans l'application pour essayer le parcours.
+- **Corrections** :
+  - un mutant a survécu : aucun cas ne vérifiait qu'un Mage sur la case 00 ne protège pas un allié en base (en JavaScript, une case absente compte comme 0 dans un calcul). Cas RULE-PASSIVE-30 ajouté ;
+  - le parcours jouait avant d'avoir reçu l'état modifié : refus 409, à juste titre. Le script attend maintenant ;
+  - il ne jouait que par la liste des coups, alors que l'action C3 vise le plateau : il alterne les deux ;
+  - un contrôle de hauteur comparait deux fois le même texte : la capture l'a montré. Mesure refaite, un vrai décalage corrigé sur petit écran.
+- **Analyse critique** :
+  - Deux passifs sur quatre n'ont encore aucun effet en jeu : ils attendent les cartes, les capacités et la nuit.
+  - Le parcours modifie la base pour abréger la partie : il ne remplace pas REC-01.

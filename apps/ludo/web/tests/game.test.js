@@ -12,7 +12,7 @@ import { createGameApi } from '../src/game/game-api.js';
 import { createIntents, isUnknownOutcome } from '../src/game/intents.js';
 import { moveLabel, previewMoves } from '../src/game/preview.js';
 import { eventSentence, gameChanges, gameError, journal, turnSentence } from '../src/game/story.js';
-import { cellName, pieceName } from '../src/game/words.js';
+import { CHARACTERS, cellName, pieceName } from '../src/game/words.js';
 import { gridTarget } from '../src/nyx.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -132,6 +132,12 @@ describe('JS-GAME-02 : aperçu des coups, calculé sans serveur', () => {
     assert.deepEqual(knight, { character: 'knight', from: 5, to: 7, captured: { seat: 1, character: 'horse' }, fromCell: 'track-18', toCell: 'track-20' });
   });
 
+  test('le Tour Nocturne de la vue donne une case de plus au Voleur (Marche Ombragée)', () => {
+    const view = game({ pieces: [piece(2, 'thief', 10)], turn: rolled(2) });
+    assert.equal(previewMoves(view)[0].to, 12);
+    assert.equal(previewMoves({ ...view, board: { ...view.board, cycle: { phase: 'night' } } })[0].to, 13);
+  });
+
   test('un bouton par coup, en toutes lettres', () => {
     const label = (move) => moveLabel(2, move);
     assert.equal(label({ character: 'knight', from: 5, to: 10, captured: { seat: 1, character: 'mage' } }), 'Chevalier : case 18 → case 23, capture du Mage rouge (R)');
@@ -199,6 +205,16 @@ describe('JS-GAME-04 : nom accessible d\'une case', () => {
       name('track-23', { occupants: [piece(1, 'horse', 23)], arrivals: [{ character: 'knight', captured: { seat: 1, character: 'horse' } }] }),
       'Case 23. Cheval rouge (R). Arrivée possible pour votre Chevalier, capture du Cheval rouge (R).',
     );
+  });
+
+  test('un personnage couvert par son Mage est dit protégé', () => {
+    const [knight, thief] = [piece(1, 'knight', 11), piece(3, 'thief', 37)];
+    assert.equal(cellName(cellById('track-11'), { occupants: [knight, thief], shielded: [knight] }), 'Case 11. Chevalier rouge (R), protégé. Voleur jaune (J).');
+  });
+
+  test('chaque personnage a son passif en clair (US-24)', () => {
+    const names = { horse: 'Trot', knight: 'Armure Lourde', mage: 'Protection Arcanique', thief: 'Marche Ombragée' };
+    for (const [character, name] of Object.entries(names)) assert.ok(CHARACTERS[character].passive.startsWith(`${name} : `), character);
   });
 
   test('couleur et lettre pour les quatre places', () => {

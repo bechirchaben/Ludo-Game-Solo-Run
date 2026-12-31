@@ -283,11 +283,12 @@ Structure du document JSON, **telle que livrée par le moteur de règles** (S2-0
 
 - `turn.state` : `action`, `move`, `bonus_roll` ou `end`. `decided` : le joueur a pris au moins une décision dans ce tour (sinon le tour compte comme automatique).
 - `turn.abilityUsed` : capacité déjà jouée à ce tour. `turn.jump` : *Saut d'Obstacle* prêt. `players.*.stolenCard` : carte du dernier *Vol à la Tire* qui concerne ce joueur (S3-02). Absents d'un état plus ancien, ils valent faux ou `null` : aucune migration.
+- `turn.cardPlayed` : carte déjà jouée à ce tour. `turn.forced` : valeur choisie avec *Dé Pipé*, en attente du lancer (`dice.forced` ensuite). `turn.sprint` : un tour bonus suivra ; `turn.bonus` : c'est le tour bonus. `players.*.skip` : prochain tour passé. `traps` : pièges posés, `{ "square", "ownerSeat", "card" }`. Livrés en S3-03 ; absents d'un état plus ancien, ils valent faux, `null` ou une liste vide.
 - `departures` : places parties, dans l'ordre. `result` : `null`, puis `{ "endReason", "ranking" }` en fin de partie.
 - **Coups légaux** : absents du document. Ils se déduisent des positions et du dé, le serveur les recalcule pour la vue.
 - **Ordre des clés** : `jsonb` ne le conserve pas ; `GameState::fromArray` le rétablit (cas RULE-REPLAY-02).
 
-**Champs ajoutés plus tard**, avec le ticket qui les utilise : carte jouée, dé forcé, tour sauté et `traps` (S3-03), `cycle` et `nightTraps` (S3-08).
+**Champs ajoutés plus tard**, avec le ticket qui les utilise : `cycle` et `nightTraps` (S3-08).
 
 **Le serveur ne renvoie jamais ce document tel quel** (risque R08) : il en calcule une **projection par joueur**. Celle-ci contient la main du joueur seulement et le nombre de cartes des autres, sans l'ordre des paquets.
 

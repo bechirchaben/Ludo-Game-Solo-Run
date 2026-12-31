@@ -547,8 +547,8 @@ paths:
         Les trois types d'actions de l'angle A : `play_card`, `use_ability`, `roll` puis `move`.
         La **pioche** n'est pas une action : elle est automatique au début du tour (règles v1 § 4.3).
 
-        **Livré** : `roll` et `move` (S2-08), `use_ability` (S3-02). `play_card` répond 422
-        `VALIDATION_FAILED` jusqu'à S3-03. Le client n'envoie qu'une intention : un champ en trop
+        **Livré** : `roll` et `move` (S2-08), `use_ability` (S3-02), `play_card` (S3-03 ; *Éclipse* et le
+        Paquet Sombre répondent 422 `INVALID_TARGET` jusqu'à S3-08). Le client n'envoie qu'une intention : un champ en trop
         (une valeur de dé, par exemple) est ignoré.
 
         Ordre des contrôles, sous verrou de la partie (`SELECT … FOR UPDATE`) :
@@ -1759,7 +1759,8 @@ components:
         | `PIT_TRAP`, `SPIKE_TRAP` | `square` (0 à 51) |
         | `SOUL_PACT` | `ownCharacter` + `targetSeat` + `targetCharacter` |
 
-        Un paramètre manquant ou en trop pour la carte → 422 `VALIDATION_FAILED`.
+        Paramètre manquant ou mal formé → 422 `VALIDATION_FAILED` ; paramètre inutile à la carte → ignoré.
+        Choix non permis par les règles → 422 `INVALID_TARGET`.
       required: [type, expectedVersion, card]
       additionalProperties: false
       properties:
@@ -1956,6 +1957,9 @@ components:
             Paramètres **publics** de l'événement (carte jouée, cible, valeur du dé…). La carte piochée n'y figure
             jamais, la carte volée non plus : seuls le voleur et le volé la lisent dans `me.lastStolenCard`.
             `ability_used` : `character`, `targetSeat`, `targetCharacter`, `moves` (`seat`, `character`, `to`).
+            `card_played` : `card`, ce que la carte demande (tableau de `PlayCardAction`) et `moves`.
+            `dice_rolled` : `raw`, `value`, `forced` (*Dé Pipé*).
+            `piece_moved` : `character`, `to`, `captured`, `trap` (`card`, `to` après l'effet du piège, ou `null`).
           additionalProperties: true
     ReplayStep:
       allOf:

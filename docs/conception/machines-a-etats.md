@@ -214,8 +214,10 @@ Chaque transition qui modifie la partie produit **un événement** enregistré d
 | `game_started` | `firstSeat` | Tous les tirages du lancement |
 | `card_drawn` | vide : la carte est secrète | `card`, `reshuffled` (nouvel ordre du paquet, vide sans remélange) |
 | `ability_used` (S3-02) | `character`, `targetSeat`, `targetCharacter`, `moves` (`seat`, `character`, `to` de chaque personnage déplacé) | `index` de la carte volée (*Vol à la Tire* seulement) |
-| `dice_rolled` | `raw`, `value` (après malédiction) | `raw` |
-| `piece_moved` | `character`, `to`, `captured` (place et personnage, ou `null`) | — |
+| `card_played` (S3-03) | `card`, le choix fait (`value`, `square`, `ownCharacter`, `targetSeat`, `targetCharacter`, seulement ceux de la carte), `moves` | — |
+| `turn_skipped` (S3-03) | vide | — |
+| `dice_rolled` | `raw`, `value` (après malédiction), `forced` (*Dé Pipé*) | `raw` ; rien si la valeur est choisie |
+| `piece_moved` | `character`, `to`, `captured` (place et personnage, ou `null`), `trap` (carte et progression après son effet, ou `null`) | — |
 | `turn_ended` | `reason` : `moved`, `no_move`, `three_sixes` ou `left` | — |
 | `player_abandoned`, `player_excluded` | vide | — |
 | `game_finished` | `endReason` : `pieces_arrived`, `round_limit` ou `last_player_standing` | — |

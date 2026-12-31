@@ -214,6 +214,7 @@ Cinq composants génériques ont un comportement qui serait réécrit à chaque 
 - **États** : jouable ; **non jouable** (`aria-disabled="true"`, atténuée **et** raison écrite : « Pas pendant la nuit », « Aucune cible possible », « Une carte déjà jouée ce tour ») ; sélectionnée (`aria-pressed="true"`) ; nouvelle (piochée ce tour, pastille « Nouvelle »).
 - **Clavier** : Tab d'une carte à l'autre (4 au plus) ; Entrée sélectionne la carte et ouvre le choix de la cible si elle en a une.
 - **Règle** : une carte non jouable **reste atteignable**, pour qu'un lecteur d'écran puisse lire la raison.
+- **Livré en S3-03, avec un écart** : la carte n'est pas elle-même un bouton. Elle garde son titre et contient un bouton « Jouer » (`aria-expanded`), car un `<button>` efface les titres qu'il contient pour un lecteur d'écran. Hors de la phase Action, il n'y a pas de bouton. La pastille « Nouvelle » n'est pas livrée.
 
 ### L8 — Barre d'actions `.ludo-actions` · `ActionBar`
 - **Contenu** : la phase en mots (« Phase Action : jouez au plus une carte et une capacité, puis lancez le dé »), le compte à rebours (G12) et les boutons des trois types d'actions de l'angle A : « Jouer une carte » (renvoie à la main), « Capacité… » (choix du personnage puis de la cible), « Lancer le dé » (`--primary`).
@@ -227,6 +228,7 @@ Cinq composants génériques ont un comportement qui serait réécrit à chaque 
 - **Validation** : bouton qui résume l'action (« Jouer Poussée de Force sur le Mage bleu (B) ») et bouton « Annuler ». Si aucune cible n'est possible, la carte n'est pas jouable (L7) et ce panneau ne s'ouvre pas.
 - **Clavier** : à l'ouverture, le focus va au groupe de choix ; Échap annule et rend le focus à la carte ou au bouton d'origine.
 - **Livré en S3-02** pour les capacités : [ability-picker.js](../../apps/ludo/web/src/ui/ability-picker.js) (`AbilityPicker`). Deux groupes, le personnage puis la cible. Un personnage sans cible reste atteignable et affiche la raison. Une cible unique est choisie d'office, jamais s'il y en a plusieurs.
+- **Livré en S3-03** pour les cartes : [card-picker.js](../../apps/ludo/web/src/ui/card-picker.js) (`CardPicker`), ouvert dans la carte. Au-delà de 12 choix (cases d'un piège), une liste déroulante native remplace les boutons radio.
 
 ### L10 — Liste des coups `.ludo-moves` · `MoveList`
 - **Usage** : phase Déplacement. Équivalent complet du plateau, prioritaire sur mobile et pour les lecteurs d'écran.

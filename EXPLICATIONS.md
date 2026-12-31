@@ -59,6 +59,7 @@
 | 29/12/2026 | 33 — Version 0.2.0 et revue du Sprint 2 (S2-13) | Choix des webhooks validés ; ajout de §4.36 « La fin du Sprint 2 : version 0.2.0, campagne, anomalie mal corrigée » ; §6 mis à jour ; §9 : questions 123 à 126 |
 | 29/12/2026 | 34 — Passifs et parcours Chrome (S3-01) | §4 : ajout de §4.37 « Les passifs des quatre personnages » ; §9 : questions 127 à 130 |
 | 31/12/2026 | 35 — Capacités actives (S3-02) | Choix des passifs validés ; ajout de §4.38 « Les capacités actives : proposer et vérifier avec la même liste » ; §4.37 mis à jour ; §9 : questions 131 à 136 |
+| 31/12/2026 | 36 — Cartes et pièges (S3-03) | Choix des capacités validés ; ajout de §4.39 « Les cartes et les pièges : des effets qui durent » ; §4.37 et §4.38 mis à jour ; §9 : questions 137 à 143 |
 
 ## Sommaire
 
@@ -2346,8 +2347,8 @@ La différence compte dans une boîte *flex* : elle refuse de devenir plus étro
 |---|---|---|---|
 | Trot (Cheval) | La distance | `MoveRules`, `rules.js` | Oui |
 | Armure Lourde (Chevalier) | Les captures permises | `MoveRules`, `rules.js` | Oui |
-| Protection Arcanique (Mage) | Qui peut être visé | `TargetRules`, `targets.js` | Oui, depuis S3-02 (capacités) ; cartes avec S3-03 |
-| Marche Ombragée (Voleur) | Les pièges, le ciblage et la distance la nuit | Les deux | Avec S3-03 et S3-08 |
+| Protection Arcanique (Mage) | Qui peut être visé | `TargetRules`, `targets.js` | Oui, depuis S3-02 (capacités) et S3-03 (cartes) |
+| Marche Ombragée (Voleur) | Les pièges, le ciblage et la distance la nuit | Les deux | Pièges : oui, depuis S3-03 ; ciblage et distance : avec S3-08 |
 
 **Pourquoi une classe `TargetRules` séparée ?** `MoveRules` répond à « où ce personnage peut-il aller ? ». `TargetRules` répond à « qu'est-ce qui peut l'atteindre ? ». Les cartes et les capacités poseront toutes la seconde question : la réponse est écrite une fois.
 
@@ -2413,7 +2414,64 @@ Une cible trop loin, sur une case sécurisée ou protégée par un Mage n'est pa
 - *L'image Docker ne se construisait plus.* L'image officielle de PHP date de quelques jours ; elle contient la bibliothèque `musl` en version r7. Le dépôt de paquets d'Alpine, lui, avance : il ne propose plus que `musl-dev` en r9, qui exige `musl` r9. Rien n'avait changé dans mon code, et la CI de `main` est tombée en panne. La correction met les paquets à jour (`apk upgrade`) avant d'installer.
 - *Un coup adverse s'affichait en 2,7 s au lieu de 2.* J'ai comparé la même API avec ses fichiers à deux endroits : 460 ms par le dossier Windows partagé avec Docker, 25 ms sur le disque du conteneur. PHP relit la date de chaque fichier à chaque requête, et ce partage est lent. Avec le code sur un volume Docker, l'affichage repasse sous 2 s.
 
-**Limites.** La partie « piège » du Saut d'Obstacle attend les pièges (S3-03). Le serveur ne connaît pas encore la nuit (S3-08), donc le Voleur n'y est pas encore intouchable.
+**Limites.** La partie « piège » du Saut d'Obstacle est livrée avec les pièges (§ 4.39). Le serveur ne connaît pas encore la nuit (S3-08), donc le Voleur n'y est pas encore intouchable.
+
+### 4.39 Les cartes et les pièges : des effets qui durent (S3-03)
+
+**Une carte** se joue avant de lancer le dé, au plus une par tour, puis va à la défausse.
+
+| Carte | Effet | Ce qu'on choisit | Quand l'effet se produit |
+|---|---|---|---|
+| Dé Pipé | On choisit la valeur du dé | 1 à 6 | Au prochain lancer |
+| Sprint Double | On rejoue un tour, sans pioche | Rien | À la fin du tour |
+| Renfort | Un personnage sort de la base | Un des siens | Tout de suite |
+| Lancer Maudit | Le lancer d'un adversaire est divisé par 2 | Un joueur | À son prochain lancer |
+| Poussée de Force | Un adversaire recule de 2 cases | Un personnage | Tout de suite |
+| Frappe | Un adversaire retourne à sa base | Un personnage | Tout de suite |
+| Fosse Piégée | Le joueur piégé passe un tour | Une case | Quand quelqu'un s'y arrête |
+| Case à Pics | Le personnage piégé recule de 5 cases | Une case | Quand quelqu'un s'y arrête |
+
+*Éclipse* déclenche la nuit, qui n'existe pas encore (S3-08) : la carte est visible, avec la raison qui l'empêche d'être jouée.
+
+**La même méthode que les capacités.** `CardRules::plays()` donne **toutes les façons** de jouer une carte. Pour Dé Pipé, six ; pour un piège, une par case libre. L'écran les propose, le serveur cherche dedans le choix reçu :
+
+```php
+foreach ($this->cards->plays($card, $seat, $state->pieces, $state->traps, …) as $play) {
+    if ($play === $choice) {
+        // … permis : on produit l'événement card_played
+    }
+}
+throw new IllegalActionException('INVALID_TARGET', …);
+```
+
+**Les effets qui durent sont dans l'état.** Une capacité agit tout de suite. Plusieurs cartes agissent plus tard. L'état de la partie garde donc une note : `turn.forced` (valeur choisie), `turn.sprint` (un tour bonus suit), `players.*.skip` (tour à passer), `traps` (pièges posés). Chaque note est effacée quand elle a servi.
+
+**Le moteur décide, le réducteur applique.** `GameEngine` contrôle l'action et produit un événement : « la carte SPIKE_TRAP est posée case 14 ». `GameReducer` transforme l'ancien état en nouvel état à partir de l'événement, sans hasard ni contrôle. C'est ce qui permet le **rejeu** : relire les événements redonne la même partie. Un test joue 60 parties entières au hasard, cartes comprises, puis les reconstruit depuis leur historique et compare.
+
+**Un piège se déclenche pendant un déplacement.** `MoveRules` calcule donc aussi le piège de la case d'arrivée. L'aperçu l'annonce avant de jouer : « Cheval : case 23 → case 29. Case à Pics : recul case 24 ». Le joueur sait ce qui l'attend.
+
+**Passer des tours à la suite.** Si deux joueurs de suite sont tombés dans une fosse, il faut passer deux tours. `nextTurn()` s'appelle elle-même tant que le joueur suivant doit passer. Elle s'arrête toujours : chaque passage efface la note du joueur.
+
+**La main reste secrète.** Le test INT-ACTION-11 donne à chaque joueur des cartes que personne d'autre n'a. Il lit ensuite le texte brut de toutes les réponses et y cherche les codes des autres mains. Chercher dans le texte brut, plutôt que dans un champ, détecte une fuite à n'importe quel endroit.
+
+**L'écran.** Chaque carte a un bouton « Jouer ». Il ouvre le choix dans la carte ; les cases possibles sont entourées sur le plateau.
+- La maquette prévoyait une carte entièrement cliquable. Un `<button>` efface les titres qu'il contient pour un lecteur d'écran : on ne pourrait plus passer d'une carte à l'autre par les titres.
+- Un piège peut avoir plusieurs dizaines de cases possibles. Au-delà de 12 choix, une liste déroulante native remplace les boutons radio.
+- Une carte impossible reste visible et dit pourquoi.
+
+**Les cartes allongent les parties.** J'ai simulé 1 000 parties pour chaque situation :
+
+| | 3 joueurs | 4 joueurs |
+|---|---|---|
+| Gagnées avant 40 tours, sans carte ni capacité | 91 % | 96 % |
+| Gagnées avant 40 tours, avec | 48 % | 33 % |
+| Tour où la moitié des parties serait finie, sans limite | 42 | 50 |
+
+Presque toutes les cartes font reculer quelqu'un. Les autres parties s'arrêtent au 40e tour et le classement désigne le gagnant. La simulation vise au hasard : ce sont des ordres de grandeur.
+
+**Deux échecs qui ne venaient pas du jeu.** Le parcours Chrome cherchait « le bouton de la zone Capacité » ; un second bouton du même style est apparu, et il prenait le mauvais. Ensuite, il attendait « 3 cartes en main » : au passage suivant, la main tirée au sort en avait déjà 3, et il continuait trop tôt. Il attend maintenant les noms exacts des cartes.
+
+**Limites.** *Éclipse* et le Paquet Sombre attendent S3-08. Neuf cas limites ne sont pas dans le règlement : je les ai déduits et notés dans [regles-du-jeu.md § 6.2](docs/conception/regles-du-jeu.md#62-paquet-jour-30-cartes).
 
 ## 5. Les techniques expliquées
 
@@ -2840,3 +2898,10 @@ Chaque ticket contient : description, critères d'acceptation, vérification, d�
 134. Où est le patron Command ? (Dans `GameAction` : un objet représente l'intention du joueur. Le gestionnaire l'exécute sous verrou sans savoir laquelle c'est, donc ajouter une action ne change pas ce code.)
 135. Un test vert prouve-t-il que la règle est testée ? (Non. Mon cas « s'arrêter sur un blocage » passait grâce à l'armure du Chevalier présent sur la case. Un mutant l'a montré ; j'ai changé le personnage du cas.)
 136. Ta CI peut-elle échouer sans que tu aies rien changé ? (Oui, c'est arrivé le 31/12 : une image de base et un dépôt de paquets extérieurs avaient évolué séparément. D'où l'intérêt de la relancer sur `main` après chaque fusion et de lire le résultat.)
+137. Comment prouves-tu qu'un joueur ne peut pas voir la main des autres ? (Un test donne à chacun des cartes uniques, puis cherche les codes des autres dans le texte brut de chaque réponse. Une fuite dans n'importe quel champ le ferait échouer.)
+138. Où est gardé l'effet d'une carte qui agit plus tard ? (Dans l'état de la partie : une valeur de dé choisie, un tour à passer, un piège posé. La note est effacée quand elle a servi.)
+139. Quelle est la différence entre `GameEngine` et `GameReducer` ? (Le premier contrôle l'action et produit des événements. Le second calcule le nouvel état à partir des événements, sans hasard : c'est lui qui rend le rejeu possible.)
+140. Que se passe-t-il si je tombe dans une fosse en faisant 6 ? (Le lancer supplémentaire de ce tour est joué. C'est le tour suivant qui est passé, sans pioche.)
+141. Pourquoi la carte n'est-elle pas un grand bouton ? (Un bouton fait disparaître les titres qu'il contient pour un lecteur d'écran. La carte garde son titre, avec un bouton « Jouer » dedans.)
+142. As-tu équilibré ton jeu ? (Je l'ai mesuré : avec les cartes, moins de la moitié des parties simulées sont gagnées avant 40 tours, contre plus de 90 % sans. Le classement donne toujours un gagnant. La simulation vise au hasard, donc elle ne remplace pas de vraies parties.)
+143. Pourquoi une carte est-elle visible mais injouable ? (Éclipse déclenche la nuit, pas encore livrée. La laisser jouer la ferait perdre sans effet ; l'écran dit pourquoi elle attend.)

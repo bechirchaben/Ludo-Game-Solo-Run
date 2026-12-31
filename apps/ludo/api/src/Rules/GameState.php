@@ -13,8 +13,8 @@ namespace Ludo\Rules;
  * indépendante. Seul `GameReducer` les modifie, toujours sur une copie.
  *
  * @phpstan-import-type Piece from MoveRules
- * @phpstan-type Player array{status: string, hand: list<string>, cursed: bool, autoTurns: int}
- * @phpstan-type Turn array{seat: int, state: string, decided: bool, consecutiveSixes: int, dice: array{raw: int, value: int}|null}
+ * @phpstan-type Player array{status: string, hand: list<string>, cursed: bool, autoTurns: int, stolenCard: string|null}
+ * @phpstan-type Turn array{seat: int, state: string, decided: bool, abilityUsed: bool, jump: bool, consecutiveSixes: int, dice: array{raw: int, value: int}|null}
  * @phpstan-type Deck array{draw: list<string>, discard: list<string>}
  * @phpstan-type RankingEntry array{rank: int, seat: int, piecesArrived: int, finalProgress: int}
  * @phpstan-type Result array{endReason: string, ranking: list<RankingEntry>}
@@ -83,6 +83,7 @@ final class GameState
                 'hand' => $player->strings('hand'),
                 'cursed' => $player->bool('cursed'),
                 'autoTurns' => $player->int('autoTurns'),
+                'stolenCard' => $player->optionalString('stolenCard'),
             ];
         }
         ksort($players);
@@ -96,6 +97,8 @@ final class GameState
                 'seat' => $turn->int('seat'),
                 'state' => $turn->string('state'),
                 'decided' => $turn->bool('decided'),
+                'abilityUsed' => $turn->flag('abilityUsed'),
+                'jump' => $turn->flag('jump'),
                 'consecutiveSixes' => $turn->int('consecutiveSixes'),
                 'dice' => $dice === null ? null : ['raw' => $dice->int('raw'), 'value' => $dice->int('value')],
             ],

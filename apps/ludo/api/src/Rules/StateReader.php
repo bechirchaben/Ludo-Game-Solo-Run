@@ -29,6 +29,24 @@ final class StateReader
         return is_bool($value) ? $value : throw self::unexpected($key);
     }
 
+    /** Champ ajouté après les premières parties : absent, il vaut faux. */
+    public function flag(string $key): bool
+    {
+        return array_key_exists($key, $this->data) && $this->bool($key);
+    }
+
+    /** Texte ou null ; un champ ajouté après les premières parties est absent, donc null. */
+    public function optionalString(string $key): ?string
+    {
+        return isset($this->data[$key]) ? $this->string($key) : null;
+    }
+
+    /** Nombre ou null : cible facultative d'un événement. */
+    public function optionalInt(string $key): ?int
+    {
+        return isset($this->data[$key]) ? $this->int($key) : null;
+    }
+
     public function string(string $key): string
     {
         $value = $this->data[$key] ?? null;

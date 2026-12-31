@@ -22,7 +22,7 @@ final class MoveRules
     public const CHARACTERS = ['horse', 'knight', 'mage', 'thief'];
 
     private const EXIT_VALUE = 6;
-    private const HAND_LIMIT = 4;
+    public const HAND_LIMIT = 4;
 
     public function __construct(private readonly Track $track)
     {
@@ -51,15 +51,16 @@ final class MoveRules
      *
      * @param list<Piece> $pieces
      * @param bool        $night  pendant le Tour Nocturne (jamais avant S3-08)
+     * @param bool        $jump   Saut d'Obstacle joué à ce tour (§ 3.2)
      * @return array{value: int, outcome: 'three_sixes'|'no_move'|'move', moves: list<LegalMove>}
      */
-    public function afterRoll(array $pieces, int $seat, int $raw, bool $cursed, int $consecutiveSixes, bool $night = false): array
+    public function afterRoll(array $pieces, int $seat, int $raw, bool $cursed, int $consecutiveSixes, bool $night = false, bool $jump = false): array
     {
         $value = $this->dieValue($raw, $cursed);
         if ($value === self::EXIT_VALUE && $consecutiveSixes === 2) {
             return ['value' => $value, 'outcome' => 'three_sixes', 'moves' => []];
         }
-        $moves = $this->legalMoves($pieces, $seat, $value, $night);
+        $moves = $this->legalMoves($pieces, $seat, $value, $night, $jump);
 
         return ['value' => $value, 'outcome' => $moves === [] ? 'no_move' : 'move', 'moves' => $moves];
     }
@@ -70,13 +71,13 @@ final class MoveRules
      * @param list<Piece> $pieces
      * @return list<LegalMove>
      */
-    public function legalMoves(array $pieces, int $seat, int $value, bool $night = false): array
+    public function legalMoves(array $pieces, int $seat, int $value, bool $night = false, bool $jump = false): array
     {
         $moves = [];
         foreach (self::CHARACTERS as $character) {
             foreach ($pieces as $piece) {
                 if ($piece['seat'] === $seat && $piece['character'] === $character) {
-                    $moves[] = $this->moveOf($pieces, $piece, $value, $night);
+                    $moves[] = $this->moveOf($pieces, $piece, $value, $night, $jump);
                 }
             }
         }
@@ -117,7 +118,7 @@ final class MoveRules
      * @param Piece       $piece
      * @return LegalMove|null
      */
-    private function moveOf(array $pieces, array $piece, int $value, bool $night): ?array
+    private function moveOf(array $pieces, array $piece, int $value, bool $night, bool $jump): ?array
     {
         ['seat' => $seat, 'character' => $character, 'progress' => $from] = $piece;
         if ($from === Track::BASE && $value !== self::EXIT_VALUE) {
@@ -129,9 +130,14 @@ final class MoveRules
         if ($to > Track::FINISH) {
             return null;
         }
+        // Saut d'Obstacle : le Cheval franchit un blocage, un seul, sans pouvoir s'y arrêter (§ 3.2).
+        $jumps = $jump && $character === 'horse' ? 1 : 0;
         for ($step = $from + 1; $step <= $to; ++$step) {
             if ($this->isBlocked($pieces, $seat, $this->track->squareOf($seat, $step))) {
-                return null;
+                if ($jumps === 0 || $step === $to) {
+                    return null;
+                }
+                --$jumps;
             }
         }
 

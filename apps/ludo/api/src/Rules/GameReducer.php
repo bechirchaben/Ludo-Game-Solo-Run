@@ -45,6 +45,7 @@ final class GameReducer
         $params = new StateReader($event->params);
         match ($event->type) {
             'card_drawn' => $this->cardDrawn($next, self::seat($event), new StateReader($event->randomness ?? [])),
+            'ability_used' => $this->abilityUsed($next, $params, $event),
             'dice_rolled' => $this->diceRolled($next, $params, $event->isAutomatic),
             'piece_moved' => $this->pieceMoved($next, $params, $event->isAutomatic),
             'player_abandoned' => $this->left($next, self::seat($event), 'abandoned'),
@@ -64,7 +65,7 @@ final class GameReducer
         $pieces = [];
         $hands = $deal->child('hands');
         foreach ($hands->intKeys() as $seat) {
-            $players[$seat] = ['status' => 'active', 'hand' => $hands->strings((string) $seat), 'cursed' => false, 'autoTurns' => 0];
+            $players[$seat] = ['status' => 'active', 'hand' => $hands->strings((string) $seat), 'cursed' => false, 'autoTurns' => 0, 'stolenCard' => null];
             foreach (MoveRules::CHARACTERS as $character) {
                 $pieces[] = ['seat' => $seat, 'character' => $character, 'progress' => Track::BASE];
             }
@@ -95,22 +96,46 @@ final class GameReducer
     private function diceRolled(GameState $state, StateReader $params, bool $isAutomatic): void
     {
         $seat = $state->turn['seat'];
-        $after = $this->rules->afterRoll($state->pieces, $seat, $params->int('raw'), $state->players[$seat]['cursed'], $state->turn['consecutiveSixes']);
+        $after = $this->rules->afterRoll($state->pieces, $seat, $params->int('raw'), $state->players[$seat]['cursed'], $state->turn['consecutiveSixes'], jump: $state->turn['jump']);
         $state->players[$seat]['cursed'] = false;
-        $state->turn = [
-            'seat' => $seat,
-            'state' => $after['outcome'] === 'move' ? 'move' : 'end',
-            'decided' => $state->turn['decided'] || !$isAutomatic,
-            'consecutiveSixes' => $after['value'] === 6 ? $state->turn['consecutiveSixes'] + 1 : 0,
-            'dice' => ['raw' => $params->int('raw'), 'value' => $after['value']],
-        ];
+        $state->turn['state'] = $after['outcome'] === 'move' ? 'move' : 'end';
+        $state->turn['decided'] = $state->turn['decided'] || !$isAutomatic;
+        $state->turn['consecutiveSixes'] = $after['value'] === 6 ? $state->turn['consecutiveSixes'] + 1 : 0;
+        $state->turn['dice'] = ['raw' => $params->int('raw'), 'value' => $after['value']];
+    }
+
+    /** Capacité (T6) : les déplacements sont dans l'événement ; le tour reste en phase Action. */
+    private function abilityUsed(GameState $state, StateReader $params, GameEvent $event): void
+    {
+        $state->turn['decided'] = true;
+        $state->turn['abilityUsed'] = true;
+        // Le saut attend le Cheval ; il n'est pas perdu si un autre personnage joue d'abord.
+        $state->turn['jump'] = $params->string('character') === 'horse';
+        foreach ($params->children('moves') as $move) {
+            $this->place($state, $move->int('seat'), $move->string('character'), $move->int('to'));
+        }
+        if ($event->randomness !== null) {
+            $this->steal($state, self::seat($event), $params->int('targetSeat'), (new StateReader($event->randomness))->int('index'));
+        }
+    }
+
+    /** Vol à la Tire : la carte change de main ; seuls les deux joueurs concernés la connaissent (§ 10). */
+    private function steal(GameState $state, int $thief, int $victim, int $index): void
+    {
+        $hand = $state->players[$victim]['hand'];
+        $card = $hand[$index] ?? throw new \LogicException('Aucune carte à cet index : historique incohérent.');
+        unset($hand[$index]);
+        $state->players[$victim] = array_merge($state->players[$victim], ['hand' => array_values($hand), 'stolenCard' => $card]);
+        $state->players[$thief] = array_merge($state->players[$thief], ['hand' => [...$state->players[$thief]['hand'], $card], 'stolenCard' => $card]);
     }
 
     private function pieceMoved(GameState $state, StateReader $params, bool $isAutomatic): void
     {
         $seat = $state->turn['seat'];
         $captured = $params->optional('captured');
-        $this->place($state, $seat, $params->string('character'), $params->int('to'));
+        $character = $params->string('character');
+        $this->place($state, $seat, $character, $params->int('to'));
+        $state->turn['jump'] = $state->turn['jump'] && $character !== 'horse';
         if ($captured !== null) {
             $this->place($state, $captured->int('seat'), $captured->string('character'), Track::BASE);
         }
@@ -126,7 +151,7 @@ final class GameReducer
         // Seules des cartes Jour existent en main avant le Tour Nocturne (S3-08).
         $player = $state->players[$seat];
         array_push($state->decks['day']['discard'], ...$player['hand']);
-        $state->players[$seat] = ['status' => $status, 'hand' => [], 'cursed' => false, 'autoTurns' => $player['autoTurns']];
+        $state->players[$seat] = ['status' => $status, 'hand' => [], 'cursed' => false, 'autoTurns' => $player['autoTurns'], 'stolenCard' => null];
         $state->departures[] = $seat;
         if ($state->turn['seat'] === $seat) {
             $state->turn['state'] = 'end';
@@ -240,7 +265,7 @@ final class GameReducer
     /** @return Turn */
     private static function newTurn(int $seat): array
     {
-        return ['seat' => $seat, 'state' => 'action', 'decided' => false, 'consecutiveSixes' => 0, 'dice' => null];
+        return ['seat' => $seat, 'state' => 'action', 'decided' => false, 'abilityUsed' => false, 'jump' => false, 'consecutiveSixes' => 0, 'dice' => null];
     }
 
     private static function seat(GameEvent $event): int

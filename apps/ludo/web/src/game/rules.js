@@ -6,12 +6,12 @@
  * apps/ludo/shared/rule-cases.json : une divergence fait échouer un test (risque R06).
  */
 
-const TRACK_LENGTH = 52;
-const BASE = -1;
+export const TRACK_LENGTH = 52;
+export const BASE = -1;
 export const LAST_ON_TRACK = 50;
 export const FINISH = 56;
 const EXIT_VALUE = 6;
-const HAND_LIMIT = 4;
+export const HAND_LIMIT = 4;
 
 /** Case de départ de chaque place : Rouge, Vert, Jaune, Bleu (§ 2.2). */
 export const START_SQUARES = { 1: 0, 2: 13, 3: 26, 4: 39 };
@@ -59,14 +59,14 @@ export function drawsCard(handCount) {
  * Coups légaux d'un joueur (§ 5.1), au plus un par personnage.
  *
  * @param {{ seat: number, character: string, progress: number }[]} pieces
- * @param {boolean} night pendant le Tour Nocturne
+ * @param {{ night?: boolean, jump?: boolean }} situation Tour Nocturne ; Saut d'Obstacle joué à ce tour
  * @returns {{ character: string, to: number, captured: { seat: number, character: string } | null }[]}
  */
-export function legalMoves(pieces, seat, value, night = false) {
+export function legalMoves(pieces, seat, value, { night = false, jump = false } = {}) {
   const own = pieces.filter((piece) => piece.seat === seat);
   return CHARACTERS.flatMap((character) => {
     const piece = own.find((candidate) => candidate.character === character);
-    const move = piece === undefined ? null : moveOf(pieces, piece, value, night);
+    const move = piece === undefined ? null : moveOf(pieces, piece, value, { night, jump });
     return move === null ? [] : [move];
   });
 }
@@ -76,23 +76,28 @@ export function legalMoves(pieces, seat, value, night = false) {
  *
  * @returns {{ value: number, outcome: 'three_sixes' | 'no_move' | 'move', moves: object[] }}
  */
-export function afterRoll({ pieces, seat, raw, cursed, consecutiveSixes, night = false }) {
+export function afterRoll({ pieces, seat, raw, cursed, consecutiveSixes, night, jump }) {
   const value = dieValue(raw, cursed);
   if (value === EXIT_VALUE && consecutiveSixes === 2) return { value, outcome: 'three_sixes', moves: [] };
-  const moves = legalMoves(pieces, seat, value, night);
+  const moves = legalMoves(pieces, seat, value, { night, jump });
   return { value, outcome: moves.length > 0 ? 'move' : 'no_move', moves };
 }
 
 /** Coup d'un personnage, ou null s'il est illégal. */
-function moveOf(pieces, piece, value, night) {
+function moveOf(pieces, piece, value, { night, jump }) {
   if (piece.progress === BASE && value !== EXIT_VALUE) return null;
   // Le 6 est consommé par la sortie : le personnage est posé sur sa case de départ.
   const to = piece.progress === BASE ? 0 : piece.progress + distance(piece.character, value, night);
   // Arrivée exacte seulement ; un personnage déjà arrivé dépasse toujours.
   if (to > FINISH) return null;
 
+  // Saut d'Obstacle : le Cheval franchit un blocage, un seul, sans pouvoir s'y arrêter (§ 3.2).
+  let jumps = jump && piece.character === 'horse' ? 1 : 0;
   for (let step = piece.progress + 1; step <= to; step += 1) {
-    if (isBlocked(pieces, piece.seat, squareOf(piece.seat, step))) return null;
+    if (isBlocked(pieces, piece.seat, squareOf(piece.seat, step))) {
+      if (jumps === 0 || step === to) return null;
+      jumps -= 1;
+    }
   }
   const square = squareOf(piece.seat, to);
   const present = occupants(pieces, square);

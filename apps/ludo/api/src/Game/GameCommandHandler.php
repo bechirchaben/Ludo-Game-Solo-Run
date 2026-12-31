@@ -31,11 +31,8 @@ use Nyx\Support\ClockInterface;
  */
 final class GameCommandHandler
 {
-    /** Événement produit par chaque intention : c'est lui qui porte la clé d'idempotence. */
-    private const EVENT_OF = ['roll' => 'dice_rolled', 'move' => 'piece_moved'];
-
     /** Statut HTTP des refus du moteur (contrat-api.md § 5) ; 409 pour les autres. */
-    private const STATUS_OF = ['NOT_YOUR_TURN' => 403, 'PLAYER_NOT_ACTIVE' => 403, 'ILLEGAL_MOVE' => 422];
+    private const STATUS_OF = ['NOT_YOUR_TURN' => 403, 'PLAYER_NOT_ACTIVE' => 403, 'ILLEGAL_MOVE' => 422, 'ABILITY_ALREADY_USED' => 422, 'INVALID_TARGET' => 422];
 
     public function __construct(
         private readonly GameRoomRepositoryInterface $rooms,
@@ -47,21 +44,17 @@ final class GameCommandHandler
     ) {
     }
 
-    /**
-     * @param 'roll'|'move' $type
-     * @param string|null   $character personnage à déplacer ; null pour un lancer
-     * @throws HttpException si l'action est refusée
-     */
-    public function handle(int $gameId, int $userId, string $type, ?string $character, int $expectedVersion, string $idempotencyKey): void
+    /** @throws HttpException si l'action est refusée */
+    public function handle(int $gameId, int $userId, GameAction $action, int $expectedVersion, string $idempotencyKey): void
     {
-        $this->transaction->run(function () use ($gameId, $userId, $type, $character, $expectedVersion, $idempotencyKey): void {
+        $this->transaction->run(function () use ($gameId, $userId, $action, $expectedVersion, $idempotencyKey): void {
             $room = $this->rooms->lockById($gameId) ?? throw HttpException::notFound('GAME_NOT_FOUND', 'Cette partie n\'existe pas.');
             $seat = $this->games->seatOf($gameId, $userId) ?? throw HttpException::forbidden('NOT_A_MEMBER', 'Vous n\'êtes pas dans cette partie.');
 
             // Avant la version : la copie d'un double clic porte l'ancienne version (§ 2.3).
             $known = $this->games->eventByKey($gameId, $idempotencyKey);
             if ($known !== null) {
-                if ($known->seat !== $seat || $known->type !== self::EVENT_OF[$type] || ($known->params['character'] ?? null) !== $character) {
+                if ($known->seat !== $seat || !$action->produced($known)) {
                     throw HttpException::unprocessable('IDEMPOTENCY_KEY_REUSED', 'Cette clé d\'idempotence a déjà servi pour une autre action.');
                 }
 
@@ -73,7 +66,7 @@ final class GameCommandHandler
                 throw HttpException::conflict('STALE_VERSION', 'L\'état de la partie a changé.', ['expectedVersion' => $expectedVersion, 'currentVersion' => $room['version']]);
             }
 
-            $transition = $this->play($state, $seat, $character);
+            $transition = $this->play($state, $seat, $action);
             $now = $this->clock->now();
             $this->games->record($gameId, $transition, $idempotencyKey, $now);
             if ($transition->state->result !== null) {
@@ -82,14 +75,15 @@ final class GameCommandHandler
         });
     }
 
-    private function play(GameState $state, int $seat, ?string $character): Transition
+    private function play(GameState $state, int $seat, GameAction $action): Transition
     {
         try {
-            return $character === null ? $this->engine->roll($state, $seat) : $this->engine->move($state, $seat, $character);
+            return $action->play($this->engine, $state, $seat);
         } catch (IllegalActionException $refusal) {
             throw new HttpException(self::STATUS_OF[$refusal->errorCode] ?? 409, $refusal->errorCode, $refusal->getMessage(), match ($refusal->errorCode) {
                 'NOT_YOUR_TURN' => ['currentSeat' => $state->turn['seat']],
-                'ILLEGAL_MOVE' => ['character' => $character],
+                'ILLEGAL_MOVE' => ['character' => $action->character],
+                'INVALID_TARGET' => ['character' => $action->character, 'targetSeat' => $action->targetSeat, 'targetCharacter' => $action->targetCharacter],
                 default => [],
             }, previous: $refusal);
         }

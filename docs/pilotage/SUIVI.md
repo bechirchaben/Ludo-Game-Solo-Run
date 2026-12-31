@@ -6,17 +6,17 @@
 
 | | |
 |---|---|
-| **Date de mise à jour** | 29/12/2026 (session 34) |
-| **Sprint en cours** | Sprint 3 — S3-01 en revue ; Sprint 2 clos à 13 tickets sur 13 ([revue](revues/sprint-2.md)) ; Sprint 1 clos à 16 sur 16 ([revue](revues/sprint-1.md)) |
+| **Date de mise à jour** | 31/12/2026 (session 35) |
+| **Sprint en cours** | Sprint 3 — S3-02 en revue, S3-01 terminé ; Sprint 2 clos à 13 tickets sur 13 ([revue](revues/sprint-2.md)) ; Sprint 1 clos à 16 sur 16 ([revue](revues/sprint-1.md)) |
 | **Prochain jalon** | Démonstration intégrée J4 et v0.3.0 le 12/01 (tags v0.2.0 posés le 29/12) |
 | **Tableau** | https://github.com/users/bechirchaben/projects/3 (vues : Kanban, Sprints, Sprint en cours, Roadmap) |
 | **Backlog** | 84 tickets — index : [BACKLOG.md](BACKLOG.md), source : `scripts/backlog.json` |
 
 ## Prochaines actions (dans l'ordre)
 
-1. **S3-01** (#51) : valider les choix, voir [decisions.md](decisions.md), et fusionner la PR.
-2. **S0-01** (#1, action C1 de la rétrospective du Sprint 2) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md **avant le 31/12**.
-3. **S3-02** (#52) : capacités actives ; elles s'appuient sur `TargetRules`. Avant S3-09 : écoute avec NVDA et Firefox (action C2).
+1. **S3-02** (#52) : valider les règles déduites, voir [decisions.md](decisions.md), et fusionner la PR. Elle répare aussi la CI de `main`, en échec depuis la fusion de S3-01.
+2. **S0-01** (#1, action C1 de la rétrospective du Sprint 2) : rendre le projet n°3 visible, envoyer le message de validation (brouillon prêt, session 3), puis archiver la réponse dans decisions.md. **Échéance : aujourd'hui, 31/12.**
+3. **S3-03** (#53) : cartes et pièges ; ils s'appuient sur `TargetRules`, `GameAction` et le choix de cible de S3-02 ; compléter *Saut d'Obstacle* (piège ignoré, `turn.jump`). Avant S3-09 : écoute avec NVDA et Firefox (action C2).
 4. **Points laissés par les Sprints 1 et 2** :
    - étape 3 de `/state` (échéance dépassée : action automatique) avec S3-04 ; le réveil du client à l'échéance est prêt et testé, mais sans effet d'ici là ;
    - commandes `timers:tick` (S3-04) et `purge` (S3-14) à livrer : le planificateur les signale absentes, en une ligne chacune (`rooms:expire` livrée par S2-05) ;
@@ -27,11 +27,28 @@
    - S3-10 : un message rétabli puis signalé de nouveau ne doit pas être masqué automatiquement une seconde fois ;
    - `timers:tick` silencieux quand il n'a rien fait (S3-04) ;
    - `Toaster` : passer par la file d'annonces (prop `announce`) et retirer `role="status"` avec S3-09 ;
-   - Tour Nocturne (S3-08) : transmettre la nuit à `MoveRules` dans `GameEngine`, `GameReducer` et `GameViewBuilder` ; l'aperçu client la lit déjà dans la vue ;
+   - Tour Nocturne (S3-08) : transmettre la nuit à `MoveRules` et à `AbilityRules` dans `GameEngine`, `GameReducer` et `GameViewBuilder` ; l'aperçu client la lit déjà dans la vue ;
+   - lenteur sur Windows : par le dossier partagé, l'API répond en 460 ms au lieu de 25 ms. Pour la vidéo et la soutenance, placer le dépôt dans le système de fichiers de WSL (à essayer avec S4) ;
    - durée des parties : à mesurer de nouveau avec les cartes (Sprint 3).
 5. **Actions reconduites du Sprint 1** : noter l'heure de début et de fin de chaque session dans le [journal de contribution](journal-contribution.md) (B2) ; CI exigée avant fusion (B3) : réglage du jeu de règles de `main` proposé, **pas encore approuvé**.
 
 ## Sessions
+
+### Session 35 — 31/12/2026 — Capacités actives des 4 personnages (S3-02)
+**Fait** :
+- **Ouverture.** PR #138 fusionnée (#51 terminé), choix des passifs validés ; #52 passé en cours, branche `feat/52-capacites`.
+- **Règles** : [AbilityRules.php](../../apps/ludo/api/src/Rules/AbilityRules.php) et [abilities.js](../../apps/ludo/web/src/game/abilities.js) énumèrent les cibles ; la même liste propose et vérifie.
+- **API** : action `use_ability` ; [GameAction.php](../../apps/ludo/api/src/Game/GameAction.php) (patron Command) ; carte volée connue du voleur et du volé seulement.
+- **Écran** : bouton « Capacité… », choix du personnage et de la cible, dans la liste ou sur le plateau, au clavier ou à la souris.
+- **CI réparée** : l'image PHP ne se construisait plus (`musl` de l'image plus ancien que celui du dépôt Alpine) ; [Dockerfile](../../docker/php/Dockerfile) corrigé, construction sans cache vérifiée.
+- **Tests** : 49 cas partagés RULE-ABIL-01 à 49 ; 231 tests PHP, 459 tests JS ; 74 mutants, 74 détectés, dont 2 après correction d'un cas.
+- **Délai remesuré** : un coup adverse s'affiche en 2,7 s par le dossier partagé Windows, en moins de 2 s avec le code sur un volume Docker (37 vérifications sur 37). Le jeu n'est pas en cause.
+
+**En cours** : PR de S3-02 en revue.
+
+**Prochaine étape** : valider les règles déduites, fusionner, puis S3-03.
+
+**Blocages** : aucun. Message de validation de S0-01 à envoyer aujourd'hui.
 
 ### Session 34 — 29/12/2026 — Passifs des personnages et parcours Chrome dans la CI (S3-01)
 **Fait** :

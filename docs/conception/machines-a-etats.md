@@ -179,7 +179,7 @@ Chaque ligne deviendra un test du moteur de règles et de l'API. Le format d'err
 | X7 | Deuxième carte dans le même tour | 422 `CARD_ALREADY_PLAYED` |
 | X8 | Deuxième capacité dans le même tour | 422 `ABILITY_ALREADY_USED` |
 | X9 | Jouer une carte absente de sa main | 422 `CARD_NOT_IN_HAND` |
-| X10 | Cibler un personnage non ciblable (case sécurisée, Mage, Voleur la nuit) | 422 `INVALID_TARGET` |
+| X10 | Cibler un personnage non ciblable (case sécurisée, Mage, Voleur la nuit), ou jouer une capacité sans cible possible (hors du circuit, hors de portée, main du voleur pleine) | 422 `INVALID_TARGET` |
 | X11 | Déplacement absent de la liste des coups légaux (dépassement de 56, blocage, Chevalier sans 6) | 422 `ILLEGAL_MOVE` |
 | X12 | Jouer *Éclipse* la nuit ou avec une Éclipse déjà en attente | 422 `INVALID_TARGET` |
 | X13 | Lancer la partie sans être l'hôte | 403 `NOT_HOST` |
@@ -213,6 +213,7 @@ Chaque transition qui modifie la partie produit **un événement** enregistré d
 |---|---|---|
 | `game_started` | `firstSeat` | Tous les tirages du lancement |
 | `card_drawn` | vide : la carte est secrète | `card`, `reshuffled` (nouvel ordre du paquet, vide sans remélange) |
+| `ability_used` (S3-02) | `character`, `targetSeat`, `targetCharacter`, `moves` (`seat`, `character`, `to` de chaque personnage déplacé) | `index` de la carte volée (*Vol à la Tire* seulement) |
 | `dice_rolled` | `raw`, `value` (après malédiction) | `raw` |
 | `piece_moved` | `character`, `to`, `captured` (place et personnage, ou `null`) | — |
 | `turn_ended` | `reason` : `moved`, `no_move`, `three_sixes` ou `left` | — |

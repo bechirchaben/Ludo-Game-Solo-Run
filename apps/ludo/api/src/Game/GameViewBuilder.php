@@ -85,7 +85,7 @@ final class GameViewBuilder
             'serverTime' => $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.vP'),
             'turnDeadline' => null,
             'players' => array_values($players),
-            'me' => ['seat' => $mySeat, 'hand' => $state->players[$mySeat]['hand'] ?? [], 'lastStolenCard' => null],
+            'me' => ['seat' => $mySeat, 'hand' => $state->players[$mySeat]['hand'] ?? [], 'lastStolenCard' => $state->players[$mySeat]['stolenCard'] ?? null],
             'board' => $state === null ? null : self::board($state),
             'turn' => $state === null ? null : $this->turn($state),
             'recentEvents' => $this->games->recentEvents($gameId, self::RECENT_EVENTS),
@@ -101,7 +101,7 @@ final class GameViewBuilder
 
     /**
      * Plateau visible par tous. Le cycle jour et nuit et les pièges gardent leur valeur de
-     * départ jusqu'aux tickets qui les font vivre (S3-02, S3-08).
+     * départ jusqu'aux tickets qui les font vivre (S3-03, S3-08).
      *
      * @return array<string, mixed>
      */
@@ -122,14 +122,16 @@ final class GameViewBuilder
     private function turn(GameState $state): array
     {
         $turn = $state->turn;
-        $moves = $turn['state'] === 'move' ? $this->rules->legalMoves($state->pieces, $turn['seat'], $turn['dice']['value'] ?? 0) : [];
+        $moves = $turn['state'] === 'move' ? $this->rules->legalMoves($state->pieces, $turn['seat'], $turn['dice']['value'] ?? 0, jump: $turn['jump']) : [];
 
         return [
             'seat' => $turn['seat'],
             'state' => $turn['state'],
             'isBonusTurn' => false,
             'cardPlayed' => false,
-            'abilityUsed' => false,
+            'abilityUsed' => $turn['abilityUsed'],
+            // L'aperçu du client en a besoin : sans lui, il ne verrait pas le saut du Cheval.
+            'jumpReady' => $turn['jump'],
             'consecutiveSixes' => $turn['consecutiveSixes'],
             'dice' => $turn['dice'] === null ? null : $turn['dice'] + ['forced' => false],
             'legalMoves' => array_map(static fn (array $move): array => ['character' => $move['character'], 'to' => $move['to']], $moves),

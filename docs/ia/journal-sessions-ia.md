@@ -738,3 +738,16 @@
 - **Analyse critique** :
   - Deux passifs sur quatre n'ont encore aucun effet en jeu : ils attendent les cartes, les capacités et la nuit.
   - Le parcours modifie la base pour abréger la partie : il ne remplace pas REC-01.
+
+**Session 35 — Capacités actives des 4 personnages (S3-02)** :
+- **Prompt** : « oui, fusionne la PR #138 et passe au ticket S3-02 ».
+- **Résultat** : règles des 4 capacités en PHP et en JavaScript, action `use_ability`, choix de la cible au clavier et sur le plateau.
+- **Vérification** : 49 cas partagés ; suite PHP complète et parcours Chrome sur un clone neuf ; 74 mutants ; captures relues à 1280 et 360, en clair et en sombre.
+- **Corrections** :
+  - deux mutants ont survécu : le cas « s'arrêter sur un blocage » passait grâce à l'Armure Lourde du Chevalier présent sur la case. Personnage remplacé ;
+  - la fenêtre de choix se serait rouverte au tour suivant, et la cible choisie cachait le contour du focus ;
+  - la CI de `main` était en échec depuis la fusion précédente, et l'IA ne l'a vu qu'en fin de ticket. Cause : paquets Alpine incompatibles dans l'image PHP ;
+  - à la session 34, l'IA attribuait le délai d'affichage à un poste saturé. Mesure faite, la cause est le dossier partagé entre Windows et Docker.
+- **Analyse critique** :
+  - Le règlement ne couvre pas tous les cas limites : l'IA en a déduit plusieurs, à valider par le titulaire.
+  - L'état de la CI de `main` doit être relu juste après chaque fusion, pas à la fin du ticket suivant.

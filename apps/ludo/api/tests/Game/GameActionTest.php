@@ -53,7 +53,7 @@ final class GameActionTest extends RoomTestCase
 
         $this->assertSame([200, $version + 1, 'no-store'], [$rolled['status'], $this->path($rolled['json'], 'version'), $rolled['headers']['cache-control'] ?? null]);
         $this->assertSame([
-            'seat' => $first, 'state' => 'move', 'isBonusTurn' => false, 'cardPlayed' => false, 'abilityUsed' => false, 'consecutiveSixes' => 1,
+            'seat' => $first, 'state' => 'move', 'isBonusTurn' => false, 'cardPlayed' => false, 'abilityUsed' => false, 'jumpReady' => false, 'consecutiveSixes' => 1,
             'dice' => ['raw' => 6, 'value' => 6, 'forced' => false],
             'legalMoves' => array_map(static fn (string $character): array => ['character' => $character, 'to' => 0], ['horse', 'knight', 'mage', 'thief']),
         ], $this->path($rolled['json'], 'turn'), 'La valeur vient du serveur : celle du client est ignorée.');
@@ -166,6 +166,9 @@ final class GameActionTest extends RoomTestCase
             'expectedVersion' => [['type' => 'roll'], Uuid::v4()],
             'character' => [['type' => 'move', 'expectedVersion' => 1, 'character' => 'dragon'], Uuid::v4()],
             'idempotencyKey' => [['type' => 'roll', 'expectedVersion' => 1], 'pas-un-uuid'],
+            // Une capacité dit qui la joue, et sa cible si elle en a une.
+            'targetSeat' => [['type' => 'use_ability', 'expectedVersion' => 1, 'character' => 'thief'], Uuid::v4()],
+            'targetCharacter' => [['type' => 'use_ability', 'expectedVersion' => 1, 'character' => 'knight', 'targetSeat' => 2, 'targetCharacter' => 'dragon'], Uuid::v4()],
         ];
         foreach ($cases as $field => [$body, $key]) {
             $response = $this->send($game, $name, $body, $key);
@@ -173,11 +176,11 @@ final class GameActionTest extends RoomTestCase
             $this->assertSame([$field], array_keys((array) $this->path($response['json'], 'error.details.fields')));
         }
         $this->assertSame(422, $this->call('POST', "/api/games/$game/actions", ['type' => 'roll', 'expectedVersion' => 1], $this->as($name))['status'], 'clé absente');
-        $this->assertSame(5, $this->scalar('SELECT COUNT(*) FROM action_logs'));
+        $this->assertSame(7, $this->scalar('SELECT COUNT(*) FROM action_logs'));
 
         $this->assertRefused(404, 'GAME_NOT_FOUND', $this->send($game + 1000, $name, ['type' => 'roll', 'expectedVersion' => 1]), 'partie inconnue');
         $this->assertSame(401, $this->call('POST', "/api/games/$game/actions", ['type' => 'roll', 'expectedVersion' => 1])['status']);
-        $this->assertSame(5, $this->scalar('SELECT COUNT(*) FROM action_logs'));
+        $this->assertSame(7, $this->scalar('SELECT COUNT(*) FROM action_logs'));
         $this->assertSame($before, $this->footprint($game));
     }
 
@@ -258,13 +261,90 @@ final class GameActionTest extends RoomTestCase
             $legal = (array) $this->path($view, 'turn.legalMoves');
             // Avancer l'horloge évite la limite de 120 requêtes par minute.
             $this->clock->advance('+2 seconds');
-            $action = $state->turn['state'] === 'move' ? ['type' => 'move', 'character' => $this->path($view, 'turn.legalMoves.' . (count($legal) - 1) . '.character')] : ['type' => 'roll'];
+            $horse = $this->progress($state, $state->turn['seat'], 'horse');
+            $canJump = $state->turn['state'] === 'action' && !$state->turn['abilityUsed'] && $horse >= 0 && $horse <= 50;
+            $action = $canJump ? ['type' => 'use_ability', 'character' => 'horse'] : ($state->turn['state'] === 'move' ? ['type' => 'move', 'character' => $this->path($view, 'turn.legalMoves.' . (count($legal) - 1) . '.character')] : ['type' => 'roll']);
             $this->assertSame(200, $this->act($game, $state->turn['seat'], $action)['status']);
 
             $this->assertSame($this->json($games->state($game)), $this->json($reducer->replay($games->history($game))), "rejeu après l'action $step");
         }
         $this->assertSame(0, $this->scalar('SELECT MAX(seq) - COUNT(*) FROM moves WHERE game_id = ?', [$game]), 'numéros sans trou');
         $this->assertTrue($this->scalar('SELECT COUNT(DISTINCT type) FROM moves WHERE game_id = ?', [$game]) >= 5);
+    }
+
+    /** INT-ACTION-08 : les 4 capacités par l'API ; la suite du tour en tient compte. @case INT-ACTION-08 */
+    public function testAbilities(): void
+    {
+        $game = $this->startedGame();
+        $first = $this->turnSeat($game);
+        $next = $first % 3 + 1;
+        // Mêmes distances quelle que soit la place tirée au sort : la cible est à 13 ou à 26 cases.
+        $gap = ($next - $first + 4) % 4 * 13;
+        $this->place($game, [[$first, 'horse', 10], [$first, 'knight', $gap + 4], [$first, 'mage', $gap + 7], [$next, 'mage', 5]]);
+        $version = $this->version($game);
+
+        $pushed = $this->act($game, $first, ['type' => 'use_ability', 'character' => 'knight', 'targetSeat' => $next, 'targetCharacter' => 'mage']);
+
+        $this->assertSame([200, $version + 1, 'action', true, false], [
+            $pushed['status'], $this->path($pushed['json'], 'version'), $this->path($pushed['json'], 'turn.state'),
+            $this->path($pushed['json'], 'turn.abilityUsed'), $this->path($pushed['json'], 'turn.jumpReady'),
+        ]);
+        $this->assertTrue(in_array(['seat' => $next, 'character' => 'mage', 'progress' => 2], (array) $this->path($pushed['json'], 'board.pieces'), true));
+        $event = array_slice((array) $this->path($pushed['json'], 'recentEvents'), -1)[0];
+        $this->assertSame(['ability_used', $first, 2], [$event['type'], $event['seat'], $event['params']['moves'][0]['to']]);
+
+        // X8 : une seule capacité par tour ; X10 et X4 au tour suivant du même joueur.
+        $before = $this->footprint($game);
+        $this->assertRefused(422, 'ABILITY_ALREADY_USED', $this->act($game, $first, ['type' => 'use_ability', 'character' => 'horse']), 'X8');
+        $this->assertSame($before, $this->footprint($game));
+        $this->resetTurn($game);
+        $invalid = $this->act($game, $first, ['type' => 'use_ability', 'character' => 'knight', 'targetSeat' => $next, 'targetCharacter' => 'mage']);
+        $this->assertRefused(422, 'INVALID_TARGET', $invalid, 'X10 : la cible est maintenant trop loin');
+        $this->assertSame(['character' => 'knight', 'targetSeat' => $next, 'targetCharacter' => 'mage'], $this->path($invalid['json'], 'error.details'));
+
+        $swapped = $this->act($game, $first, ['type' => 'use_ability', 'character' => 'mage', 'targetSeat' => $next, 'targetCharacter' => 'mage']);
+        $this->assertSame(200, $swapped['status']);
+        $this->assertTrue(in_array(['seat' => $first, 'character' => 'mage', 'progress' => $gap + 2], (array) $this->path($swapped['json'], 'board.pieces'), true));
+        $this->resetTurn($game);
+
+        // Le saut se voit dans la vue de tous ; après le lancer, une capacité est refusée (X4).
+        $jumping = $this->act($game, $first, ['type' => 'use_ability', 'character' => 'horse', 'targetSeat' => 9]);
+        $this->assertSame([200, true], [$jumping['status'], $this->path($jumping['json'], 'turn.jumpReady')], 'Une cible en trop est ignorée.');
+        $this->dice->willRoll(2);
+        $this->act($game, $first, ['type' => 'roll']);
+        $this->assertRefused(409, 'WRONG_PHASE', $this->act($game, $first, ['type' => 'use_ability', 'character' => 'horse']), 'X4');
+        $this->assertRefused(403, 'NOT_YOUR_TURN', $this->act($game, $next, ['type' => 'use_ability', 'character' => 'horse']), 'X1');
+    }
+
+    /** INT-ACTION-09 : la carte volée n'est connue que du voleur et du volé, et n'est volée qu'une fois (X17, R08). @case INT-ACTION-09 */
+    public function testStolenCardStaysSecret(): void
+    {
+        $game = $this->startedGame();
+        $first = $this->turnSeat($game);
+        [$victim, $witness] = [$first % 3 + 1, ($first + 1) % 3 + 1];
+        $gap = ($victim - $first + 4) % 4 * 13;
+        $this->place($game, [[$first, 'thief', $gap + 4], [$victim, 'mage', 5]]);
+        $this->edit($game, static function (GameState $state) use ($first, $victim): void {
+            $state->players[$first]['hand'] = ['REINFORCEMENT'];
+            $state->players[$victim]['hand'] = ['ECLIPSE', 'ECLIPSE'];
+        });
+        $steal = ['type' => 'use_ability', 'character' => 'thief', 'targetSeat' => $victim, 'expectedVersion' => $this->version($game)];
+        $key = Uuid::v4();
+
+        $stolen = $this->send($game, self::NAMES[$first - 1], $steal, $key);
+        $after = $this->footprint($game);
+        $again = $this->send($game, self::NAMES[$first - 1], $steal, $key);
+
+        $this->assertSame([200, 200, ['REINFORCEMENT', 'ECLIPSE'], 'ECLIPSE'], [$stolen['status'], $again['status'], $this->path($stolen['json'], 'me.hand'), $this->path($stolen['json'], 'me.lastStolenCard')]);
+        $this->assertSame($after, $this->footprint($game), 'Le vol n\'est pas refait.');
+        $this->assertRefused(422, 'IDEMPOTENCY_KEY_REUSED', $this->send($game, self::NAMES[$first - 1], ['targetSeat' => $witness] + $steal, $key), 'autre cible');
+
+        $robbed = $this->state(self::NAMES[$victim - 1], $game);
+        $this->assertSame([['ECLIPSE'], 'ECLIPSE'], [$this->path($robbed['json'], 'me.hand'), $this->path($robbed['json'], 'me.lastStolenCard')]);
+        $seen = $this->state(self::NAMES[$witness - 1], $game);
+        $this->assertNull($this->path($seen['json'], 'me.lastStolenCard'));
+        $this->assertStringNotContainsString('ECLIPSE', json_encode($this->path($seen['json'], 'recentEvents'), JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('"index"', $seen['raw'] . $robbed['raw'] . $stolen['raw']);
     }
 
     /** INT-ACTION-05 : partie verrouillée plus de 2 s → 503 à réessayer, rien d'écrit (C8). @case INT-ACTION-05 */
@@ -375,6 +455,25 @@ final class GameActionTest extends RoomTestCase
                     }
                 }
             }
+        });
+    }
+
+    private function progress(GameState $state, int $seat, string $character): int
+    {
+        foreach ($state->pieces as $piece) {
+            if ($piece['seat'] === $seat && $piece['character'] === $character) {
+                return $piece['progress'];
+            }
+        }
+
+        return -1;
+    }
+
+    /** Rend au joueur le début de sa phase Action, comme à son tour suivant. */
+    private function resetTurn(int $game): void
+    {
+        $this->edit($game, static function (GameState $state): void {
+            $state->turn = ['state' => 'action', 'abilityUsed' => false, 'jump' => false, 'dice' => null] + $state->turn;
         });
     }
 

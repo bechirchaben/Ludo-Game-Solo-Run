@@ -39,6 +39,12 @@ final class Track
         return min($gap, self::LENGTH - $gap);
     }
 
+    /** Vrai si la case b est devant la case a, par le chemin le plus court (§ 2.4). */
+    public function isAhead(int $a, int $b): bool
+    {
+        return ($a + $this->distance($a, $b)) % self::LENGTH === $b;
+    }
+
     public function isSafe(?int $square): bool
     {
         return in_array($square, self::SAFE_SQUARES, true);

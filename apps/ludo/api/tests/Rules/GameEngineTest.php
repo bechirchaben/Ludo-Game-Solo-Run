@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Ludo\Tests\Rules;
 
 use Ludo\Game\InitialDealer;
+use Ludo\Rules\AbilityRules;
 use Ludo\Rules\GameEngine;
 use Ludo\Rules\GameEvent;
 use Ludo\Rules\GameReducer;
 use Ludo\Rules\GameState;
 use Ludo\Rules\IllegalActionException;
 use Ludo\Rules\MoveRules;
+use Ludo\Rules\TargetRules;
 use Ludo\Rules\Track;
 use Ludo\Rules\Transition;
 use Nyx\Testing\TestCase;
@@ -37,7 +39,7 @@ final class GameEngineTest extends TestCase
         $this->dice = new ScriptedEngine();
         $rules = new MoveRules(new Track());
         $this->reducer = new GameReducer($rules);
-        $this->engine = new GameEngine($rules, $this->reducer, new Randomizer($this->dice));
+        $this->engine = new GameEngine($rules, $this->abilities(), $this->reducer, new Randomizer($this->dice));
     }
 
     /** RULE-TURN-01 : lancement, puis pioche du premier joueur (P5, T4). @case RULE-TURN-01 */
@@ -289,6 +291,110 @@ final class GameEngineTest extends TestCase
         $this->assertSame(['last_player_standing', [2, 4, 1, 3]], [$last->state->result['endReason'] ?? null, array_column($last->state->result['ranking'] ?? [], 'seat')]);
     }
 
+    /** RULE-ABIL-50 : le Saut d'Obstacle attend le Cheval pendant tout le tour, et ne sert qu'une fois (T6). @case RULE-ABIL-50 */
+    public function testJumpWaitsForTheHorse(): void
+    {
+        // Blocages de la place 3 sur les cases 12 et 22.
+        $state = $this->board([[1, 'horse', 10], [1, 'mage', 0], [3, 'knight', 38], [3, 'mage', 38], [3, 'horse', 48], [3, 'thief', 48]]);
+        $this->assertSame('turn_ended', $this->types($this->roll($this->board([[1, 'horse', 10], [3, 'knight', 38], [3, 'mage', 38]]), 1, 3))[1], 'Sans capacité, le Cheval est bloqué.');
+
+        $used = $this->engine->useAbility($state, 1, 'horse');
+        $this->assertSame(['ability_used'], $this->types($used));
+        $this->assertSame(['character' => 'horse', 'targetSeat' => null, 'targetCharacter' => null, 'moves' => []], $used->events[0]->params);
+        $this->assertSame(['action', true, true, true], [$used->state->turn['state'], $used->state->turn['abilityUsed'], $used->state->turn['jump'], $used->state->turn['decided']]);
+
+        // Un 6 joué avec un autre personnage : le saut reste prêt pour le lancer supplémentaire.
+        $other = $this->engine->move($this->roll($used->state, 1, 6)->state, 1, 'mage');
+        $this->assertSame(['bonus_roll', true, true], [$other->state->turn['state'], $other->state->turn['jump'], $other->state->turn['abilityUsed']]);
+        $jumped = $this->engine->move($this->roll($other->state, 1, 6)->state, 1, 'horse');
+        $this->assertSame([16, false, true], [$this->progress($jumped->state, 1, 'horse'), $jumped->state->turn['jump'], $jumped->state->turn['abilityUsed']]);
+
+        // Le tour suivant repart sans saut ni capacité utilisée.
+        $next = $this->engine->move($this->roll($used->state, 1, 2)->state, 1, 'mage')->state;
+        $this->assertSame([2, false, false], [$next->turn['seat'], $next->turn['jump'], $next->turn['abilityUsed']]);
+    }
+
+    /** RULE-ABIL-51 : Coup de Bouclier et Échange Téléporté déplacent sans capture, ni carte, ni fin de tour. @case RULE-ABIL-51 */
+    public function testPushAndSwap(): void
+    {
+        $state = $this->board([[1, 'knight', 17], [1, 'mage', 20], [2, 'mage', 5], [3, 'thief', 41]]);
+        $pushed = $this->engine->useAbility($state, 1, 'knight', 2, 'mage');
+        $this->assertSame([-1, -1, 'action'], [$this->progress($pushed->state, 2, 'mage'), $this->progress($pushed->state, 3, 'thief'), $pushed->state->turn['state']]);
+        $this->assertSame([$this->handCounts($state), null], [$this->handCounts($pushed->state), $pushed->events[0]->randomness]);
+        $this->assertSame([['seat' => 2, 'character' => 'mage', 'to' => -1], ['seat' => 3, 'character' => 'thief', 'to' => -1]], $pushed->events[0]->params['moves']);
+
+        $swapped = $this->engine->useAbility($state, 1, 'mage', 2, 'mage');
+        $this->assertSame([18, 7], [$this->progress($swapped->state, 1, 'mage'), $this->progress($swapped->state, 2, 'mage')]);
+        $this->assertFalse($swapped->state->turn['jump']);
+    }
+
+    /** RULE-ABIL-52 : Vol à la Tire, carte tirée au hasard ; seul l'index est enregistré, et jamais en public. @case RULE-ABIL-52 */
+    public function testSteal(): void
+    {
+        $state = $this->board([[1, 'thief', 20], [2, 'mage', 7]]);
+        $state->players[2]['hand'] = ['ECLIPSE', 'STRIKE', 'SPIKE_TRAP'];
+        $mine = $state->players[1]['hand'];
+        $this->dice->willRoll(2);
+
+        $stolen = $this->engine->useAbility($state, 1, 'thief', 2);
+
+        $this->assertSame([['ECLIPSE', 'SPIKE_TRAP'], [...$mine, 'STRIKE']], [$stolen->state->players[2]['hand'], $stolen->state->players[1]['hand']]);
+        $this->assertSame(['STRIKE', 'STRIKE', null], array_values(array_column($stolen->state->players, 'stolenCard')));
+        $this->assertSame([['character' => 'thief', 'targetSeat' => 2, 'targetCharacter' => null, 'moves' => []], ['index' => 1]], [$stolen->events[0]->params, $stolen->events[0]->randomness]);
+    }
+
+    /** RULE-ABIL-53 : refus X4, X8 et X10, sans rien changer. @case RULE-ABIL-53 */
+    public function testRefusedAbilities(): void
+    {
+        $state = $this->board([[1, 'horse', 10], [1, 'knight', 17], [2, 'mage', 5], [2, 'horse', 8]]);
+        $refused = fn (GameState $from, int $seat, string $character, ?int $target = null, ?string $piece = null): string => $this->assertThrows(
+            IllegalActionException::class,
+            fn () => $this->engine->useAbility($from, $seat, $character, $target, $piece),
+        )->errorCode;
+
+        $this->assertSame('NOT_YOUR_TURN', $refused($state, 2, 'horse'));
+        $this->assertSame('WRONG_PHASE', $refused($this->roll($state, 1, 6)->state, 1, 'horse'), 'X4 : après le lancer');
+        $this->assertSame('WRONG_PHASE', $refused($this->engine->move($this->roll($state, 1, 6)->state, 1, 'horse')->state, 1, 'horse'), 'X4 : lancer supplémentaire');
+        $this->assertSame('ABILITY_ALREADY_USED', $refused($this->engine->useAbility($state, 1, 'horse')->state, 1, 'knight', 2, 'mage'), 'X8');
+        $this->assertSame(array_fill(0, 5, 'INVALID_TARGET'), [
+            $refused($state, 1, 'mage', 2, 'mage'),
+            $refused($state, 1, 'knight', 2, 'horse'),
+            $refused($state, 1, 'knight', 1, 'horse'),
+            $refused($state, 1, 'knight', 3, 'mage'),
+            $refused($state, 1, 'knight'),
+        ], 'X10');
+    }
+
+    /** RULE-ABIL-54 : une capacité est une décision, même si le lancer est ensuite automatique (§ 8). @case RULE-ABIL-54 */
+    public function testAbilityIsADecision(): void
+    {
+        $state = $this->board([[1, 'horse', 10]]);
+        $state->players[1]['autoTurns'] = 2;
+        $used = $this->engine->useAbility($state, 1, 'horse')->state;
+        $this->dice->willRoll(4);
+        $after = $this->engine->timeout($this->engine->timeout($used)->state);
+        $this->assertSame([0, 'active'], [$after->state->players[1]['autoTurns'], $after->state->players[1]['status']]);
+        // L'action automatique ne joue jamais de capacité, et profite du saut déjà joué.
+        $blocked = $this->board([[1, 'horse', 10], [3, 'knight', 38], [3, 'mage', 38]]);
+        $this->dice->willRoll(3);
+        $auto = $this->engine->timeout($this->engine->timeout($this->engine->useAbility($blocked, 1, 'horse')->state)->state);
+        $this->assertSame(14, $this->progress($auto->state, 1, 'horse'));
+    }
+
+    /** RULE-ABIL-55 : une partie enregistrée avant les capacités se relit : rien n'a encore été joué. @case RULE-ABIL-55 */
+    public function testStateFromBeforeAbilities(): void
+    {
+        $state = $this->board([[1, 'horse', 10]]);
+        $old = json_decode(json_encode($state->toArray(), JSON_THROW_ON_ERROR), true, 16, JSON_THROW_ON_ERROR);
+        unset($old['turn']['abilityUsed'], $old['turn']['jump']);
+        foreach (array_keys($old['players']) as $seat) {
+            unset($old['players'][$seat]['stolenCard']);
+        }
+        $this->assertSame(var_export($state, true), var_export(GameState::fromArray($old), true));
+        $old['turn']['jump'] = 'oui';
+        $this->assertThrows(\UnexpectedValueException::class, static fn () => GameState::fromArray($old));
+    }
+
     /**
      * RULE-REPLAY-01 : 60 parties entières jouées au hasard, une sur trois sans la limite de
      * 40 tours (pour rejouer aussi de longues parties). À chaque événement : l'historique
@@ -299,11 +405,12 @@ final class GameEngineTest extends TestCase
     public function testWholeGamesCanBeReplayed(): void
     {
         $reasons = [];
+        $used = [];
         for ($seed = 1; $seed <= 60; ++$seed) {
             $random = new Randomizer(new Xoshiro256StarStar($seed));
             $rules = new MoveRules(new Track());
             $maxRounds = $seed % 3 === 0 ? 500 : 40;
-            $engine = new GameEngine($rules, $this->reducer, $random, $maxRounds);
+            $engine = new GameEngine($rules, $this->abilities(), $this->reducer, $random, $maxRounds);
             $seats = range(1, 3 + $seed % 2);
             $dealer = new InitialDealer($random);
             $current = $engine->start($dealer->deal(self::DECKS, $seats, $dealer->drawFirstSeat($seats)));
@@ -315,6 +422,11 @@ final class GameEngineTest extends TestCase
                 $current = $this->playRandomly($engine, $rules, $random, $state);
                 $this->assertSame($before, json_encode($state->toArray(), JSON_THROW_ON_ERROR), 'Le moteur ne modifie pas l\'état reçu.');
                 array_push($history, ...$current->events);
+                foreach ($current->events as $event) {
+                    if ($event->type === 'ability_used') {
+                        $used[(string) $event->params['character']] = true;
+                    }
+                }
                 $state = $current->state;
                 $this->assertBoardIsConsistent($state);
                 $this->assertTrue($state->round <= $maxRounds, 'La limite de tours est respectée.');
@@ -327,6 +439,8 @@ final class GameEngineTest extends TestCase
         }
         ksort($reasons);
         $this->assertSame(['last_player_standing', 'pieces_arrived', 'round_limit'], array_keys($reasons), 'Les trois fins possibles sont rencontrées.');
+        ksort($used);
+        $this->assertSame(['horse', 'knight', 'mage', 'thief'], array_keys($used), 'Les quatre capacités sont jouées.');
     }
 
     /** RULE-REPLAY-02 : l'état relu depuis JSONB est identique, même si l'ordre des clés a changé. @case RULE-REPLAY-02 */
@@ -358,12 +472,27 @@ final class GameEngineTest extends TestCase
         if ($chance <= 100) {
             return $engine->timeout($state);
         }
+        if ($state->turn['state'] === 'action' && !$state->turn['abilityUsed'] && $chance <= 600) {
+            $hands = array_map(static fn (array $player): int => count($player['hand']), $state->players);
+            $character = MoveRules::CHARACTERS[$random->getInt(0, 3)];
+            $targets = $this->abilities()->targets($state->pieces, $seat, $character, $hands);
+            if ($targets !== []) {
+                $target = $targets[$random->getInt(0, count($targets) - 1)];
+
+                return $engine->useAbility($state, $seat, $character, $target['seat'], $target['character']);
+            }
+        }
         if ($state->turn['state'] !== 'move') {
             return $engine->roll($state, $seat);
         }
-        $moves = $rules->legalMoves($state->pieces, $seat, $state->turn['dice']['value'] ?? 0);
+        $moves = $rules->legalMoves($state->pieces, $seat, $state->turn['dice']['value'] ?? 0, false, $state->turn['jump']);
 
         return $engine->move($state, $seat, $moves[$random->getInt(0, count($moves) - 1)]['character']);
+    }
+
+    private function abilities(): AbilityRules
+    {
+        return new AbilityRules(new Track(), new TargetRules(new Track()));
     }
 
     private function assertBoardIsConsistent(GameState $state): void

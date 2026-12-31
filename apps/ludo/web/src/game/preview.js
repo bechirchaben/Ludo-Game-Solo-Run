@@ -16,7 +16,7 @@ import { CHARACTERS, pieceName, placeName } from './words.js';
 export function previewMoves(view) {
   const { board, turn, me } = view;
   if (!turn || turn.seat !== me.seat || turn.state !== 'move' || turn.dice === null) return [];
-  return legalMoves(board.pieces, me.seat, turn.dice.value, board.cycle.phase === 'night')
+  return legalMoves(board.pieces, me.seat, turn.dice.value, { night: board.cycle.phase === 'night', jump: turn.jumpReady })
     .map((move) => {
       const { progress } = board.pieces.find((piece) => piece.seat === me.seat && piece.character === move.character);
       return {

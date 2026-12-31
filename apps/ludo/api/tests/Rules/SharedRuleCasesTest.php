@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ludo\Tests\Rules;
 
+use Ludo\Rules\AbilityRules;
 use Ludo\Rules\MoveRules;
 use Ludo\Rules\TargetRules;
 use Ludo\Rules\Track;
@@ -31,6 +32,12 @@ final class SharedRuleCasesTest extends TestCase
     public function testPassives(): void
     {
         $this->assertSame(30, $this->check('RULE-PASSIVE'), 'Nombre de cas des passifs.');
+    }
+
+    /** Les 4 capacités et leurs ciblages impossibles, US-09 (S3-02). @case RULE-ABIL-01 RULE-ABIL-02 RULE-ABIL-03 RULE-ABIL-04 */
+    public function testAbilities(): void
+    {
+        $this->assertSame(49, $this->check('RULE-ABIL'), 'Nombre de cas des capacités.');
     }
 
     /** RULE-MOVE-21 : départs, boucle du circuit et hors circuit (règles § 2.3). @case RULE-MOVE-21 */
@@ -66,17 +73,19 @@ final class SharedRuleCasesTest extends TestCase
     {
         $rules = new MoveRules(new Track());
         $targets = new TargetRules(new Track());
+        $abilities = new AbilityRules(new Track(), $targets);
         $json = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/shared/rule-cases.json'), true, 16, JSON_THROW_ON_ERROR);
         $cases = array_filter($json['cases'], static fn (array $case): bool => str_starts_with($case['id'], $family));
         foreach ($cases as ['id' => $id, 'title' => $title, 'kind' => $kind, 'given' => $given, 'expected' => $expected]) {
             $actual = match ($kind) {
-                'roll' => $rules->afterRoll($given['pieces'], $given['seat'], $given['raw'], $given['cursed'], $given['consecutiveSixes'], $given['night'] ?? false),
+                'roll' => $rules->afterRoll($given['pieces'], $given['seat'], $given['raw'], $given['cursed'], $given['consecutiveSixes'], $given['night'] ?? false, $given['jump'] ?? false),
                 'draw' => ['draws' => $rules->drawsCard($given['handCount'])],
                 'extra' => ['extraRoll' => $rules->grantsExtraRoll($given['value'], $given['captured'])],
                 'target' => [
                     'protected' => $targets->isProtected($given['pieces'], $given['target']),
                     'targetable' => $targets->isTargetable($given['pieces'], $given['target'], $given['night']),
                 ],
+                'ability' => ['targets' => $abilities->targets($given['pieces'], $given['seat'], $given['character'], $given['hands'], $given['night'])],
                 'trap' => ['springs' => $targets->springsTraps($given['character'])],
             };
             $this->assertSame($expected, $actual, $id . ' ' . $title);

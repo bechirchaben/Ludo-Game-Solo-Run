@@ -23,7 +23,7 @@ const WAIT_MS = 15_000;
 const run = randomBytes(2).toString('hex');
 const password = randomBytes(16).toString('hex');
 const PLAYERS = ['W', 'M', 'Q'].map((letter, i) => ({ nickname: letter.repeat(16) + run, email: `parcours-${run}-${i}@exemple.test` }));
-const KEYS = { Tab: 9, Enter: 13, ArrowRight: 39 };
+const KEYS = { Tab: 9, Enter: 13, Escape: 27, ArrowRight: 39, ArrowDown: 40 };
 
 let failures = 0;
 function check(condition, label, got = '') {
@@ -118,8 +118,21 @@ function moveNearFinish(gameId) {
   const state = JSON.parse(sql(`SELECT state FROM game_states WHERE game_id = ${gameId}`));
   const places = { horse: 56, knight: 55, mage: 54, thief: 53 };
   for (const piece of state.pieces) piece.progress = places[piece.character];
-  Object.assign(state.turn, { state: 'action', dice: null, consecutiveSixes: 0 });
+  Object.assign(state.turn, { state: 'action', dice: null, jump: false, consecutiveSixes: 0 });
   sql(`BEGIN; UPDATE game_states SET state = $j$${JSON.stringify(state)}$j$::jsonb WHERE game_id = ${gameId}; UPDATE games SET version = version + 1 WHERE id = ${gameId}; COMMIT;`);
+}
+
+/** Phase Action du joueur au trait : un Mage adverse voisin de son Chevalier, à 2 cases de son Mage. */
+function setUpAbilities(gameId) {
+  const state = JSON.parse(sql(`SELECT state FROM game_states WHERE game_id = ${gameId}`));
+  const { seat } = state.turn;
+  const other = seat % 3 + 1;
+  // Progression du départ adverse sur le trajet du joueur : 13 cases par place.
+  const gap = (other - seat + 4) % 4 * 13;
+  const places = { [`${seat}-horse`]: 10, [`${seat}-knight`]: gap + 4, [`${seat}-mage`]: gap + 7, [`${other}-mage`]: 5 };
+  for (const piece of state.pieces) piece.progress = places[`${piece.seat}-${piece.character}`] ?? -1;
+  sql(`BEGIN; UPDATE game_states SET state = $j$${JSON.stringify(state)}$j$::jsonb WHERE game_id = ${gameId}; UPDATE games SET version = version + 1 WHERE id = ${gameId}; COMMIT;`);
+  return `track-${((other - 1) * 13 + 5) % 52}`;
 }
 
 const started = Date.now();
@@ -170,6 +183,44 @@ try {
   const hovered = await host.evaluate(shown);
   check(hovered.includes('Mage vert (V). Protection Arcanique'), 'survol : nom et passif du Mage', hovered);
   await host.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+
+  console.log('Capacités (US-09)');
+  const cell = setUpAbilities(gameId);
+  await Promise.all(tabs.map((tab) => tab.until(`document.querySelector('[data-cell="${cell}"] .ludo-piece') !== null`, 'personnages placés')));
+  const turns = await Promise.all(tabs.map((tab) => tab.evaluate('/lancez le dé/.test(document.querySelector(".ludo-actions__text").textContent)')));
+  const player = tabs[turns.indexOf(true)];
+  const picker = () => player.evaluate(`({
+    focus: document.activeElement.value || document.activeElement.textContent,
+    checked: [...document.querySelectorAll('.ludo-targets input:checked')].map((input) => input.value),
+    submit: document.querySelector('.ludo-targets__submit')?.textContent ?? null,
+    blocked: document.querySelector('.ludo-targets__submit')?.getAttribute('aria-disabled') ?? null,
+    cell: document.querySelector('[data-cell="${cell}"]').getAttribute('aria-label'),
+  })`);
+  await player.press(button('Capacité…'));
+  await player.key('ArrowDown');
+  await player.key('ArrowDown');
+  await player.sleep(100);
+  const swapping = await picker();
+  check(swapping.focus === 'mage' && swapping.submit === 'Choisissez une cible' && swapping.blocked === 'true' && swapping.cell.includes('Cible possible'), 'Mage : deux cibles, aucune choisie d\'office', swapping);
+  await player.evaluate(`document.querySelector('[data-cell="${cell}"]').focus()`);
+  await player.key('Enter');
+  await player.sleep(100);
+  const aimed = await picker();
+  check(aimed.checked.length === 2 && aimed.submit.startsWith('Jouer Échange Téléporté avec le Mage') && aimed.cell.includes('Cible choisie'), 'cible choisie sur le plateau, liste à jour', aimed);
+  await fits(player, 'Choix de la cible');
+  await player.key('Escape');
+  await player.sleep(100);
+  const cancelled = await picker();
+  check(cancelled.focus === 'Capacité…' && cancelled.submit === null, 'Échap annule et rend le focus au bouton', cancelled);
+  await player.key('Enter');
+  await player.key('ArrowDown');
+  await player.press('a.classList.contains("ludo-targets__submit") && a.textContent.startsWith("Jouer Coup de Bouclier sur le Mage")');
+  await Promise.all(tabs.map((tab) => tab.until('[...document.querySelectorAll(".ludo-log__item")].some((line) => line.textContent.startsWith("Coup de Bouclier"))', 'capacité dans les 3 journaux')));
+  const after = await player.evaluate(`({
+    focus: document.activeElement.className, open: document.querySelector('.ludo-targets') !== null,
+    button: document.querySelector('.ludo-ability button').getAttribute('aria-disabled'), reason: document.querySelector('#raison-capacite')?.textContent,
+  })`);
+  check(after.focus === 'ludo-actions__text' && !after.open && after.button === 'true' && after.reason?.includes('une seule par tour'), 'capacité jouée au clavier, une seule par tour', after);
 
   console.log('Partie');
   const deadline = Date.now() + LIMIT_MS;

@@ -7,11 +7,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CELLS, ROWS, cellById, cellIdOf, centerOf, piecesByCell } from '../src/game/board.js';
 import { CARD_CODES, cardInfo } from '../src/game/cards.js';
-import { choose } from '../src/game/choice.js';
+import { choose, chooseTarget } from '../src/game/choice.js';
 import { createGameApi } from '../src/game/game-api.js';
 import { createIntents, isUnknownOutcome } from '../src/game/intents.js';
 import { moveLabel, previewMoves } from '../src/game/preview.js';
 import { eventSentence, gameChanges, gameError, journal, turnSentence } from '../src/game/story.js';
+import { abilityOptions, abilitySummary } from '../src/game/targeting.js';
 import { CHARACTERS, cellName, pieceName } from '../src/game/words.js';
 import { gridTarget } from '../src/nyx.js';
 
@@ -24,7 +25,7 @@ const piece = (seat, character, progress) => ({ seat, character, progress });
 const game = ({ pieces = [], turn = {}, events = [], me = 2, version = 5 } = {}) => ({
   version,
   status: 'in_progress',
-  players: [1, 2, 3].map((seat) => ({ seat, color: COLORS[seat - 1], user: { id: seat, nickname: NAMES[seat] } })),
+  players: [1, 2, 3].map((seat) => ({ seat, color: COLORS[seat - 1], user: { id: seat, nickname: NAMES[seat] }, cardCount: 2 })),
   me: { seat: me, hand: [] },
   board: { round: 7, cycle: { phase: 'day' }, pieces },
   turn: turn === null ? null : { seat: 2, state: 'action', dice: null, legalMoves: [], ...turn },
@@ -311,6 +312,126 @@ describe('JS-GAME-06 : une clé d\'idempotence par intention', () => {
     const api = createGameApi({ post: async (...args) => { calls.push(args); return 'vue'; } });
     assert.equal(await api.act(12, { type: 'roll', expectedVersion: 5 }, 'cle-1', 'signal'), 'vue');
     assert.deepEqual(calls, [['/api/games/12/actions', { type: 'roll', expectedVersion: 5 }, { idempotencyKey: 'cle-1', signal: 'signal' }]]);
+  });
+});
+
+describe('JS-GAME-09 : choisir une capacité et sa cible (US-09)', () => {
+  // Sami est Vert (départ case 13) : son Chevalier est case 23, le Cheval rouge case 24.
+  const pieces = [piece(1, 'horse', 24), piece(1, 'mage', 28), piece(2, 'horse', 2), piece(2, 'knight', 10), piece(2, 'mage', 9), piece(2, 'thief', -1), piece(3, 'thief', 47)];
+  const options = () => abilityOptions(game({ pieces }));
+  const of = (character) => options().find((option) => option.character === character);
+
+  test('rien hors de ma phase Action, ni quand la capacité est jouée', () => {
+    for (const turn of [null, { seat: 1 }, rolled(4), { state: 'bonus_roll' }, { abilityUsed: true }]) {
+      assert.deepEqual(abilityOptions(game({ pieces, turn })), [], JSON.stringify(turn));
+    }
+    assert.deepEqual(options().map(({ character }) => character), ['horse', 'knight', 'mage', 'thief']);
+  });
+
+  test('chaque personnage dit ses cibles, ou pourquoi il n\'en a pas', () => {
+    assert.deepEqual(of('horse').targets.map(({ key }) => key), ['']);
+    assert.equal(of('thief').targets.length, 0);
+    assert.equal(of('thief').reason, 'Il n\'est pas sur le circuit.');
+    const alone = abilityOptions(game({ pieces: [piece(2, 'knight', 10), piece(2, 'mage', 0), piece(2, 'thief', 20), piece(1, 'horse', 40)] }));
+    assert.deepEqual(alone.map(({ reason }) => reason), [
+      'Il n\'est pas sur le circuit.', 'Aucun adversaire à viser sur une case voisine.',
+      'Aucun personnage avec qui échanger, à 6 cases au plus.', 'Aucun adversaire à viser à 4 cases au plus.',
+    ]);
+  });
+
+  test('cible en toutes lettres : personnage, case, effet ; et ses cases sur le plateau', () => {
+    const [target] = of('knight').targets;
+    assert.deepEqual([target.key, target.seat, target.character], ['1-horse', 1, 'horse']);
+    assert.deepEqual([target.label, target.effect], ['Cheval rouge (R), case 24', 'Recule case 21.']);
+    assert.deepEqual([target.cells, target.paths], [['track-24'], [{ fromCell: 'track-24', toCell: 'track-21' }]]);
+    assert.deepEqual(of('mage').targets.map(({ label }) => label), ['Cheval rouge (R), case 24, à 2 cases', 'Mage rouge (R), case 28, à 6 cases', 'Votre Chevalier, case 23, à 1 case']);
+    assert.equal(of('mage').targets[0].effect, 'Votre Mage va case 24, il va case 22.');
+  });
+
+  test('Coup de Bouclier sur une case occupée : le retour à la base est annoncé avant', () => {
+    const crowded = abilityOptions(game({ pieces: [piece(1, 'horse', 25), piece(2, 'knight', 11), piece(2, 'horse', 9)] }))[1];
+    assert.equal(crowded.targets[0].effect, 'Case 22 occupée : retour à la base, avec votre Cheval.');
+  });
+
+  test('Vol à la Tire : un adversaire, repéré par ses personnages à portée', () => {
+    const [, , , thief] = abilityOptions(game({ pieces: [piece(1, 'horse', 24), piece(1, 'mage', 27), piece(1, 'knight', 40), piece(2, 'thief', 10)] }));
+    assert.deepEqual(thief.targets.map(({ key, label, effect, cells }) => [key, label, effect, cells]), [['1-', 'Lina (R), 2 cartes', 'Une carte tirée au hasard passe dans votre main.', ['track-24', 'track-27']]]);
+  });
+
+  test('le bouton résume l\'action, avec les champs du contrat', () => {
+    assert.equal(abilitySummary(of('horse'), of('horse').targets[0]), 'Jouer Saut d\'Obstacle');
+    assert.equal(abilitySummary(of('knight'), of('knight').targets[0]), 'Jouer Coup de Bouclier sur le Cheval rouge (R)');
+    assert.equal(abilitySummary(of('mage'), of('mage').targets[2]), 'Jouer Échange Téléporté avec votre Chevalier');
+    assert.equal(abilitySummary(of('knight'), null), 'Choisissez une cible');
+    assert.equal(abilitySummary(of('thief'), null), 'Aucune cible possible');
+    assert.deepEqual(of('horse').targets[0].action, { type: 'use_ability', character: 'horse' });
+    assert.deepEqual(of('knight').targets[0].action, { type: 'use_ability', character: 'knight', targetSeat: 1, targetCharacter: 'horse' });
+  });
+
+  test('sur le plateau : une case choisit sa cible ; deux cibles sur la même case, chacune son tour', () => {
+    const targets = [{ key: 'a', cells: ['track-1'] }, { key: 'b', cells: ['track-1', 'track-2'] }];
+    assert.deepEqual(['track-1', 'track-2', 'track-3'].map((cell) => chooseTarget(targets, null, cell)?.key), ['a', 'b', undefined]);
+    assert.equal(chooseTarget(targets, 'a', 'track-1').key, 'b');
+    assert.equal(chooseTarget(targets, 'b', 'track-1').key, 'a');
+  });
+
+  test('la case le dit : cible possible, cible choisie', () => {
+    const cell = cellById('track-24');
+    const target = { key: '1-horse', name: 'Cheval rouge (R)' };
+    assert.equal(cellName(cell, { occupants: [piece(1, 'horse', 24)], targets: [target] }), 'Case 24. Cheval rouge (R). Cible possible : Cheval rouge (R).');
+    assert.equal(cellName(cell, { occupants: [piece(1, 'horse', 24)], targets: [target], targeted: '1-horse' }), 'Case 24. Cheval rouge (R). Cible choisie : Cheval rouge (R).');
+  });
+
+  test('chaque capacité a un nom et un effet', () => {
+    const names = { horse: 'Saut d\'Obstacle', knight: 'Coup de Bouclier', mage: 'Échange Téléporté', thief: 'Vol à la Tire' };
+    for (const [character, name] of Object.entries(names)) assert.ok(CHARACTERS[character].ability.name === name && CHARACTERS[character].ability.effect.endsWith('.'), character);
+  });
+});
+
+describe('JS-GAME-10 : récit des capacités', () => {
+  const used = (seat, params, view = {}) => {
+    const events = [event(1, 'ability_used', seat, { targetSeat: null, targetCharacter: null, moves: [], ...params })];
+    const now = game({ events });
+    now.me.lastStolenCard = view.lastStolenCard ?? null;
+    return eventSentence(now, events[0]);
+  };
+  const to = (seat, character, progress) => ({ seat, character, to: progress });
+
+  test('une phrase par capacité', () => {
+    assert.equal(used(1, { character: 'horse' }), 'Saut d\'Obstacle : le Cheval rouge (R) peut franchir un blocage à ce tour.');
+    assert.equal(used(2, { character: 'horse' }), 'Saut d\'Obstacle : votre Cheval peut franchir un blocage à ce tour.');
+    assert.equal(used(1, { character: 'knight', targetSeat: 2, targetCharacter: 'mage', moves: [to(2, 'mage', 2)] }), 'Coup de Bouclier : le Chevalier rouge (R) repousse votre Mage case 15.');
+    assert.equal(
+      used(2, { character: 'knight', targetSeat: 1, targetCharacter: 'mage', moves: [to(1, 'mage', -1), to(3, 'thief', -1), to(2, 'horse', -1)] }),
+      'Coup de Bouclier : votre Chevalier repousse le Mage rouge (R). Retour à la base pour le Mage rouge (R), le Voleur jaune (J) et votre Cheval.',
+    );
+    assert.equal(
+      used(1, { character: 'mage', targetSeat: 2, targetCharacter: 'horse', moves: [to(1, 'mage', 24), to(2, 'horse', 7)] }),
+      'Échange Téléporté : le Mage rouge (R) va case 24, votre Cheval va case 20.',
+    );
+  });
+
+  test('la carte volée n\'est nommée qu\'au voleur et au volé, et seulement pour le dernier vol', () => {
+    const steal = (seat, targetSeat, lastStolenCard) => used(seat, { character: 'thief', targetSeat }, { lastStolenCard });
+    assert.equal(steal(1, 3, null), 'Vol à la Tire : le Voleur rouge (R) vole une carte à Noé (J).');
+    assert.equal(steal(1, 3, 'STRIKE'), 'Vol à la Tire : le Voleur rouge (R) vole une carte à Noé (J).', 'un vol qui ne me concerne pas');
+    assert.equal(steal(1, 2, 'STRIKE'), 'Vol à la Tire : le Voleur rouge (R) vous vole une carte : Frappe.');
+    assert.equal(steal(2, 1, 'STRIKE'), 'Vol à la Tire : votre Voleur vole une carte à Lina (R) : Frappe.');
+    const events = [1, 2].map((seq) => event(seq, 'ability_used', 2, { character: 'thief', targetSeat: 1, moves: [] }));
+    const view = game({ events });
+    view.me.lastStolenCard = 'ECLIPSE';
+    assert.deepEqual(journal(view).map(({ text }) => text.endsWith('Éclipse.')), [false, true]);
+  });
+
+  test('refus dits en clair', () => {
+    assert.match(gameError({ code: 'ABILITY_ALREADY_USED' }), /Une seule capacité par tour/);
+    assert.match(gameError({ code: 'INVALID_TARGET' }), /ne peut pas être visée/);
+  });
+
+  test('l\'aperçu des coups suit le saut du Cheval', () => {
+    const pieces = [piece(2, 'horse', 10), piece(1, 'knight', 25), piece(1, 'mage', 25)];
+    assert.deepEqual(previewMoves(game({ pieces, turn: rolled(4) })), []);
+    assert.deepEqual(previewMoves(game({ pieces, turn: { ...rolled(4), jumpReady: true } })).map(({ to: progress }) => progress), [14]);
   });
 });
 

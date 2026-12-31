@@ -149,7 +149,7 @@ Toutes les erreurs ont la même forme :
 | `CARD_ALREADY_PLAYED` | 422 | Deuxième carte dans le tour | X7 |
 | `ABILITY_ALREADY_USED` | 422 | Deuxième capacité dans le tour | X8 |
 | `CARD_NOT_IN_HAND` | 422 | Carte absente de la main | X9 |
-| `INVALID_TARGET` | 422 | Cible non ciblable, *Éclipse* injouable | X10, X12 |
+| `INVALID_TARGET` | 422 | Cible non ciblable, capacité sans cible possible, *Éclipse* injouable | X10, X12 |
 | `ILLEGAL_MOVE` | 422 | Déplacement absent des coups légaux | X11 |
 | `OWN_MESSAGE` | 422 | Signaler son propre message | US-16 |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | Même clé d'idempotence, intention différente (bogue du client) | § 7 |

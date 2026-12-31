@@ -15,6 +15,7 @@ use Random\Randomizer;
  * rejeu. Le hasard vient du `Randomizer` reçu (moteur sûr dans l'API, comme `random_int`).
  *
  * @phpstan-import-type InitialDeal from InitialDealer
+ * @phpstan-import-type LegalMove from MoveRules
  */
 final class GameEngine
 {
@@ -23,6 +24,7 @@ final class GameEngine
     /** @param int $maxRounds limite de durée (§ 9.3) ; allongée par un test pour aller jusqu'à la victoire */
     public function __construct(
         private readonly MoveRules $rules,
+        private readonly AbilityRules $abilities,
         private readonly GameReducer $reducer,
         private readonly Randomizer $random,
         private readonly int $maxRounds = 40,
@@ -54,6 +56,35 @@ final class GameEngine
     }
 
     /**
+     * Capacité d'un personnage, avant le lancer (§ 3.2, transition T6). Elle ne termine rien : le
+     * joueur doit encore lancer le dé.
+     *
+     * @param int|null    $targetSeat      null pour le Cheval
+     * @param string|null $targetCharacter null pour le Cheval et le Voleur
+     * @throws IllegalActionException
+     */
+    public function useAbility(GameState $state, int $seat, string $character, ?int $targetSeat = null, ?string $targetCharacter = null): Transition
+    {
+        $this->assertTurn($state, $seat, ['action']);
+        if ($state->turn['abilityUsed']) {
+            throw new IllegalActionException('ABILITY_ALREADY_USED', 'Une seule capacité par tour.');
+        }
+        $hands = array_map(static fn (array $player): int => count($player['hand']), $state->players);
+        foreach ($this->abilities->targets($state->pieces, $seat, $character, $hands) as $target) {
+            if ($target['seat'] === $targetSeat && $target['character'] === $targetCharacter) {
+                // La carte volée est tirée ici ; son index n'est jamais public.
+                $randomness = $character === 'thief' && $targetSeat !== null ? ['index' => $this->random->getInt(0, $hands[$targetSeat] - 1)] : null;
+
+                return $this->emit($state, [], 'ability_used', $seat, [
+                    'character' => $character, 'targetSeat' => $targetSeat, 'targetCharacter' => $targetCharacter, 'moves' => $target['moves'],
+                ], $randomness);
+            }
+        }
+
+        throw new IllegalActionException('INVALID_TARGET', 'Cette capacité est impossible : personnage hors du circuit, ou cible hors de portée ou protégée.');
+    }
+
+    /**
      * Quitter la partie, à tout moment (§ 9.2).
      *
      * @throws IllegalActionException
@@ -76,7 +107,7 @@ final class GameEngine
     {
         $seat = $state->turn['seat'];
         $this->assertActive($state, $seat);
-        $moves = $this->rules->legalMoves($state->pieces, $seat, $state->turn['dice']['value'] ?? 0);
+        $moves = $this->legalMoves($state);
 
         return $state->turn['state'] === 'move' && $moves !== []
             ? $this->movePiece($state, $this->rules->automaticMove($state->pieces, $seat, $moves), true)
@@ -87,7 +118,7 @@ final class GameEngine
     {
         $seat = $state->turn['seat'];
         $raw = $this->random->getInt(1, 6);
-        $after = $this->rules->afterRoll($state->pieces, $seat, $raw, $state->players[$seat]['cursed'], $state->turn['consecutiveSixes']);
+        $after = $this->rules->afterRoll($state->pieces, $seat, $raw, $state->players[$seat]['cursed'], $state->turn['consecutiveSixes'], jump: $state->turn['jump']);
         $rolled = $this->emit($state, [], 'dice_rolled', $seat, ['raw' => $raw, 'value' => $after['value']], ['raw' => $raw], $isAutomatic);
 
         return $after['outcome'] === 'move' ? $rolled : $this->endTurn($rolled, $after['outcome']);
@@ -96,8 +127,7 @@ final class GameEngine
     private function movePiece(GameState $state, string $character, bool $isAutomatic): Transition
     {
         $seat = $state->turn['seat'];
-        $legal = $this->rules->legalMoves($state->pieces, $seat, $state->turn['dice']['value'] ?? 0);
-        $move = array_column($legal, null, 'character')[$character]
+        $move = array_column($this->legalMoves($state), null, 'character')[$character]
             ?? throw new IllegalActionException('ILLEGAL_MOVE', 'Ce personnage ne peut pas se déplacer avec ce lancer.');
         $moved = $this->emit($state, [], 'piece_moved', $seat, $move, null, $isAutomatic);
 
@@ -108,6 +138,12 @@ final class GameEngine
         $rewarded = $move['captured'] === null ? $moved : $this->drawCard($moved, $seat);
 
         return $rewarded->state->turn['state'] === 'bonus_roll' ? $rewarded : $this->endTurn($rewarded, 'moved');
+    }
+
+    /** @return list<LegalMove> */
+    private function legalMoves(GameState $state): array
+    {
+        return $this->rules->legalMoves($state->pieces, $state->turn['seat'], $state->turn['dice']['value'] ?? 0, jump: $state->turn['jump']);
     }
 
     /** Fin de tour (transition T20) : exclusion, fin de partie ou joueur suivant. */

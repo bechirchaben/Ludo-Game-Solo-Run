@@ -1,4 +1,5 @@
-import { CHARACTERS, pieceName, placeName, seatInfo } from './words.js';
+import { cardInfo } from './cards.js';
+import { CHARACTERS, pieceInSentence, pieceName, placeName, seatInfo } from './words.js';
 
 /**
  * Le récit de la partie, sans DOM : phrase de chaque événement (journal), annonces entre deux
@@ -27,6 +28,35 @@ function moved(view, seat, { character, to, captured }) {
   return `${who} ${action}${captured ? ` et capture ${captured.seat === view.me.seat ? 'votre' : 'le'} ${captured.seat === view.me.seat ? CHARACTERS[captured.character].label : pieceName(captured)}` : ''}.`;
 }
 
+const withArticle = (view, piece) => pieceInSentence(view.me.seat, piece);
+const enumerate = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} et ${items.at(-1)}` : items[0]);
+
+/**
+ * Capacité jouée. La carte volée n'est pas dans l'événement, public : seuls le voleur et le volé
+ * la reçoivent (`me.lastStolenCard`), et pour leur dernier vol seulement.
+ */
+function abilityUsed(view, event) {
+  const { seat, params } = event;
+  const { character, targetSeat, targetCharacter, moves = [] } = params;
+  const who = withArticle(view, { seat, character });
+  const place = (move) => placeName(move.seat, move.character, move.to);
+  let action;
+  if (character === 'horse') action = `${who} peut franchir un blocage à ce tour.`;
+  else if (character === 'knight') {
+    const target = withArticle(view, { seat: targetSeat, character: targetCharacter });
+    action = moves[0].to >= 0 ? `${who} repousse ${target} ${place(moves[0])}.`
+      : `${who} repousse ${target}. Retour à la base pour ${enumerate(moves.map((move) => withArticle(view, move)))}.`;
+  } else if (character === 'mage') action = `${moves.map((move) => `${withArticle(view, move)} va ${place(move)}`).join(', ')}.`;
+  else {
+    const robbed = targetSeat === view.me.seat;
+    const last = view.recentEvents.findLast((other) => isMyTheft(view, other));
+    const card = view.me.lastStolenCard && last?.seq === event.seq ? ` : ${cardInfo(view.me.lastStolenCard).name}` : '';
+    action = `${who} ${robbed ? 'vous vole une carte' : `vole une carte à ${playerName(view, targetSeat)}`}${card}.`;
+  }
+  return `${CHARACTERS[character].ability.name} : ${action}`;
+}
+const isMyTheft = (view, { type, seat, params }) => type === 'ability_used' && params.character === 'thief' && [seat, params.targetSeat].includes(view.me.seat);
+
 /** Phrase d'un événement public, ou null s'il n'apprend rien (fin de tour normale). */
 export function eventSentence(view, event) {
   const { type, seat, params = {}, isAutomatic } = event;
@@ -44,6 +74,8 @@ export function eventSentence(view, event) {
       const cursed = params.raw === params.value ? '' : `, réduit à ${params.value}`;
       return `${name} ${mine ? 'lancez' : 'lance'} ${params.raw}${cursed}${automatic}.`;
     }
+    case 'ability_used':
+      return abilityUsed(view, event);
     case 'piece_moved':
       return moved(view, seat, params);
     case 'turn_ended':
@@ -106,6 +138,10 @@ export function gameError(error) {
       return 'La partie a avancé entre-temps. Voici l\'état à jour : choisissez de nouveau.';
     case 'ILLEGAL_MOVE':
       return 'Ce coup n\'est pas permis. Le plateau montre l\'état du serveur.';
+    case 'ABILITY_ALREADY_USED':
+      return 'Une seule capacité par tour : la vôtre est déjà jouée. Lancez le dé.';
+    case 'INVALID_TARGET':
+      return 'Cette cible ne peut pas être visée. Le plateau montre l\'état du serveur.';
     case 'GAME_NOT_IN_PROGRESS':
       return 'La partie est terminée.';
     case 'PLAYER_NOT_ACTIVE':

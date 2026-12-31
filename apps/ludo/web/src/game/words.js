@@ -8,20 +8,26 @@ import { SAFE_SQUARES } from './rules.js';
  */
 const COLORS = { 1: 'red', 2: 'green', 3: 'yellow', 4: 'blue' };
 
-/** Personnage → nom, icône du sprite et passif en clair (règles § 3.1). */
+/** Personnage → nom, icône du sprite, passif et capacité en clair (règles § 3.1 et 3.2). */
 export const CHARACTERS = {
-  horse: { label: 'Cheval', icon: 'cheval', passive: 'Trot : avance d\'une case de plus quand le dé est impair.' },
+  horse: {
+    label: 'Cheval', icon: 'cheval', passive: 'Trot : avance d\'une case de plus quand le dé est impair.',
+    ability: { name: 'Saut d\'Obstacle', effect: 'À ce tour, votre Cheval peut franchir un blocage, sans s\'y arrêter.' },
+  },
   knight: {
     label: 'Chevalier', icon: 'chevalier',
     passive: 'Armure Lourde : un déplacement ne le capture qu\'avec un 6 au dé. Elle ne protège pas des cartes ni des capacités.',
+    ability: { name: 'Coup de Bouclier', effect: 'Repousse de 3 cases un adversaire sur une case voisine.' },
   },
   mage: {
     label: 'Mage', icon: 'mage',
     passive: 'Protection Arcanique : sur une case sécurisée, il protège des cartes et capacités adverses les personnages de son joueur à 3 cases au plus, lui compris.',
+    ability: { name: 'Échange Téléporté', effect: 'Échange sa place avec un personnage à 6 cases au plus.' },
   },
   thief: {
     label: 'Voleur', icon: 'voleur',
     passive: 'Marche Ombragée : ne déclenche aucun piège. La nuit, avance d\'une case de plus et ne peut être visé par aucune carte ni capacité.',
+    ability: { name: 'Vol à la Tire', effect: 'Vole une carte au hasard à un adversaire à 4 cases au plus.' },
   },
 };
 
@@ -33,6 +39,12 @@ export function pieceName({ seat, character }) {
   const { label, letter } = seatInfo(seat);
   return `${CHARACTERS[character].label} ${label.toLowerCase()} (${letter})`;
 }
+
+/** « votre Cheval » si le personnage est à moi, « Cheval rouge (R) » sinon. */
+export const ownPieceName = (mySeat, piece) => (piece.seat === mySeat ? `votre ${CHARACTERS[piece.character].label}` : pieceName(piece));
+
+/** Dans une phrase : « votre Cheval », « le Cheval rouge (R) ». */
+export const pieceInSentence = (mySeat, piece) => `${piece.seat === mySeat ? '' : 'le '}${ownPieceName(mySeat, piece)}`;
 
 export const squareNumber = (square) => String(square).padStart(2, '0');
 
@@ -49,10 +61,11 @@ export function placeName(seat, character, progress) {
  * « Case 23. Mage vert (V). Arrivée possible pour votre Chevalier, capture du Mage vert (V). »
  *
  * @param {object} cell une case de board.js
- * @param {{ occupants?: object[], shielded?: object[], arrivals?: object[], departures?: object[] }} content
- *   shielded : occupants couverts par la Protection Arcanique ; arrivals : coups qui finissent ici ; departures : coups qui partent d'ici
+ * @param {{ occupants?: object[], shielded?: object[], arrivals?: object[], departures?: object[], targets?: object[], targeted?: string | null }} content
+ *   shielded : occupants couverts par la Protection Arcanique ; arrivals : coups qui finissent ici ; departures : coups qui partent d'ici ;
+ *   targets : cibles possibles d'une capacité ici (targeting.js) ; targeted : clé de la cible choisie
  */
-export function cellName(cell, { occupants = [], shielded = [], arrivals = [], departures = [] } = {}) {
+export function cellName(cell, { occupants = [], shielded = [], arrivals = [], departures = [], targets = [], targeted = null } = {}) {
   const parts = [];
   if (cell.kind === 'track') {
     const start = START_SEATS.get(cell.square);
@@ -71,5 +84,6 @@ export function cellName(cell, { occupants = [], shielded = [], arrivals = [], d
   for (const { character, captured } of arrivals) {
     parts.push(`Arrivée possible pour votre ${CHARACTERS[character].label}${captured ? `, capture du ${pieceName(captured)}` : ''}`);
   }
+  parts.push(...targets.map(({ key, name }) => `Cible ${key === targeted ? 'choisie' : 'possible'} : ${name}`));
   return `${parts.join('. ')}.`;
 }

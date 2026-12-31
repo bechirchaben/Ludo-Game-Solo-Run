@@ -25,3 +25,16 @@ export function choose(moves, selected, cellId) {
   const arrivals = moves.filter((move) => move.toCell === cellId);
   return arrivals.length === 1 ? { type: 'select', move: arrivals[0] } : null;
 }
+
+/**
+ * Cible désignée par une case (composants.md, L9) ; plusieurs cibles sur la case : chaque
+ * validation passe à la suivante. Rien n'est joué ici : le bouton du panneau envoie.
+ *
+ * @param {{ key: string, cells: string[] }[]} targets
+ * @param {string | null} targeted clé de la cible déjà choisie
+ * @returns {object | null} null : pas de cible ici
+ */
+export function chooseTarget(targets, targeted, cellId) {
+  const here = targets.filter((target) => target.cells.includes(cellId));
+  return here[(here.findIndex((target) => target.key === targeted) + 1) % here.length] ?? null;
+}

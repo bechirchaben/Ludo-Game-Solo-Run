@@ -1,6 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { abilityTargets } from '../src/game/abilities.js';
 import { afterRoll, drawsCard, grantsExtraRoll, legalMoves, squareOf } from '../src/game/rules.js';
 import { isProtected, isTargetable, springsTraps } from '../src/game/targets.js';
 
@@ -15,6 +16,7 @@ const run = {
   draw: ({ handCount }) => ({ draws: drawsCard(handCount) }),
   extra: ({ value, captured }) => ({ extraRoll: grantsExtraRoll(value, captured) }),
   target: ({ pieces, target, night }) => ({ protected: isProtected(pieces, target), targetable: isTargetable(pieces, target, night) }),
+  ability: (given) => ({ targets: abilityTargets(given) }),
   trap: ({ character }) => ({ springs: springsTraps(character) }),
 };
 

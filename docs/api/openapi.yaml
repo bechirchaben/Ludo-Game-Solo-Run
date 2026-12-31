@@ -547,8 +547,8 @@ paths:
         Les trois types d'actions de l'angle A : `play_card`, `use_ability`, `roll` puis `move`.
         La **pioche** n'est pas une action : elle est automatique au début du tour (règles v1 § 4.3).
 
-        **Livré en S2-08** : `roll` et `move`. `play_card` et `use_ability` répondent 422
-        `VALIDATION_FAILED` jusqu'à S3-02 et S3-03. Le client n'envoie qu'une intention : un champ en trop
+        **Livré** : `roll` et `move` (S2-08), `use_ability` (S3-02). `play_card` répond 422
+        `VALIDATION_FAILED` jusqu'à S3-03. Le client n'envoie qu'une intention : un champ en trop
         (une valeur de dé, par exemple) est ignoré.
 
         Ordre des contrôles, sous verrou de la partie (`SELECT … FOR UPDATE`) :
@@ -1680,13 +1680,18 @@ components:
         discardCount: { type: integer, minimum: 0 }
     TurnView:
       type: object
-      required: [seat, state, isBonusTurn, cardPlayed, abilityUsed, consecutiveSixes, dice, legalMoves]
+      required: [seat, state, isBonusTurn, cardPlayed, abilityUsed, jumpReady, consecutiveSixes, dice, legalMoves]
       properties:
         seat: { $ref: '#/components/schemas/Seat' }
         state: { $ref: '#/components/schemas/TurnState' }
         isBonusTurn: { type: boolean }
         cardPlayed: { type: boolean }
         abilityUsed: { type: boolean }
+        jumpReady:
+          type: boolean
+          description: |
+            *Saut d'Obstacle* activé et pas encore utilisé : le prochain déplacement du Cheval peut franchir un
+            blocage. Public, car l'aperçu des coups en dépend (S3-02).
         consecutiveSixes: { type: integer, minimum: 0, maximum: 2 }
         dice:
           oneOf:
@@ -1947,7 +1952,10 @@ components:
         isAutomatic: { type: boolean }
         params:
           type: object
-          description: Paramètres **publics** de l'événement (carte jouée, cible, valeur du dé…). La carte piochée n'y figure jamais.
+          description: |
+            Paramètres **publics** de l'événement (carte jouée, cible, valeur du dé…). La carte piochée n'y figure
+            jamais, la carte volée non plus : seuls le voleur et le volé la lisent dans `me.lastStolenCard`.
+            `ability_used` : `character`, `targetSeat`, `targetCharacter`, `moves` (`seat`, `character`, `to`).
           additionalProperties: true
     ReplayStep:
       allOf:

@@ -119,11 +119,12 @@ function moveNearFinish(gameId) {
   const places = { horse: 56, knight: 55, mage: 54, thief: 53 };
   for (const piece of state.pieces) piece.progress = places[piece.character];
   Object.assign(state.turn, { state: 'action', dice: null, jump: false, consecutiveSixes: 0 });
+  state.traps = [];
   sql(`BEGIN; UPDATE game_states SET state = $j$${JSON.stringify(state)}$j$::jsonb WHERE game_id = ${gameId}; UPDATE games SET version = version + 1 WHERE id = ${gameId}; COMMIT;`);
 }
 
-/** Phase Action du joueur au trait : un Mage adverse voisin de son Chevalier, à 2 cases de son Mage. */
-function setUpAbilities(gameId) {
+/** Phase Action du joueur au trait : un Mage adverse voisin de son Chevalier, à 2 cases de son Mage, et sa main. */
+function setUpAction(gameId, hand = null) {
   const state = JSON.parse(sql(`SELECT state FROM game_states WHERE game_id = ${gameId}`));
   const { seat } = state.turn;
   const other = seat % 3 + 1;
@@ -131,6 +132,8 @@ function setUpAbilities(gameId) {
   const gap = (other - seat + 4) % 4 * 13;
   const places = { [`${seat}-horse`]: 10, [`${seat}-knight`]: gap + 4, [`${seat}-mage`]: gap + 7, [`${other}-mage`]: 5 };
   for (const piece of state.pieces) piece.progress = places[`${piece.seat}-${piece.character}`] ?? -1;
+  if (hand !== null) state.players[seat].hand = hand;
+  Object.assign(state.turn, { state: 'action', dice: null, abilityUsed: false, cardPlayed: false });
   sql(`BEGIN; UPDATE game_states SET state = $j$${JSON.stringify(state)}$j$::jsonb WHERE game_id = ${gameId}; UPDATE games SET version = version + 1 WHERE id = ${gameId}; COMMIT;`);
   return `track-${((other - 1) * 13 + 5) % 52}`;
 }
@@ -185,7 +188,7 @@ try {
   await host.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
 
   console.log('Capacités (US-09)');
-  const cell = setUpAbilities(gameId);
+  const cell = setUpAction(gameId);
   await Promise.all(tabs.map((tab) => tab.until(`document.querySelector('[data-cell="${cell}"] .ludo-piece') !== null`, 'personnages placés')));
   const turns = await Promise.all(tabs.map((tab) => tab.evaluate('/lancez le dé/.test(document.querySelector(".ludo-actions__text").textContent)')));
   const player = tabs[turns.indexOf(true)];
@@ -221,6 +224,42 @@ try {
     button: document.querySelector('.ludo-ability button').getAttribute('aria-disabled'), reason: document.querySelector('#raison-capacite')?.textContent,
   })`);
   check(after.focus === 'ludo-actions__text' && !after.open && after.button === 'true' && after.reason?.includes('une seule par tour'), 'capacité jouée au clavier, une seule par tour', after);
+
+  console.log('Cartes (US-09)');
+  setUpAction(gameId, ['ECLIPSE', 'PIT_TRAP', 'STRIKE']);
+  await player.until('document.querySelectorAll("[data-card]").length === 3 && document.querySelectorAll("[data-card][aria-disabled]").length === 1', 'main de 3 cartes');
+  const hand = () => player.evaluate(`({
+    focus: document.activeElement.dataset.card ?? document.activeElement.id ?? '', section: document.activeElement.className,
+    blocked: [...document.querySelectorAll('[data-card]')].map((card) => card.getAttribute('aria-disabled') === 'true'),
+    reasons: [...document.querySelectorAll('.ludo-hand [id^=raison-carte]')].map((reason) => reason.textContent),
+    submit: document.querySelector('.ludo-targets__submit')?.textContent ?? null,
+  })`);
+  await player.press(button('Jouer une carte'));
+  await player.sleep(100);
+  const reached = await hand();
+  check(reached.focus === '1' && reached.blocked.join() === 'true,false,false' && reached.reasons[0].includes('Tour Nocturne'), 'le bouton mène à la première carte jouable ; Éclipse dit pourquoi elle attend', reached);
+  await player.key('Enter');
+  await player.sleep(100);
+  const picking = await hand();
+  check(picking.focus === 'choix-case' && picking.submit === 'Faites votre choix', 'Fosse Piégée : liste des cases', picking);
+  await fits(player, 'Choix de la case');
+  await player.key('ArrowDown');
+  await player.sleep(100);
+  const picked = await player.evaluate('({ square: document.querySelector("#choix-case").value, chosen: document.querySelector(".ludo-board [aria-selected=true]")?.dataset.cell ?? null })');
+  check(picked.square !== '' && picked.chosen === `track-${picked.square}`, 'case choisie dans la liste, montrée sur le plateau', picked);
+  await player.key('Escape');
+  await player.sleep(100);
+  const closed = await hand();
+  check(closed.focus === '1' && closed.submit === null, 'Échap annule et rend le focus à la carte', closed);
+  await player.key('Enter');
+  await player.key('ArrowDown');
+  await player.press('a.classList.contains("ludo-targets__submit") && a.textContent.startsWith("Jouer Fosse Piégée, case")');
+  await Promise.all(tabs.map((tab) => tab.until('document.querySelectorAll(".ludo-trap").length === 1', 'piège visible chez les 3 joueurs')));
+  await player.until('document.querySelectorAll("[data-card]").length === 2', 'carte défaussée');
+  const posed = await hand();
+  check(posed.section === 'ludo-actions__text' && posed.blocked.every(Boolean) && posed.reasons.every((reason) => reason.includes('Une seule carte par tour')), 'une seule carte par tour : les autres disent pourquoi', posed);
+  const witnesses = await Promise.all(tabs.filter((tab) => tab !== player).map((tab) => tab.evaluate('({ buttons: document.querySelectorAll("[data-card]").length, said: document.querySelector(".ludo-log").textContent.includes("joue Fosse Piégée, case") })')));
+  check(witnesses.every(({ buttons, said }) => buttons === 0 && said), 'les autres voient la carte jouée, sans pouvoir jouer', witnesses);
 
   console.log('Partie');
   const deadline = Date.now() + LIMIT_MS;
